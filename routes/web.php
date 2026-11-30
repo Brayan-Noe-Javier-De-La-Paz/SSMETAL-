@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BacklogController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\PreferenceController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UiShowcaseController;
 use App\Http\Controllers\UserController;
@@ -40,6 +41,8 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/reportes/csv', [ReportController::class, 'csv'])->name('reports.csv');
     Route::get('/reportes/imprimir', [ReportController::class, 'print'])->name('reports.print');
     Route::post('/ots/{workOrder}/calidad', [ReportController::class, 'inspect'])->name('quality.store');
+    Route::post('/preferencias/modo-piso', [PreferenceController::class, 'toggleFloorMode'])
+        ->name('preferences.floor-mode');
 });
 
 if (app()->environment(['local', 'testing'])) {

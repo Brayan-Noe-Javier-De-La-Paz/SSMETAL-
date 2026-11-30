@@ -15,10 +15,18 @@ final class Labels
 {
     private const LABELS = [
         'profile' => [
+            'master' => 'Master (acceso total)',
             'administrador' => 'Administrador',
+            'direccion' => 'Dirección',
+            'ventas' => 'Ventas',
+            'compras' => 'Compras',
+            'almacen' => 'Almacén',
+            'ingenieria' => 'Ingeniería',
+            'produccion' => 'Producción',
             'supervisor' => 'Supervisor',
             'operador' => 'Operador',
             'calidad' => 'Calidad',
+            'maquinados' => 'Maquinados',
             'consulta' => 'Consulta',
         ],
         'furnace_status' => [
@@ -42,13 +50,56 @@ final class Labels
             'aprobado' => 'Aprobado',
             'rechazado' => 'Rechazado',
         ],
+        'melt_slot' => [
+            'verde' => 'Verde · Disponible',
+            'naranja' => 'Naranja · Proceso normal',
+            'roja' => 'Roja · Proceso largo',
+        ],
+        'melt_status' => [
+            'programada' => 'Programada',
+            'en_proceso' => 'En proceso',
+            'completada' => 'Completada',
+            'cancelada' => 'Cancelada',
+        ],
+        'model_status' => [
+            'en_resguardo' => 'En resguardo',
+            'en_ingenieria' => 'En ingeniería',
+            'en_produccion' => 'En producción',
+            'entregado_cliente' => 'Entregado a cliente',
+            'baja' => 'Baja',
+        ],
+        'checklist_status' => [
+            'pendiente' => 'Pendiente',
+            'en_curso' => 'En curso',
+            'completado' => 'Completado',
+            'omitido' => 'Omitido',
+        ],
+        'entry_flow' => [
+            'con_modelo' => 'Con modelo',
+            'sin_modelo' => 'Sin modelo',
+        ],
     ];
 
-    /** Variante de <x-ui.badge>: ok | warn | bad | info | neutral. Lo no listado es neutral. */
+    /** Variante de <x-ui.badge>: ok | warn | ember | bad | info | neutral. Lo no listado es neutral. */
     private const BADGES = [
         'furnace_status' => ['disponible' => 'ok', 'en_proceso' => 'info', 'mantenimiento' => 'warn'],
         'work_order_status' => ['en_proceso' => 'info', 'terminado' => 'ok'],
         'verdict' => ['aprobado' => 'ok', 'rechazado' => 'bad'],
+        'melt_slot' => ['verde' => 'ok', 'naranja' => 'ember', 'roja' => 'bad'],
+        'melt_status' => ['programada' => 'warn', 'en_proceso' => 'info', 'completada' => 'ok', 'cancelada' => 'bad'],
+        'model_status' => [
+            'en_resguardo' => 'ok',
+            'en_ingenieria' => 'info',
+            'en_produccion' => 'ember',
+            'entregado_cliente' => 'neutral',
+            'baja' => 'bad',
+        ],
+        'checklist_status' => [
+            'pendiente' => 'neutral',
+            'en_curso' => 'info',
+            'completado' => 'ok',
+            'omitido' => 'warn',
+        ],
     ];
 
     public static function get(string $group, ?string $key): string

@@ -22,4 +22,3 @@ class UiShowcaseTest extends TestCase
             ->assertSee('<svg', false);
     }
 }
-

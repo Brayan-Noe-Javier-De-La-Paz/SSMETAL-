@@ -73,4 +73,3 @@ class UiShowcaseController extends Controller
         ];
     }
 }
-

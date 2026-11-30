@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" class="bg-ink-950" @if (auth()->user()?->modo_piso) data-density="floor" @endif>
 
 <head>
     <meta charset="utf-8">
@@ -7,64 +7,69 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'SSMF · SFS | Control de producción')</title>
     <link rel="icon" href="{{ asset('Imagenes/Logo.png') }}">
-    <link rel="stylesheet" href="{{ asset('css/foundry.css') }}">
+    <style>@layer legacy, theme, base, components, utilities;</style>
+    <style>@import url("{{ asset('css/foundry.css') }}") layer(legacy);</style>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @livewireStyles
     <script defer src="{{ asset('js/foundry.js') }}"></script>
 </head>
 
-<body>
-    <header class="topbar">
-        <a class="brand" href="{{ route('backlog') }}">
-            <img src="{{ asset('Imagenes/Logo.png') }}" alt="SS Metal Foundry">
-            <span>SSMF <b> / </b> SFS<small>CONTROL DE PRODUCCIÓN</small>
-            </span>
-        </a>
-        @auth<nav>
-                @foreach (['backlog' => 'Backlog', 'work-orders.create' => 'Alta de OT', 'process' => 'Proceso de fundición', 'terminado' => 'OTs terminadas', 'reports.index' => 'Reportes'] as $route => $label)
-                    @if ($route !== 'work-orders.create' || auth()->user()->canOperate())
-                        <a class="{{ request()->routeIs($route) ? 'activo' : '' }}"
-                            href="{{ route($route) }}">{{ $label }}</a>
-                    @endif
-                @endforeach
-                @if (auth()->user()->canManage())
-                    <a class="{{ request()->routeIs('catalogs.*') ? 'activo' : '' }}"
-                        href="{{ route('catalogs.index', 'clientes') }}"
-                    >Catálogos</a>
-                @endif
-                @if (auth()->user()->perfil === 'administrador')
-                    <a class="{{ request()->routeIs('users.*') ? 'activo' : '' }}"
-                        href="{{ route('users.index') }}">Usuarios</a>
-                @endif
-            </nav>
-            <div class="account">
-                <span>{{ auth()->user()->nombre }}<small>{{ ['administrador' => 'Administrador', 'supervisor' => 'Supervisor', 'operador' => 'Operador', 'calidad' => 'Calidad', 'consulta' => 'Consulta'][auth()->user()->perfil] }}</small>
-                </span>
-                <form method="post" action="{{ route('logout') }}">@csrf
-                    <button class="btn small secondary">Salir</button>
-                </form>
-        </div>@endauth
-    </header>
-    <main>
-        @if (session('success'))
-            <div class="notice success" role="status">{{ session('success') }}</div>
-        @endif
-        @if ($errors->any())
-            <div class="notice error" role="alert">
-                <strong>Revisa lo siguiente:</strong>
-                <ul>
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-        @yield('content')
-    </main>
-    <footer>
-        <span>Steel Fused Solutions and SS Metal Foundry · {{ now()->year }}</span>
-        <span>Registro manual de
-            producción · <time id="clock">{{ now()->format('d/m/Y H:i') }}</time>
-        </span>
-    </footer>
+<body
+    x-data="{
+        mobileMenu: false,
+        collapsed: localStorage.getItem('ssmf_sidebar_collapsed') === '1',
+        toggleCollapse() {
+            this.collapsed = !this.collapsed;
+            localStorage.setItem('ssmf_sidebar_collapsed', this.collapsed ? '1' : '0');
+        }
+    }"
+    class="bg-transparent text-slate-100 font-sans m-0 min-h-dvh flex flex-row"
+>
+    @auth
+        <x-nav.sidebar />
+    @endauth
+
+    <div class="flex-1 min-w-0 flex flex-col min-h-dvh">
+        @auth
+            <x-nav.topbar />
+        @endauth
+
+        <main class="flex-1 min-w-0 max-w-none m-0 p-4 sm:p-6 space-y-5">
+            @if (session('success'))
+                <div class="glass-1 border-ok/35 px-4 py-3 text-sm text-ok flex items-center gap-2.5" role="status">
+                    <x-ui.icon name="state.success" size="md" />
+                    <span class="min-w-0">{{ session('success') }}</span>
+                </div>
+            @endif
+
+            @if ($errors->any())
+                <div class="glass-1 border-bad/35 px-4 py-3 text-sm text-bad space-y-1" role="alert">
+                    <div class="font-semibold flex items-center gap-2">
+                        <x-ui.icon name="state.error" size="md" />
+                        <span>Revisa lo siguiente:</span>
+                    </div>
+                    <ul class="list-disc list-inside space-y-0.5 text-slate-200">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            @yield('content')
+        </main>
+
+        <footer class="px-4 sm:px-6 py-4 border-t border-white/10 text-meta flex flex-wrap items-center justify-between gap-2 no-print">
+            <span>Steel Fused Solutions and SS Metal Foundry · {{ now()->year }}</span>
+            <span>Registro manual de producción · <time class="num">{{ now()->format('d/m/Y H:i') }}</time></span>
+        </footer>
+    </div>
+
+    @auth
+        <livewire:shared.global-search />
+    @endauth
+    <x-ui.toast />
+    @livewireScripts
 </body>
 
 </html>

@@ -44,12 +44,28 @@ class Order extends Model
         return $this->hasMany(WorkOrder::class, 'pedido_id');
     }
 
+    public function warehouseModel()
+    {
+        return $this->belongsTo(WarehouseModel::class, 'modelo_almacen_id');
+    }
+
+    public function checklistSteps()
+    {
+        return $this->hasMany(ProcessChecklistStep::class, 'pedido_id')->orderBy('numero');
+    }
+
+    public function meltItems()
+    {
+        return $this->hasMany(MeltItem::class, 'pedido_id');
+    }
+
     protected function casts(): array
     {
         return [
             'inicio_programacion' => 'date',
             'fin_programacion' => 'date',
             'requiere_maquinado' => 'boolean',
+            'maquinado_confirmado' => 'boolean',
             'modelo_recibido' => 'boolean',
         ];
     }

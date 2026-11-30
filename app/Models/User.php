@@ -16,13 +16,18 @@ class User extends Authenticatable
 
     protected $table = 'usuarios';
 
-    protected $fillable = ['nombre', 'usuario', 'correo', 'contrasena', 'perfil', 'activo', 'empresa_id'];
+    protected $fillable = ['nombre', 'usuario', 'correo', 'contrasena', 'perfil', 'activo', 'modo_piso', 'empresa_id'];
 
     protected $hidden = ['contrasena', 'token_recordar'];
 
     protected function casts(): array
     {
-        return ['contrasena' => 'hashed', 'activo' => 'boolean', 'correo_verificado_en' => 'datetime'];
+        return [
+            'contrasena' => 'hashed',
+            'activo' => 'boolean',
+            'modo_piso' => 'boolean',
+            'correo_verificado_en' => 'datetime',
+        ];
     }
 
     public function company()
@@ -30,19 +35,49 @@ class User extends Authenticatable
         return $this->belongsTo(Company::class, 'empresa_id');
     }
 
+    public function isMaster(): bool
+    {
+        return $this->activo && $this->perfil === 'master';
+    }
+
+    public function canManageUsers(): bool
+    {
+        return $this->activo && in_array($this->perfil, ['master', 'administrador'], true);
+    }
+
+    public function canViewExecutive(): bool
+    {
+        return $this->activo && in_array($this->perfil, ['master', 'administrador', 'direccion', 'supervisor'], true);
+    }
+
     public function canManage(): bool
     {
-        return $this->activo && in_array($this->perfil, ['administrador', 'supervisor'], true);
+        return $this->activo && in_array($this->perfil, ['master', 'administrador', 'supervisor', 'ventas', 'compras'], true);
+    }
+
+    public function canManageWarehouse(): bool
+    {
+        return $this->activo && in_array($this->perfil, ['master', 'administrador', 'almacen', 'supervisor'], true);
+    }
+
+    public function canValidateEngineering(): bool
+    {
+        return $this->activo && in_array($this->perfil, ['master', 'administrador', 'ingenieria', 'supervisor'], true);
     }
 
     public function canOperate(): bool
     {
-        return $this->activo && in_array($this->perfil, ['administrador', 'supervisor', 'operador'], true);
+        return $this->activo && in_array($this->perfil, ['master', 'administrador', 'supervisor', 'operador', 'produccion'], true);
     }
 
     public function canInspect(): bool
     {
-        return $this->activo && in_array($this->perfil, ['administrador', 'supervisor', 'calidad'], true);
+        return $this->activo && in_array($this->perfil, ['master', 'administrador', 'supervisor', 'calidad'], true);
+    }
+
+    public function canMachine(): bool
+    {
+        return $this->activo && in_array($this->perfil, ['master', 'administrador', 'maquinados', 'supervisor'], true);
     }
 
     protected $rememberTokenName = 'token_recordar';

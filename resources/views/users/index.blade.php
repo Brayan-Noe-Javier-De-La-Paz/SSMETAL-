@@ -37,13 +37,7 @@
                     name="perfil"
                     label="Perfil"
                     :value="$editing->perfil ?? 'consulta'"
-                    :options="[
-                        'administrador' => 'Administrador',
-                        'supervisor' => 'Supervisor',
-                        'operador' => 'Operador',
-                        'calidad' => 'Calidad',
-                        'consulta' => 'Consulta',
-                    ]"
+                    :options="\App\Support\Labels::options('profile')"
                     :required="true"
                 />
                 <x-field
@@ -103,7 +97,7 @@
                                     <strong>{{ $u->usuario }}</strong>
                                 </td>
                                 <td>{{ $u->correo ?: '—' }}</td>
-                                <td>{{ ['administrador' => 'Administrador', 'supervisor' => 'Supervisor', 'operador' => 'Operador', 'calidad' => 'Calidad', 'consulta' => 'Consulta'][$u->perfil] }}
+                                <td>{{ \App\Support\Labels::get('profile', $u->perfil) }}
                                 </td>
                                 <td>{{ $u->company?->nombre ?? 'Compartida' }}</td>
                                 <td>{{ $u->activo ? 'Activo' : 'Inactivo' }}</td>

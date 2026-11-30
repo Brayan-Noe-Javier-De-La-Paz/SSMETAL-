@@ -23,4 +23,10 @@ class Furnace extends Model
     {
         return $this->hasOne(WorkOrder::class, 'horno_id')->where('estado', 'en_proceso');
     }
+
+    public function melts()
+    {
+        return $this->belongsToMany(Melt::class, 'fusion_hornos', 'horno_id', 'fusion_id')
+            ->withPivot('capacidad_kg');
+    }
 }
