@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Support\Ui\Icons;
+use Illuminate\Support\Facades\Blade;
 use InvalidArgumentException;
 use Tests\TestCase;
 
@@ -24,6 +25,16 @@ class IconsTest extends TestCase
     {
         $this->assertSame('layout-dashboard', Icons::name('nav.dashboard'));
         $this->assertSame('lucide-flame', Icons::component('nav.brand'));
+    }
+
+    public function test_every_registered_icon_renders_an_svg(): void
+    {
+        foreach (config()->all()['ui_icons'] as $group => $icons) {
+            foreach (array_keys($icons) as $key) {
+                $html = Blade::render('<x-ui.icon :name="$name" />', ['name' => "{$group}.{$key}"]);
+                $this->assertStringContainsString('<svg', $html, "El icono {$group}.{$key} no renderizó un <svg>");
+            }
+        }
     }
 
     public function test_unregistered_key_fails_outside_production(): void

@@ -5,8 +5,8 @@
     $sizeClass = \App\Support\Ui\Presets::get('icon.' . $size);
 @endphp
 @if (\App\Support\Ui\Icons::available())
-    <x-dynamic-component :component="\App\Support\Ui\Icons::component($name)" {{ $attributes->class([$sizeClass])->merge(['aria-hidden' => 'true']) }} />
+    <x-dynamic-component :component="\App\Support\Ui\Icons::component($name)" {{ $attributes->twMerge($sizeClass)->merge(['aria-hidden' => 'true', 'data-icon' => $name]) }} />
 @else
     <span
-        {{ $attributes->class([$sizeClass, 'inline-block'])->merge(['aria-hidden' => 'true', 'data-icon' => $name]) }}></span>
+        {{ $attributes->twMerge($sizeClass, 'inline-block')->merge(['aria-hidden' => 'true', 'data-icon' => $name]) }}></span>
 @endif

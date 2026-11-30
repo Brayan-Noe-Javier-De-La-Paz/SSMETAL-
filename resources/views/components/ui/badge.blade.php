@@ -7,7 +7,7 @@
     $variant = $isLabeled ? \App\Support\Labels::badge($group, $value) : $variant;
     $text = $isLabeled && $slot->isEmpty() ? \App\Support\Labels::get($group, $value) : null;
 @endphp
-<span {{ $attributes->class([\App\Support\Ui\Presets::cls('badge.base', 'badge.' . $variant)]) }}>
+<span {{ $attributes->twMerge(\App\Support\Ui\Presets::cls('badge.base', 'badge.' . $variant)) }}>
     @if ($icon)
         <x-ui.icon :name="$icon" size="sm" />
     @endif

@@ -27,6 +27,14 @@ class UiComponentsTest extends TestCase
         $this->assertStringContainsString('text-bad', $button);
     }
 
+    public function test_tw_merge_overrides_base_classes(): void
+    {
+        $html = Blade::render('<x-ui.btn class="px-8">Ancho</x-ui.btn>');
+
+        $this->assertStringContainsString('px-8', $html);
+        $this->assertStringNotContainsString('px-4', $html);
+    }
+
     public function test_table_swaps_to_cards_below_md_only_when_cards_are_given(): void
     {
         $plain = Blade::render('<x-ui.table><table></table></x-ui.table>');

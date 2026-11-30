@@ -3,9 +3,10 @@ name: ssmf-business-context
 description: >-
   Contexto de negocio de SSMF · SFS (fundición): empresas SS Metal Foundry y Steel Fused Solutions, pedidos de
   fundición PF y de modelo PM, órdenes de trabajo internas OTI y externas OTE, folios, hornos, coladas parciales,
-  avance, calidad, roles y vocabulario. Usar antes de tocar reglas de pedidos, OTs, hornos, folios, calidad o
-  al redactar textos de interfaz.
-version: 1.0.0
+  avance, calidad, roles, reglas objetivo del Plan v3 (fusiones multi-horno/multi-OT, franjas Verde/Naranja/Roja,
+  checklist de 13 etapas, almacén de modelos, PDF/DWG/Excel) y vocabulario. Usar antes de tocar reglas de
+  pedidos, OTs, hornos, folios, calidad o al redactar textos de interfaz.
+version: 1.1.0
 ---
 
 # SSMF — Contexto de negocio
@@ -14,9 +15,9 @@ version: 1.0.0
 
 - **Dos empresas comparten el sistema y los catálogos:** **SSMF** (SS Metal Foundry) y **SFS** (Steel Fused Solutions). La empresa del **pedido** sale de su **orden de compra**; la empresa del usuario es informativa (no aísla datos).
 - Producto: piezas de **fundición** (por peso, kg) y **modelos** (por piezas; pueden pesar 0).
-- Usuarios principales: **Dirección (CEO)** y **producción**; calidad y administración usan menos, pero son importantes (ver `ssmf-responsive-design` para dispositivos).
+- Usuarios: todos los departamentos operan su parte del flujo, con foco principal en **Dirección (CEO)** y **Producción**; **Calidad**, **Almacén**, **Ingeniería**, **Ventas/Compras** y **Maquinados** tienen compuertas o bandejas dedicadas.
 
-## 2. Entidades y cadena de trabajo
+## 2. Entidades y cadena actual (se amplía en Fase 3 del Plan v3)
 
 ```mermaid
 flowchart LR
@@ -27,44 +28,64 @@ flowchart LR
   OT --> Q[Inspección de calidad]
 ```
 
-| Entidad | Tabla | Reglas clave |
+| Entidad | Tabla actual | Reglas vigentes hoy |
 |---|---|---|
-| Compra | `ordenes_compra` | Empresa, cliente, nº interno y exterior, fecha de compra y **compromiso**. Una compra tiene varias partidas. |
-| Pedido (partida) | `pedidos` | Tipo `fundicion` o `modelo`; pendientes en kg o piezas; material, peso, maquinado y cantidades son **datos de la partida** (no cambian si cambia el catálogo). |
-| OT | `ordenes_trabajo` | Tipo `interna` (OTI) o `externa` (OTE); estado `en_proceso` o `terminado`; avance 0–100. |
-| Horno | `hornos` | `disponible`, `en_proceso`, `mantenimiento`; capacidad en kg; temperatura **capturada a mano**. |
-| Historial | `historial_ordenes_trabajo` | Fecha, usuario, fase, avance y observaciones por cada avance. |
-| Calidad | `inspecciones_calidad` | C, Si, Mn, P, S, porosidad, dictamen `aprobado`/`rechazado`, responsable. Varias por OT. |
-| Bitácora | `bitacora_sistema` | Acciones administrativas y operativas sin secretos. |
+| Compra | `ordenes_compra` | Empresa, cliente, nº interno y exterior, fechas de compra y **compromiso**. |
+| Pedido | `pedidos` | Tipo `fundicion` o `modelo`; pendientes en kg o piezas; datos de partida inmutables si cambia catálogo. |
+| OT | `ordenes_trabajo` | `interna` (OTI) o `externa` (OTE); estado `en_proceso` o `terminado`; avance 0–100. |
+| Horno | `hornos` | `disponible`, `en_proceso`, `mantenimiento`; capacidad kg; temperatura **manual**. |
+| Historial / Calidad / Bitácora | `historial_ordenes_trabajo`, `inspecciones_calidad`, `bitacora_sistema` | Avances manuales, C/Si/Mn/P/S/porosidad/dictamen y auditoría sin secretos. |
 
 ## 3. Folios (no se inventan ni se reutilizan)
 
 | Documento | Formato | Ejemplo |
 |---|---|---|
-| Pedido de fundición | `<EMPRESA>-PF-<AÑO>-<00000>` | `SSMF-PF-2026-00001` |
-| Pedido de modelo | `<EMPRESA>-PM-<AÑO>-<00000>` | `SFS-PM-2026-00001` |
-| OT interna | `<EMPRESA>-OTI-<AÑO>-<00000>` | `SSMF-OTI-2026-00001` |
-| OT externa | `<EMPRESA>-OTE-<AÑO>-<00000>` | `SFS-OTE-2026-00001` |
+| Pedido de fundición / modelo | `<EMPRESA>-PF-<AÑO>-<00000>` / `PM` | `SSMF-PF-2026-00001` |
+| OT interna / externa | `<EMPRESA>-OTI-<AÑO>-<00000>` / `OTE` | `SFS-OTE-2026-00001` |
 
-- Serie independiente por **empresa + serie + año**. Se generan **solo** con `DocumentCode::next()` dentro de transacción con bloqueo.
-- Si cambia la empresa de una compra sin OTs, se **regeneran** los folios de sus pedidos. Con OTs, la compra conserva empresa y cliente.
+- Serie por **empresa + serie + año**, generada **solo** con `DocumentCode::next()` en transacción con bloqueo.
+- Al cambiar la empresa de una compra sin OTs se regeneran folios; con OTs conserva empresa y cliente.
 
-## 4. Reglas de producción (no negociables)
+## 4. Reglas vigentes del backend actual (no romper mientras se migra)
 
-1. **Una OT activa por pedido y por horno.**
-2. **Colada parcial:** el peso de una OT ≤ pendiente del pedido **y** ≤ capacidad del horno.
-3. **Pedido de fundición** exige horno disponible y **modelo recibido**. **Pedido de modelo** no usa horno y trabaja por piezas (1 a pendientes).
-4. **Avanzar** es manual y solo **aumenta** (≤ 100). Cada avance deja historial (fecha, usuario, fase, observación).
-5. **Terminar (100 %)** en **una sola transacción:** descuenta peso o piezas, libera el horno, fija `terminado_en` y evalúa cumplimiento contra la **fecha de compromiso** (sin fecha → sin evaluar).
-6. Tras terminar, el pedido pasa a `pendiente` (si queda peso), o a `maquinado`/`acabados` (según el pedido), o `terminado` (modelos). **No** se declara listo para entrega automáticamente.
-7. **Fases de fundición por avance:** < 30 Carga · < 70 Fusión · < 90 Afino · ≥ 90 Vaciado. Modelos: "Fabricación de modelo".
-8. **Programación manual** por **año y semana ISO** (opcionales, juntos). La interfaz muestra **fechas** de lunes a domingo (`Format::isoWeek`), **nunca** grupos ni selectores de número de semana.
-9. **Temperaturas manuales.** No hay sensores, PLC ni espectrómetro; el sistema **no** genera recomendaciones metalúrgicas ni inventa resultados de calidad o certificaciones.
-10. Las FKs de negocio **restringen borrado** (trazabilidad). No hay borrado de catálogos desde la interfaz.
+1. **Una OT activa por pedido y por horno** (hasta activar fusiones multi-horno en Fase 3/5).
+2. **Colada parcial:** peso de OT ≤ pendiente y ≤ capacidad del horno. Fundición exige modelo recibido; modelo trabaja por piezas.
+3. **Terminar (100 %)** en transacción única descuenta pendiente, libera horno y evalúa cumplimiento contra fecha compromiso.
+4. **Programación semanal** por año y semana ISO; la UI muestra **fechas lunes–domingo** (`Format::isoWeek`), nunca selectores de número de semana.
+5. **Temperaturas manuales:** sin PLC ni espectrómetro; no inventar recomendaciones metalúrgicas ni certificaciones.
+6. FKs restrictivas (trazabilidad); sin borrado de catálogos desde la UI.
 
-## 5. Estados de proceso del pedido (`estados_proceso`)
+## 5. Reglas objetivo del Plan v3 (se implementan desde Fase 3)
 
-Orden (columna `posicion`) y nombre visible, tal como los siembra `DatabaseSeeder`:
+### 5.1 Nacimiento del pedido y ciclo de vida (13 etapas por checklist)
+1. **Dos entradas:**
+   - **Sin modelo:** Cotizar modelo → Desarrollo de pieza → Dibujo → Fabricación de modelo → Alta en Almacén.
+   - **Con modelo (cliente):** Alta directa de pedido y registro/alta de modelo en Almacén.
+2. **Checklist de 13 etapas** (con responsable, fecha y check):
+   `Desarrollo de pieza` → `Dibujo` → `Modelo` (Almacén) → `Validación técnica` (Ingeniería: alimentación, camisa, simulación) → `Liberación de modelo` (Calidad) → `Moldeo` → `Preparado` → `Vaciado` → `Desmoldeo / Corte` → `Acabados` → `Maquinado` *(opcional, pregunta explícita)* → `Inspección final / Liberación` (Calidad) → `Logística y Envío`.
+
+### 5.2 Armador de Fusiones, Agenda y Piso
+- **4 datos clave por partida/OT:** Material, Cantidad de piezas, Peso por pieza, Peso total.
+- **Fusiones multi-horno y multi-OT:** una fusión puede combinar **1 o varios hornos** (ej. 1,000 kg + 500 kg para vaciar 1,400 kg) y juntar piezas de **distintas OTs del mismo material**.
+- **Reparto multi-día y multi-semana:** las piezas no programadas/vaciadas **siguen visibles en el backlog** hasta saldarse por completo.
+- **Moldeo y Vaciado por tachado independiente:** se van tachando piezas hechas y sumando al avance del pedido.
+- **Validaciones:**
+  - Exceder capacidad combinada de hornos → **bloqueo duro**.
+  - Subcarga de horno y **"no moldear hoy lo que se vacía hoy"** → **advertencia con confirmación obligatoria y motivo** (auditada en `bitacora_sistema`, solo para urgencias).
+- **Semáforo de franjas horarias en agenda semanal:** **Verde** (libre) · **Naranja** (proceso del día no tan tardado) · **Roja** (proceso muy tardado/pesado).
+
+### 5.3 Almacén, Documentación y Reportes
+- **Almacén de Modelos:** código interno, propietario, estado, **ubicación física detallada** (estante, repisa, zona y descripción libre) y logística/embarque.
+- **Archivos adjuntos:** carga de **PDF y DWG** (planos, programas, simulaciones) en almacenamiento privado autenticado.
+- **Exportación:** reportes en **PDF** (DomPDF) y **Excel `.xlsx`**.
+
+## 6. Perfiles y roles
+
+- **Vigentes hoy:** `administrador`, `supervisor`, `operador`, `calidad`, `consulta` (ver `ssmf-backend-laravel` §7).
+- **Objetivo Plan v3 (Fase 3, exclusivos por proceso + `master`):**
+  `master` (acceso total absoluto) · `direccion` (CEO, lectura total + dashboard ejecutivo) · `ventas` · `compras` · `almacen` · `ingenieria` · `produccion` · `calidad` · `maquinados`.
+
+## 7. Estados de proceso vigentes (`estados_proceso` en `DatabaseSeeder`)
 
 | Código | Nombre visible | Icono |
 |---|---|---|
@@ -79,55 +100,9 @@ Orden (columna `posicion`) y nombre visible, tal como los siembra `DatabaseSeede
 | `calidad` | Inspección de calidad | `phase.quality` |
 | `terminado` | Terminado | `phase.done` |
 
-El nombre visible sale de la base (`estados_proceso.nombre`); no lo dupliques en vistas. Para pintar el icono por código, agrega un mapa `código → clave de icono` en un solo lugar (`Labels` o `config`) cuando se construya el tablero.
+## 8. Vocabulario y reglas de datos
 
-## 6. Roles (resumen)
-
-| Rol | Hace |
-|---|---|
-| `administrador` | Todo, incluidos usuarios |
-| `supervisor` | Catálogos, pedidos, programación, OTs, hornos, calidad |
-| `operador` | Consultar, crear y avanzar OTs |
-| `calidad` | Consultar e inspeccionar |
-| `consulta` | Solo leer |
-| `direccion` *(propuesto)* | Solo leer todo; dashboard ejecutivo y reportes |
-
-Detalle de permisos y métodos: `ssmf-backend-laravel` §7.
-
-## 7. Vocabulario (usar siempre estos términos en la interfaz)
-
-| Término | Significado / no confundir con |
-|---|---|
-| **Backlog** | Lista de pedidos pendientes |
-| **Pedido / partida** | Línea de una orden de compra (≠ la compra) |
-| **OT** | Orden de trabajo; **OTI** interna, **OTE** externa |
-| **Colada** | Una fundición; una OT es una colada (o un trabajo de modelo) |
-| **Horno A/B/C** | Equipo de fusión con capacidad en kg |
-| **Modelo** | Patrón para moldear (pedido tipo PM); "modelo recibido" habilita fundir |
-| **Pendiente** | Kg o piezas aún por fundir/hacer |
-| **Compromiso** | Fecha de entrega comprometida de la compra |
-| **Cumplimiento** | A tiempo / con retraso / sin evaluar frente al compromiso |
-| **Dictamen** | Resultado de calidad: aprobado o rechazado |
-
-Tono: español neutro, directo, verbos de acción ("Registrar avance", "Generar OT"). Sin tecnicismos ni inglés en pantalla. Unidades: `kg`, `pzas`, `°C`, `%`.
-
-## 8. Qué NO inventar
-
-- No generes datos de producción, calidad o certificaciones de ejemplo en la base real.
-- No asumas la empresa de una partida importada (la importación inicial usa SSMF y debe confirmarse).
-- No asignes semanas ni niveles de fundición automáticamente.
-- Los niveles se llaman "Nivel 1 … Nivel 5" hasta que el cliente confirme nombres.
-
-## 9. Indicadores para dashboards (definiciones)
-
-| KPI | Cálculo |
-|---|---|
-| Kg pendientes | `SUM(pedidos.peso_por_fundir_kg)` de pedidos de fundición no terminados |
-| OTs en proceso | `COUNT(ordenes_trabajo)` con `estado = 'en_proceso'` |
-| Cumplimiento a tiempo | `terminado_a_tiempo = 1` / OTs terminadas **con** compromiso, en el periodo |
-| Compromisos en riesgo | Compras con compromiso próximo y pendiente > 0 sin OT activa |
-| Uso de hornos | Hornos `en_proceso` / hornos no en mantenimiento |
-| Sin programar | Pedidos con año y semana vacíos |
-| Modelos faltantes | Pedidos de fundición con `modelo_recibido = 0` |
-
-Formato en pantalla con `Format::kg`, `percent`, `isoWeek`. Detalle de vistas en `ssmf-pattern-data-views`.
+- **Backlog:** pedidos pendientes · **Fusión / colada:** carga programada por día/franja en uno o más hornos · **Tachado:** marcado de piezas hechas en moldeo o vaciado · **Compromiso:** fecha entrega de la compra · **Dictamen:** aprobado / rechazado.
+- Tono: español neutro, directo, unidades `kg`, `pzas`, `°C`, `%`.
+- **No inventar:** sin datos ficticios de producción/calidad; importación inicial usa SSMF hasta confirmar; niveles "Nivel 1 … Nivel 5" hasta confirmar nombres.
+- **KPIs:** ver definiciones en `ssmf-pattern-data-views` y cálculos agregados con `Format`.

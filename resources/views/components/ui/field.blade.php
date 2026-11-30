@@ -17,7 +17,7 @@
     </label>
     @if ($options !== null)
         <select id="{{ $id }}" name="{{ $name }}" @required($required)
-            {{ $attributes->class([$control]) }}>
+            {{ $attributes->twMerge($control) }}>
             <option value="">Seleccionar…</option>
             @foreach ($options as $key => $text)
                 <option value="{{ $key }}" @selected((string) old($name, $value) === (string) $key)>{{ $text }}</option>
@@ -25,10 +25,10 @@
         </select>
     @elseif ($type === 'textarea')
         <textarea id="{{ $id }}" name="{{ $name }}" rows="3" @required($required)
-            {{ $attributes->class([$control, \App\Support\Ui\Presets::get('field.textarea')]) }}>{{ old($name, $value) }}</textarea>
+            {{ $attributes->twMerge($control, \App\Support\Ui\Presets::get('field.textarea')) }}>{{ old($name, $value) }}</textarea>
     @else
         <input id="{{ $id }}" type="{{ $type }}" name="{{ $name }}" @required($required)
-            value="{{ $type === 'password' ? '' : old($name, $value) }}" {{ $attributes->class([$control]) }}>
+            value="{{ $type === 'password' ? '' : old($name, $value) }}" {{ $attributes->twMerge($control) }}>
     @endif
     @if ($help)
         <p class="{{ \App\Support\Ui\Presets::get('field.help') }}">{{ $help }}</p>

@@ -8,8 +8,7 @@
 */
 
 @import "tailwindcss";
-/* Fase 1: tras `npm i -D @fontsource-variable/inter`, activar la siguiente línea. */
-/* @import "@fontsource-variable/inter"; */
+@import "@fontsource-variable/inter";
 
 @source "../views";
 @source "../../app/Livewire";

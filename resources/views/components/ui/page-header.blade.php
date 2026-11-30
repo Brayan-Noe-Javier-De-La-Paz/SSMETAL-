@@ -1,6 +1,6 @@
 @props(['title', 'eyebrow' => null, 'subtitle' => null, 'icon' => null])
 {{-- Encabezado de vista: icono + título (se recorta, nunca se rompe) y acciones en el slot. --}}
-<header {{ $attributes->class([\App\Support\Ui\Presets::get('page.header')]) }}>
+<header {{ $attributes->twMerge(\App\Support\Ui\Presets::get('page.header')) }}>
     <div class="min-w-0">
         @if ($eyebrow)
             <p class="{{ \App\Support\Ui\Presets::get('page.eyebrow') }}">{{ $eyebrow }}</p>

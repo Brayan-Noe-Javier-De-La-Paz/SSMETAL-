@@ -1,6 +1,6 @@
 @props(['label', 'value', 'icon' => null, 'hint' => null, 'trend' => null])
 {{-- Tarjeta de indicador (KPI). trend: up|down|null (solo decorativo; el valor real va en $hint). --}}
-<div {{ $attributes->class([\App\Support\Ui\Presets::get('kpi.wrapper')]) }}>
+<div {{ $attributes->twMerge(\App\Support\Ui\Presets::get('kpi.wrapper')) }}>
     <div class="{{ \App\Support\Ui\Presets::get('kpi.label') }}">
         @if ($icon)
             <x-ui.icon :name="$icon" size="md" class="text-ember-400" />

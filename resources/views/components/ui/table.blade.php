@@ -12,7 +12,7 @@
 @if ($hasCards)
     <div class="{{ \App\Support\Ui\Presets::get('table.cards') }} md:hidden">{{ $cards }}</div>
 @endif
-<div {{ $attributes->class([\App\Support\Ui\Presets::get('table.wrapper'), 'hidden md:block' => $hasCards]) }}>
+<div {{ $attributes->twMerge(\Illuminate\Support\Arr::toCssClasses([\App\Support\Ui\Presets::get('table.wrapper'), 'hidden md:block' => $hasCards])) }}>
     {{ $slot }}
 </div>
 

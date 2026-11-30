@@ -5,7 +5,7 @@
     $classes = \App\Support\Ui\Presets::cls('btn.base', 'btn.' . $variant, 'btn.' . $size);
 @endphp
 @if ($href)
-    <a href="{{ $href }}" {{ $attributes->class([$classes]) }}>
+    <a href="{{ $href }}" {{ $attributes->twMerge($classes) }}>
         @if ($icon)
             <x-ui.icon :name="$icon" size="sm" />
         @endif
@@ -14,7 +14,7 @@
         @endif
     </a>
 @else
-    <button {{ $attributes->merge(['type' => $type])->class([$classes]) }}>
+    <button {{ $attributes->merge(['type' => $type])->twMerge($classes) }}>
         @if ($icon)
             <x-ui.icon :name="$icon" size="sm" />
         @endif

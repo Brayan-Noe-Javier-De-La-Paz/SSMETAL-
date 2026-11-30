@@ -27,10 +27,12 @@ Antes de escribir código ante **cualquier** petición (error, función nueva, r
 | Capa | Herramienta | Estado |
 |---|---|---|
 | Backend | Laravel 13, PHP 8.4+, MySQL/MariaDB | Activo |
-| Interactividad | Livewire 4 (incluye Alpine.js) | **Fase 1 del plan** |
-| Estilos | Tailwind CSS v4 (config en CSS con `@theme`) + Vite | **Fase 1 del plan** |
-| Iconos | Lucide vía Blade Icons (`mallardduck/blade-lucide-icons`) | **Fase 1 del plan** |
-| Mezcla de clases | `gehrisandro/tailwind-merge-laravel` | **Fase 1 del plan** |
+| Interactividad | Livewire 4 (incluye Alpine.js) | Activo (`v4.4.10`) |
+| Estilos | Tailwind CSS v4 (config en CSS con `@theme`) + Vite | Activo (`4.3.5` / `8.4.0`) |
+| Iconos | Lucide vía Blade Icons (`mallardduck/blade-lucide-icons`) | Activo (`2.0.55`) |
+| Mezcla de clases | `gehrisandro/tailwind-merge-laravel` | Activo (`v1.4.0`) |
+| Reportes PDF y Excel | DomPDF (`barryvdh/laravel-dompdf`) + `.xlsx` (`openspout/openspout`) | Activo (`v3.1.2` / `v5.15.4`) |
+| Adjuntos técnicos | Carga local autenticada de **PDF y DWG** en `storage/app/documentos/` | **Fase 7 del plan** |
 | UI actual | Blade + `public/css/foundry.css` + `public/js/foundry.js` | Activo hasta migrar cada vista |
 
 **Prohibido** sin autorización expresa del usuario: React, Vue, Bootstrap, jQuery, Flux UI, otras librerías de iconos, CDNs de CSS/JS/fuentes, ORMs distintos de Eloquent, estilos `style=""` para valores estáticos.
@@ -86,24 +88,24 @@ tests/                  Unit (utilidades, límites de archivo) y Feature (flujos
 tools/                  runtime.ps1, start.ps1, install.ps1, file-sizes.php
 ```
 
-## 6. Estado de la migración de diseño
+## 6. Estado de la migración de diseño (Plan v3)
 
-El plan completo tiene 10 fases (0–9 + 10 opcional). **Actualiza esta tabla** al terminar cada fase.
+El Plan v3 tiene 10 fases (0–10). **Actualiza esta tabla** al terminar cada fase.
 
 | Fase | Contenido | Estado |
 |---|---|---|
 | 0 | Preparación y línea base de tests | Hecha (25 pruebas en verde al iniciar) |
-| — | Skills + utilidades base (`Format`, `Labels`, `Presets`, `x-ui.*`, `ui_icons`, `FileSizeAudit`) | Hecha (50 pruebas en verde) |
-| 1 | Instalar Vite + Tailwind v4 + Livewire 4 + Lucide | Pendiente |
-| 2 | Sistema de diseño y página `/ui` | Pendiente |
-| 3 | Layout, navegación y login | Pendiente |
-| 4 | Dashboards | Pendiente |
-| 5 | Producción | Pendiente |
-| 6 | Planeación | Pendiente |
-| 7 | Calidad, terminadas y reportes | Pendiente |
-| 8 | Administración | Pendiente |
-| 9 | Pulido y cierre (retirar `foundry.css`) | Pendiente |
-| 10 | Etapas y coladas (opcional) | Por decidir |
+| — | Skills + utilidades base (`Format`, `Labels`, `Presets`, `x-ui.*`, `ui_icons`, `FileSizeAudit`) | Hecha (50 pruebas en verde, commit `eb6c056`) |
+| 1 | Instalar Vite + Tailwind v4 + Livewire 4 + Lucide + DomPDF + Excel `.xlsx` | Hecha (`Livewire 4.4.10`, `Tailwind 4.3.5`, `Vite 8.4.0`, `Lucide 2.0.55`, `DomPDF 3.1.2`, `OpenSpout 5.15.4` · 57 pruebas en verde) |
+| 2 | Sistema de diseño (`modal`, `drawer`, `toast`, `tabs`, `checklist`, `confirm-warning`) y página `/ui` | Pendiente |
+| 3 | Modelo de datos (`modelos_almacen`, `fusiones`, `checklist_procesos`, `archivos_adjuntos`), perfiles exclusivos + `master` y Layout Glass | Pendiente |
+| 4 | Dashboards (CEO ejecutivo y Producción del día) | Pendiente |
+| 5 | Armador de Fusiones multi-horno/multi-OT y Agenda Verde/Naranja/Roja | Pendiente |
+| 6 | Piso: Moldeo, Vaciado (tachado) y Checklist de 13 etapas + Maquinados | Pendiente |
+| 7 | Almacén de modelos (estante/repisa, logística/embarque), Ingeniería (PDF/DWG) y Calidad (doble compuerta) | Pendiente |
+| 8 | Backlog general (multi-semana) y Ventas/Compras (con/sin modelo) | Pendiente |
+| 9 | Reportes PDF / Excel `.xlsx` y Administración (Catálogos, Usuarios, Bitácora) | Pendiente |
+| 10 | Pulido, auditoría responsive, cierre y retiro de `foundry.css` | Pendiente |
 
 Mientras una vista no se migre, **no mezcles** estilos: usa `foundry.css` en las viejas y `x-ui.*` en las nuevas.
 
