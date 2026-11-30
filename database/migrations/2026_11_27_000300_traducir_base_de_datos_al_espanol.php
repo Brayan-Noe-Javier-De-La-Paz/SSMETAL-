@@ -14,7 +14,9 @@ return new class extends Migration
         foreach ($mapa['tablas'] as $anterior => $nuevo) {
             if (Schema::hasTable($anterior)) {
                 if (Schema::hasTable($nuevo)) {
-                    throw new RuntimeException("Ya existen $anterior y $nuevo; revisa la migración antes de continuar.");
+                    throw new RuntimeException(
+                        "Ya existen $anterior y $nuevo; revisa la migración antes de continuar.",
+                    );
                 }
                 Schema::rename($anterior, $nuevo);
             }
@@ -28,14 +30,19 @@ return new class extends Migration
             }
         }
         $columnas = [
-            'usuarios' => ['perfil'], 'pedidos' => ['tipo_pedido'], 'hornos' => ['estado'],
-            'ordenes_trabajo' => ['tipo', 'estado'], 'estados_proceso' => ['codigo'],
+            'usuarios' => ['perfil'],
+            'pedidos' => ['tipo_pedido'],
+            'hornos' => ['estado'],
+            'ordenes_trabajo' => ['tipo', 'estado'],
+            'estados_proceso' => ['codigo'],
             'inspecciones_calidad' => ['dictamen'],
         ];
         foreach ($columnas as $tabla => $campos) {
             foreach ($campos as $campo) {
                 foreach ($mapa['valores'] as $viejo => $nuevo) {
-                    DB::table($tabla)->where($campo, $viejo)->update([$campo => $nuevo]);
+                    DB::table($tabla)
+                        ->where($campo, $viejo)
+                        ->update([$campo => $nuevo]);
                 }
             }
         }
@@ -53,7 +60,11 @@ return new class extends Migration
                     }
                     Schema::table($tabla, function (Blueprint $t) use ($foranea, $nombre) {
                         $t->dropForeign($foranea['name']);
-                        $t->foreign($foranea['columns'], $nombre)->references($foranea['foreign_columns'])->on($foranea['foreign_table'])->onDelete($foranea['on_delete'])->onUpdate($foranea['on_update']);
+                        $t->foreign($foranea['columns'], $nombre)
+                            ->references($foranea['foreign_columns'])
+                            ->on($foranea['foreign_table'])
+                            ->onDelete($foranea['on_delete'])
+                            ->onUpdate($foranea['on_update']);
                     });
                 }
                 foreach (Schema::getIndexes($tabla) as $indice) {
@@ -65,16 +76,31 @@ return new class extends Migration
                         // ADD/DROP en el mismo ALTER también funciona en el MariaDB antiguo de XAMPP.
                         $tipo = $indice['unique'] ? 'UNIQUE INDEX' : 'INDEX';
                         $columnas = implode(', ', array_map(fn ($c) => "`$c`", $indice['columns']));
-                        DB::statement("ALTER TABLE `$tabla` ADD $tipo `$nombre` ($columnas), DROP INDEX `{$indice['name']}`");
+                        DB::statement(
+                            "ALTER TABLE `$tabla` ADD $tipo `$nombre` ($columnas), DROP INDEX `{$indice['name']}`",
+                        );
                     }
                 }
             }
         }
-        foreach (['order.created' => 'pedido.creado', 'order.updated' => 'pedido.actualizado', 'user.saved' => 'usuario.guardado', 'catalog.saved' => 'catalogo.guardado', 'quality.recorded' => 'calidad.registrada', 'work_order.updated' => 'orden_trabajo.actualizada'] as $antes => $despues) {
-            DB::table('bitacora_sistema')->where('accion', $antes)->update(['accion' => $despues]);
+        foreach (
+            [
+                'order.created' => 'pedido.creado',
+                'order.updated' => 'pedido.actualizado',
+                'user.saved' => 'usuario.guardado',
+                'catalog.saved' => 'catalogo.guardado',
+                'quality.recorded' => 'calidad.registrada',
+                'work_order.updated' => 'orden_trabajo.actualizada',
+            ] as $antes => $despues
+        ) {
+            DB::table('bitacora_sistema')
+                ->where('accion', $antes)
+                ->update(['accion' => $despues]);
         }
         foreach ($mapa['tablas'] as $antes => $despues) {
-            DB::table('bitacora_sistema')->where('entidad', $antes)->update(['entidad' => $despues]);
+            DB::table('bitacora_sistema')
+                ->where('entidad', $antes)
+                ->update(['entidad' => $despues]);
         }
         VistasLaravel::crear();
     }
@@ -88,6 +114,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        throw new RuntimeException('Para regresar a la versión anterior utiliza el respaldo completo previo a la traducción.');
+        throw new RuntimeException(
+            'Para regresar a la versión anterior utiliza el respaldo completo previo a la traducción.',
+        );
     }
 };

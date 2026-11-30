@@ -2,7 +2,7 @@
 if (-not (Test-Path -LiteralPath '.env')) { Copy-Item -LiteralPath '.env.example' -Destination '.env' }
 $composerCommand = Get-Command composer -ErrorAction SilentlyContinue
 if (-not $composerCommand) { throw 'Instala Composer antes de continuar.' }
-& $composerCommand.Source install --prefer-dist --no-interaction
+& $composerCommand.Source install --prefer-dist --no-interaction --optimize-autoloader
 if ($LASTEXITCODE -ne 0) { throw 'Fallo Composer.' }
 $envText = Get-Content -LiteralPath '.env' -Raw
 if ($envText -match '(?m)^APP_KEY=\s*$') { Invoke-ProjectPhp artisan key:generate --force }

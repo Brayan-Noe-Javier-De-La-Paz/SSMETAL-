@@ -18,7 +18,7 @@ class EsquemaEspanolTest extends TestCase
         foreach ($mapa['tablas'] as $original => $tabla) {
             $this->assertTrue(Schema::hasTable($tabla), $tabla);
             $columnas = Schema::getColumnListing($tabla);
-            foreach (($mapa['campos_tecnicos'][$original] ?? $mapa['campos_negocio']) as $antes => $despues) {
+            foreach ($mapa['campos_tecnicos'][$original] ?? $mapa['campos_negocio'] as $antes => $despues) {
                 if ($antes !== $despues) {
                     $this->assertNotContains($antes, $columnas, "$tabla.$antes");
                 }
@@ -29,9 +29,13 @@ class EsquemaEspanolTest extends TestCase
 
     public function test_factory_y_autenticacion_utilizan_las_columnas_traducidas(): void
     {
+        /** @var User $usuario */
         $usuario = User::factory()->create(['contrasena' => 'Contrasena-prueba-2026', 'activo' => true]);
         $this->assertTrue(Hash::check('Contrasena-prueba-2026', $usuario->contrasena));
-        $this->post('/login', ['correo' => $usuario->correo, 'contrasena' => 'Contrasena-prueba-2026'])->assertRedirect('/backlog');
+        $this->post('/login', [
+            'usuario' => $usuario->usuario,
+            'contrasena' => 'Contrasena-prueba-2026',
+        ])->assertRedirect('/backlog');
         $this->assertAuthenticatedAs($usuario);
     }
 }

@@ -7,7 +7,7 @@ Sistema de producción en Laravel 13, PHP 8.3+ y MySQL/MariaDB. Interfaz Blade c
 1. Mantener MySQL de XAMPP iniciado (puerto 3306).
 2. Ejecutar `iniciar_sistema.bat`.
 3. Abrir <http://127.0.0.1:8002>.
-4. Consultar `storage/app/acceso-local.txt` para el acceso inicial. El archivo y `.env` están excluidos de Git. Cambiar la contraseña desde Usuarios después del primer acceso.
+4. Iniciar sesión con **usuario** y contraseña (no se necesita correo). Consultar `storage/app/acceso-local.txt` para el acceso inicial (usuario `admin`). El archivo y `.env` están excluidos de Git. Cambiar la contraseña desde Usuarios después del primer acceso.
 
 La instalación local utiliza la base **ssmf_laravel**, independiente de GIS (`saavdranew2`) y de la base del prototipo (`ssmf_db`). El respaldo completo del repositorio original está en la carpeta hermana `SS_Metal_Foundry_backups`. El historial Git se conserva en el repositorio actual.
 
@@ -56,7 +56,7 @@ Ambas empresas comparten el sistema y los catálogos. La empresa de adscripción
 
 ## Base de datos y SQL
 
-El archivo **`database/sql/ssmf_laravel.sql`** contiene el esquema real con llaves foráneas y datos iniciales del backlog. Seleccionar una **base nueva y vacía** en phpMyAdmin e importar el archivo. No contiene usuarios, contraseñas, sesiones ni registros de pruebas. Después configurar `.env` y ejecutar `php artisan key:generate` y `php artisan foundry:admin` para crear el administrador.
+El archivo **`database/sql/ssmf_laravel.sql`** contiene el esquema real con llaves foráneas y datos iniciales del backlog. Seleccionar una **base nueva y vacía** en phpMyAdmin e importar el archivo. No contiene usuarios, contraseñas, sesiones ni registros de pruebas. Después configurar `.env` y ejecutar `php artisan key:generate` y `php artisan foundry:admin` para crear el administrador (se identifica con un nombre de usuario).
 
 En la instalación de este equipo la base **ya está creada e importada**: no se necesita volver a importar SQL. Para actualizarla se utilizan migraciones, no el archivo SQL inicial.
 
@@ -70,7 +70,7 @@ La estructura se describe en [database/SCHEMA.md](database/SCHEMA.md).
 Invoke-ProjectPhp artisan migrate --force
 Invoke-ProjectPhp artisan db:seed --force
 Invoke-ProjectPhp artisan foundry:import-backlog
-Invoke-ProjectPhp artisan foundry:admin usuario@empresa.com
+Invoke-ProjectPhp artisan foundry:admin nombre_de_usuario
 Invoke-ProjectPhp artisan test --compact
 Invoke-ProjectPhp tools/data-check.php
 ```

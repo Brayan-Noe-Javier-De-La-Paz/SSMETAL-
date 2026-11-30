@@ -16,14 +16,21 @@ class AuthController extends Controller
 
     public function login(Request $r)
     {
-        $data = $r->validate(['correo' => 'required|email', 'contrasena' => 'required|string']);
-        $key = mb_strtolower($data['correo']).'|'.$r->ip();
+        $data = $r->validate(['usuario' => 'required|string|max:255', 'contrasena' => 'required|string']);
+        $usuario = mb_strtolower(trim($data['usuario']));
+        $key = $usuario.'|'.$r->ip();
         if (RateLimiter::tooManyAttempts($key, 5)) {
-            throw ValidationException::withMessages(['correo' => 'Demasiados intentos. Espera '.RateLimiter::availableIn($key).' segundos.']);
+            throw ValidationException::withMessages([
+                'usuario' => 'Demasiados intentos. Espera '.RateLimiter::availableIn($key).' segundos.',
+            ]);
         }
-        if (! Auth::attempt(['correo' => $data['correo'], 'password' => $data['contrasena'], 'activo' => true])) {
+        // El acceso es por nombre de usuario; si se escribe un correo registrado, también se acepta.
+        $campo = str_contains($usuario, '@') ? 'correo' : 'usuario';
+        if (! Auth::attempt([$campo => $usuario, 'password' => $data['contrasena'], 'activo' => true])) {
             RateLimiter::hit($key, 60);
-            throw ValidationException::withMessages(['correo' => 'Credenciales incorrectas o usuario inactivo.']);
+            throw ValidationException::withMessages([
+                'usuario' => 'Usuario o contraseña incorrectos, o usuario inactivo.',
+            ]);
         }
         RateLimiter::clear($key);
         $r->session()->regenerate();

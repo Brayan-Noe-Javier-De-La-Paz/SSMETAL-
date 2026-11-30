@@ -38,7 +38,10 @@ class ImportBacklog extends Command
                     if (! $codigo || in_array($codigo, ['NA', '-', 'X'])) {
                         $codigo = 'LEGACY-'.$item['id'];
                     }
-                    $product = Product::firstOrCreate(['codigo_interno' => $codigo, 'nombre' => $item['descripcion'], 'material_id' => $material->id], ['peso_unitario_kg' => $item['pesoUnit'], 'requiere_maquinado' => $item['maq'] === 'MAQ']);
+                    $product = Product::firstOrCreate(
+                        ['codigo_interno' => $codigo, 'nombre' => $item['descripcion'], 'material_id' => $material->id],
+                        ['peso_unitario_kg' => $item['pesoUnit'], 'requiere_maquinado' => $item['maq'] === 'MAQ'],
+                    );
                     $internal = trim($item['ocInterna'] ?? '');
                     if (in_array($internal, ['', 'NA', '-'])) {
                         $internal = null;
@@ -49,24 +52,77 @@ class ImportBacklog extends Command
                     }
                     $key = ['empresa_id' => $company->id, 'numero_interno' => $internal];
                     if (! $internal) {
-                        $key += ['cliente_id' => $client->id, 'numero_externo' => $external, 'fecha_compra' => $this->date($item['fOc'])];
+                        $key += [
+                            'cliente_id' => $client->id,
+                            'numero_externo' => $external,
+                            'fecha_compra' => $this->date($item['fOc']),
+                        ];
                     }
-                    $purchase = PurchaseOrder::firstOrCreate($key, ['cliente_id' => $client->id, 'numero_externo' => $external, 'fecha_compra' => $this->date($item['fOc']), 'fecha_compromiso' => $this->date($item['fEntrega'])]);
+                    $purchase = PurchaseOrder::firstOrCreate($key, [
+                        'cliente_id' => $client->id,
+                        'numero_externo' => $external,
+                        'fecha_compra' => $this->date($item['fOc']),
+                        'fecha_compromiso' => $this->date($item['fEntrega']),
+                    ]);
                     $legacy = mb_strtoupper($item['estatus'] ?? '');
                     $estado = match (true) {
-                        str_contains($legacy, 'MODELO FALTANTE') => 'modelo_pendiente',str_contains($legacy, 'ACABAD') => 'acabados',str_contains($legacy, 'MAQUIN') => 'maquinado',str_contains($legacy, 'MOLDEO') => 'moldeo',str_contains($legacy, 'PROG') => 'programado',default => 'pendiente'
+                        str_contains($legacy, 'MODELO FALTANTE') => 'modelo_pendiente',
+                        str_contains($legacy, 'ACABAD') => 'acabados',
+                        str_contains($legacy, 'MAQUIN') => 'maquinado',
+                        str_contains($legacy, 'MOLDEO') => 'moldeo',
+                        str_contains($legacy, 'PROG') => 'programado',
+                        default => 'pendiente',
                     };
-                    $tipo_pedido = $item['material'] === 'MADERA' || str_starts_with(mb_strtoupper($item['descripcion']), 'MODELO ') ? 'modelo' : 'fundicion';
+                    $tipo_pedido =
+                        $item['material'] === 'MADERA' ||
+                        str_starts_with(mb_strtoupper($item['descripcion']), 'MODELO ')
+                            ? 'modelo'
+                            : 'fundicion';
                     if ($existing) {
-                        $changes = ['producto_id' => $product->id, 'tipo_pedido' => $tipo_pedido, 'cantidad_pendiente' => $tipo_pedido === 'modelo' ? (int) $item['cant'] : ($item['pesoUnit'] > 0 ? min((int) $item['cant'], (int) ceil($item['porFundir'] / $item['pesoUnit'])) : 0)];
+                        $changes = [
+                            'producto_id' => $product->id,
+                            'tipo_pedido' => $tipo_pedido,
+                            'cantidad_pendiente' => $tipo_pedido === 'modelo'
+                                    ? (int) $item['cant']
+                                    : ($item['pesoUnit'] > 0
+                                        ? min((int) $item['cant'], (int) ceil($item['porFundir'] / $item['pesoUnit']))
+                                        : 0),
+                        ];
                         if ($existing->tipo_pedido !== $tipo_pedido) {
-                            $changes['codigo'] = DocumentCode::next($company->id, $tipo_pedido === 'modelo' ? 'PM' : 'PF');
-                        } $existing->update($changes);
+                            $changes['codigo'] = DocumentCode::next(
+                                $company->id,
+                                $tipo_pedido === 'modelo' ? 'PM' : 'PF',
+                            );
+                        }
+                        $existing->update($changes);
                         $count++;
 
                         continue;
                     }
-                    Order::create(['codigo' => DocumentCode::next($company->id, $tipo_pedido === 'modelo' ? 'PM' : 'PF'), 'clave_origen' => $item['id'], 'orden_compra_id' => $purchase->id, 'producto_id' => $product->id, 'material_id' => $material->id, 'estado_proceso_id' => ProcessStatus::where('codigo', $estado)->value('id'), 'tipo_pedido' => $tipo_pedido, 'cantidad_pendiente' => $tipo_pedido === 'modelo' ? (int) $item['cant'] : ($item['pesoUnit'] > 0 ? min((int) $item['cant'], (int) ceil($item['porFundir'] / $item['pesoUnit'])) : 0), 'cantidad' => max(1, (int) $item['cant']), 'peso_unitario_kg' => $item['pesoUnit'], 'peso_por_fundir_kg' => $item['porFundir'], 'requiere_maquinado' => $item['maq'] === 'MAQ', 'modelo_recibido' => $item['modelo'] !== 'X', 'observaciones' => 'Importado del archivo original. Grupo de origen: '.$week['title'].'. Estado original: '.$legacy.'. La programación queda pendiente de asignación manual.']);
+                    Order::create([
+                        'codigo' => DocumentCode::next($company->id, $tipo_pedido === 'modelo' ? 'PM' : 'PF'),
+                        'clave_origen' => $item['id'],
+                        'orden_compra_id' => $purchase->id,
+                        'producto_id' => $product->id,
+                        'material_id' => $material->id,
+                        'estado_proceso_id' => ProcessStatus::where('codigo', $estado)->value('id'),
+                        'tipo_pedido' => $tipo_pedido,
+                        'cantidad_pendiente' => $tipo_pedido === 'modelo'
+                                ? (int) $item['cant']
+                                : ($item['pesoUnit'] > 0
+                                    ? min((int) $item['cant'], (int) ceil($item['porFundir'] / $item['pesoUnit']))
+                                    : 0),
+                        'cantidad' => max(1, (int) $item['cant']),
+                        'peso_unitario_kg' => $item['pesoUnit'],
+                        'peso_por_fundir_kg' => $item['porFundir'],
+                        'requiere_maquinado' => $item['maq'] === 'MAQ',
+                        'modelo_recibido' => $item['modelo'] !== 'X',
+                        'observaciones' => 'Importado del archivo original. Grupo de origen: '.
+                            $week['title'].
+                            '. Estado original: '.
+                            $legacy.
+                            '. La programación queda pendiente de asignación manual.',
+                    ]);
                     $count++;
                 }
             }

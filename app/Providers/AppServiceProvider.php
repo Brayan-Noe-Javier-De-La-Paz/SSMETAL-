@@ -14,7 +14,10 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->register(MigrationServiceProvider::class);
-        $this->app->singleton('migration.repository', fn ($app) => new RepositorioMigraciones($app['db'], 'migraciones'));
+        $this->app->singleton(
+            'migration.repository',
+            fn ($app) => new RepositorioMigraciones($app['db'], 'migraciones'),
+        );
     }
 
     /**

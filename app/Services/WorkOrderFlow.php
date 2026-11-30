@@ -29,7 +29,9 @@ class WorkOrderFlow
             if ($isModel && ($cantidad < 1 || $cantidad > $order->cantidad_pendiente)) {
                 $this->fail('La cantidad debe estar entre 1 y las piezas pendientes del modelo.');
             }
-            $weight = $isModel ? round($cantidad * (float) $order->peso_unitario_kg, 3) : (float) ($data['peso_kg'] ?? 0);
+            $weight = $isModel
+                ? round($cantidad * (float) $order->peso_unitario_kg, 3)
+                : (float) ($data['peso_kg'] ?? 0);
             if (! $isModel && ($weight <= 0 || $weight > (float) $order->peso_por_fundir_kg)) {
                 $this->fail('El peso debe ser positivo y no superar el pendiente del pedido.');
             }
@@ -50,16 +52,32 @@ class WorkOrderFlow
                 }
             }
             $ot = WorkOrder::create([
-                'codigo' => DocumentCode::next($order->purchaseOrder->empresa_id, $data['tipo'] === 'interna' ? 'OTI' : 'OTE'),
-                'pedido_id' => $order->id, 'horno_id' => $furnace?->id, 'creado_por' => $user->id, 'tipo' => $data['tipo'],
-                'peso_kg' => $weight, 'cantidad' => $cantidad, 'minutos_estimados' => $data['minutos_estimados'], 'observaciones' => $data['observaciones'] ?? null,
-                'avance' => 0, 'estado' => 'en_proceso',
-                'iniciado_en' => now(), 'fase' => $order->tipo_pedido === 'modelo' ? 'Preparación de modelo' : 'Carga inicial',
+                'codigo' => DocumentCode::next(
+                    $order->purchaseOrder->empresa_id,
+                    $data['tipo'] === 'interna' ? 'OTI' : 'OTE',
+                ),
+                'pedido_id' => $order->id,
+                'horno_id' => $furnace?->id,
+                'creado_por' => $user->id,
+                'tipo' => $data['tipo'],
+                'peso_kg' => $weight,
+                'cantidad' => $cantidad,
+                'minutos_estimados' => $data['minutos_estimados'],
+                'observaciones' => $data['observaciones'] ?? null,
+                'avance' => 0,
+                'estado' => 'en_proceso',
+                'iniciado_en' => now(),
+                'fase' => $order->tipo_pedido === 'modelo' ? 'Preparación de modelo' : 'Carga inicial',
             ]);
             if ($furnace) {
                 $furnace->update(['estado' => 'en_proceso']);
             }
-            $order->update(['estado_proceso_id' => ProcessStatus::where('codigo', $order->tipo_pedido === 'modelo' ? 'moldeo' : 'fusion')->value('id')]);
+            $order->update([
+                'estado_proceso_id' => ProcessStatus::where(
+                    'codigo',
+                    $order->tipo_pedido === 'modelo' ? 'moldeo' : 'fusion',
+                )->value('id'),
+            ]);
             $this->event($ot, $user, 'OT creada');
 
             return $ot;
@@ -77,18 +95,50 @@ class WorkOrderFlow
             if ($avance <= $ot->avance || $avance > 100) {
                 $this->fail('El avance debe aumentar y no superar el 100%.');
             }
-            $fase = $order->tipo_pedido === 'modelo' ? 'Fabricación de modelo' : ($avance < 30 ? 'Carga' : ($avance < 70 ? 'Fusión' : ($avance < 90 ? 'Afino' : 'Vaciado')));
+            $fase =
+                $order->tipo_pedido === 'modelo'
+                    ? 'Fabricación de modelo'
+                    : ($avance < 30
+                        ? 'Carga'
+                        : ($avance < 70
+                            ? 'Fusión'
+                            : ($avance < 90
+                                ? 'Afino'
+                                : 'Vaciado')));
             $values = ['avance' => $avance, 'fase' => $fase];
             if ($avance === 100) {
                 $deadline = $order->purchaseOrder->fecha_compromiso;
-                $values += ['estado' => 'terminado', 'fase' => 'Terminada', 'terminado_en' => now(), 'terminado_a_tiempo' => $deadline ? now()->lte($deadline->copy()->endOfDay()) : null];
+                $values += [
+                    'estado' => 'terminado',
+                    'fase' => 'Terminada',
+                    'terminado_en' => now(),
+                    'terminado_a_tiempo' => $deadline ? now()->lte($deadline->copy()->endOfDay()) : null,
+                ];
                 $remaining = max(0, round((float) $order->peso_por_fundir_kg - (float) $ot->peso_kg, 3));
-                $remainingQuantity = $order->tipo_pedido === 'modelo' ? max(0, $order->cantidad_pendiente - $ot->cantidad) : ((float) $order->peso_unitario_kg > 0 ? min($order->cantidad, (int) ceil($remaining / $order->peso_unitario_kg)) : 0);
+                $remainingQuantity =
+                    $order->tipo_pedido === 'modelo'
+                        ? max(0, $order->cantidad_pendiente - $ot->cantidad)
+                        : ((float) $order->peso_unitario_kg > 0
+                            ? min($order->cantidad, (int) ceil($remaining / $order->peso_unitario_kg))
+                            : 0);
                 $pending = $order->tipo_pedido === 'modelo' ? $remainingQuantity > 0 : $remaining > 0;
-                $next = $pending ? 'pendiente' : ($order->tipo_pedido === 'modelo' ? 'terminado' : ($order->requiere_maquinado ? 'maquinado' : 'acabados'));
-                $order->update(['peso_por_fundir_kg' => $remaining, 'cantidad_pendiente' => $remainingQuantity, 'estado_proceso_id' => ProcessStatus::where('codigo', $next)->value('id')]);
+                $next = $pending
+                    ? 'pendiente'
+                    : ($order->tipo_pedido === 'modelo'
+                        ? 'terminado'
+                        : ($order->requiere_maquinado
+                            ? 'maquinado'
+                            : 'acabados'));
+                $order->update([
+                    'peso_por_fundir_kg' => $remaining,
+                    'cantidad_pendiente' => $remainingQuantity,
+                    'estado_proceso_id' => ProcessStatus::where('codigo', $next)->value('id'),
+                ]);
                 if ($ot->horno_id) {
-                    Furnace::whereKey($ot->horno_id)->lockForUpdate()->firstOrFail()->update(['estado' => 'disponible']);
+                    Furnace::whereKey($ot->horno_id)
+                        ->lockForUpdate()
+                        ->firstOrFail()
+                        ->update(['estado' => 'disponible']);
                 }
             }
             $ot->update($values);
@@ -100,8 +150,20 @@ class WorkOrderFlow
 
     private function event(WorkOrder $ot, User $user, ?string $observaciones): void
     {
-        WorkOrderEvent::create(['orden_trabajo_id' => $ot->id, 'usuario_id' => $user->id, 'avance' => $ot->avance, 'fase' => $ot->fase, 'observaciones' => $observaciones]);
-        AuditLog::create(['usuario_id' => $user->id, 'accion' => 'work_pedido.actualizado', 'entidad' => 'ordenes_trabajo', 'entidad_id' => $ot->id, 'detalles' => ['avance' => $ot->avance, 'estado' => $ot->estado]]);
+        WorkOrderEvent::create([
+            'orden_trabajo_id' => $ot->id,
+            'usuario_id' => $user->id,
+            'avance' => $ot->avance,
+            'fase' => $ot->fase,
+            'observaciones' => $observaciones,
+        ]);
+        AuditLog::create([
+            'usuario_id' => $user->id,
+            'accion' => 'work_pedido.actualizado',
+            'entidad' => 'ordenes_trabajo',
+            'entidad_id' => $ot->id,
+            'detalles' => ['avance' => $ot->avance, 'estado' => $ot->estado],
+        ]);
     }
 
     private function fail(string $message): never

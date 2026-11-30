@@ -31,9 +31,13 @@ class VistasLaravel
             $alias = $inverso[$columna] ?? $columna;
             $seleccion[] = "`$columna` AS `$alias`";
         }
-        $opciones = in_array(DB::getDriverName(), ['mysql', 'mariadb'], true) ? 'ALGORITHM=MERGE SQL SECURITY INVOKER ' : '';
+        $opciones = in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)
+            ? 'ALGORITHM=MERGE SQL SECURITY INVOKER '
+            : '';
 
-        return "CREATE {$opciones}VIEW `$vista` AS SELECT ".implode(', ', $seleccion)." FROM `{$definicion['tabla']}`";
+        return "CREATE {$opciones}VIEW `$vista` AS SELECT ".
+            implode(', ', $seleccion).
+            " FROM `{$definicion['tabla']}`";
     }
 
     public static function crear(): void

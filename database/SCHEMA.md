@@ -23,7 +23,7 @@ erDiagram
 | Tabla | Datos y reglas |
 |---|---|
 | `empresas` | SSMF: SS Metal Foundry. SFS: Steel Fused Solutions. Código único. |
-| `usuarios` | Nombre, correo único, contraseña cifrada con hash, rol, estado activo y adscripción opcional. |
+| `usuarios` | Nombre, **usuario único** (identificador de acceso; minúsculas, números, `.`, `-`, `_`), correo opcional y único si se captura, contraseña cifrada con hash, rol, estado activo y adscripción opcional. |
 | `clientes` | Cliente, RFC y correo opcionales. |
 | `materiales` | Nombre único y descripción. |
 | `niveles_fundicion` | Cinco filas numeradas 1–5; nombres editables. Nivel opcional hasta que el responsable lo asigne. |
@@ -61,7 +61,7 @@ Las compras se consideran cabeceras: sus fechas se comparten entre sus partidas.
 
 Las 23 tablas f?sicas, sus columnas, ?ndices y llaves for?neas tienen nombres en espa?ol, sin tildes en los identificadores SQL. Se conservan `id`, `uuid`, `token` y unidades como `kg`, por ser identificadores t?cnicos. Los c?digos de documento y los nombres de las empresas se conservan.
 
-Ejemplos de campos: `clientes.nombre`, `usuarios.correo`, `usuarios.contrasena`, `pedidos.cantidad`, `pedidos.modelo_recibido`, `pedidos.peso_unitario_kg`, `pedidos.peso_por_fundir_kg`, `ordenes_trabajo.avance`, `sesiones.ultima_actividad` y `migraciones.nombre`.
+Ejemplos de campos: `clientes.nombre`, `usuarios.usuario`, `usuarios.correo`, `usuarios.contrasena`, `pedidos.cantidad`, `pedidos.modelo_recibido`, `pedidos.peso_unitario_kg`, `pedidos.peso_por_fundir_kg`, `ordenes_trabajo.avance`, `sesiones.ultima_actividad` y `migraciones.nombre`.
 
 Las fechas de los modelos Eloquent se llaman `creado_en` y `actualizado_en`. Los perfiles, tipos y estados tambi?n usan claves en espa?ol: `administrador`, `operador`, `consulta`, `fundicion`, `modelo`, `interna`, `externa`, `en_proceso` y `terminado`.
 

@@ -16,7 +16,7 @@ class User extends Authenticatable
 
     protected $table = 'usuarios';
 
-    protected $fillable = ['nombre', 'correo', 'contrasena', 'perfil', 'activo', 'empresa_id'];
+    protected $fillable = ['nombre', 'usuario', 'correo', 'contrasena', 'perfil', 'activo', 'empresa_id'];
 
     protected $hidden = ['contrasena', 'token_recordar'];
 
@@ -54,16 +54,16 @@ class User extends Authenticatable
 
     public function getEmailForPasswordReset(): string
     {
-        return $this->correo;
+        return (string) $this->correo;
     }
 
     public function getEmailForVerification(): string
     {
-        return $this->correo;
+        return (string) $this->correo;
     }
 
     public function routeNotificationForMail($notification = null): string
     {
-        return $this->correo;
+        return (string) $this->correo;
     }
 }

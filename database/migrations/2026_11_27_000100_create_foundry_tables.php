@@ -141,7 +141,8 @@ return new class extends Migration
             $t->foreignId('user_id')->constrained()->restrictOnDelete();
             foreach (['carbon', 'silicon', 'manganese', 'phosphorus', 'sulfur'] as $e) {
                 $t->decimal($e, 7, 4)->nullable();
-            } $t->boolean('porosity')->default(false);
+            }
+            $t->boolean('porosity')->default(false);
             $t->string('verdict', 30);
             $t->text('notes')->nullable();
             $t->timestamps();
@@ -159,7 +160,23 @@ return new class extends Migration
 
     public function down(): void
     {
-        foreach (['audit_logs', 'quality_inspections', 'work_order_events', 'work_orders', 'document_sequences', 'furnaces', 'orders', 'purchase_orders', 'products', 'process_statuses', 'casting_levels', 'materials', 'clients'] as $name) {
+        foreach (
+            [
+                'audit_logs',
+                'quality_inspections',
+                'work_order_events',
+                'work_orders',
+                'document_sequences',
+                'furnaces',
+                'orders',
+                'purchase_orders',
+                'products',
+                'process_statuses',
+                'casting_levels',
+                'materials',
+                'clients',
+            ] as $name
+        ) {
             Schema::dropIfExists($name);
         }
         Schema::table('users', function (Blueprint $t) {

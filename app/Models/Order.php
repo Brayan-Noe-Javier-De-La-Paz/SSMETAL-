@@ -46,6 +46,11 @@ class Order extends Model
 
     protected function casts(): array
     {
-        return ['inicio_programacion' => 'date', 'fin_programacion' => 'date', 'requiere_maquinado' => 'boolean', 'modelo_recibido' => 'boolean'];
+        return [
+            'inicio_programacion' => 'date',
+            'fin_programacion' => 'date',
+            'requiere_maquinado' => 'boolean',
+            'modelo_recibido' => 'boolean',
+        ];
     }
 }

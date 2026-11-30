@@ -19,27 +19,47 @@ class RepositorioMigraciones extends DatabaseMigrationRepository
 
     protected function table()
     {
-        return $this->getConnection()->table($this->enEspanol() ? 'migraciones' : 'migrations')->useWritePdo();
+        return $this->getConnection()
+            ->table($this->enEspanol() ? 'migraciones' : 'migrations')
+            ->useWritePdo();
     }
 
     private function consultaCompatible()
     {
-        return $this->table()->select('id', $this->columna('migration').' as migration', $this->columna('batch').' as batch');
+        return $this->table()->select(
+            'id',
+            $this->columna('migration').' as migration',
+            $this->columna('batch').' as batch',
+        );
     }
 
     public function getRan()
     {
-        return $this->table()->orderBy($this->columna('batch'))->orderBy($this->columna('migration'))->pluck($this->columna('migration'))->all();
+        return $this->table()
+            ->orderBy($this->columna('batch'))
+            ->orderBy($this->columna('migration'))
+            ->pluck($this->columna('migration'))
+            ->all();
     }
 
     public function getMigrations($steps)
     {
-        return $this->consultaCompatible()->where($this->columna('batch'), '>=', 1)->orderByDesc($this->columna('batch'))->orderByDesc($this->columna('migration'))->limit($steps)->get()->all();
+        return $this->consultaCompatible()
+            ->where($this->columna('batch'), '>=', 1)
+            ->orderByDesc($this->columna('batch'))
+            ->orderByDesc($this->columna('migration'))
+            ->limit($steps)
+            ->get()
+            ->all();
     }
 
     public function getMigrationsByBatch($batch)
     {
-        return $this->consultaCompatible()->where($this->columna('batch'), $batch)->orderByDesc($this->columna('migration'))->get()->all();
+        return $this->consultaCompatible()
+            ->where($this->columna('batch'), $batch)
+            ->orderByDesc($this->columna('migration'))
+            ->get()
+            ->all();
     }
 
     public function getLast()
@@ -49,7 +69,11 @@ class RepositorioMigraciones extends DatabaseMigrationRepository
 
     public function getMigrationBatches()
     {
-        return $this->table()->orderBy($this->columna('batch'))->orderBy($this->columna('migration'))->pluck($this->columna('batch'), $this->columna('migration'))->all();
+        return $this->table()
+            ->orderBy($this->columna('batch'))
+            ->orderBy($this->columna('migration'))
+            ->pluck($this->columna('batch'), $this->columna('migration'))
+            ->all();
     }
 
     public function log($file, $batch)
@@ -76,15 +100,19 @@ class RepositorioMigraciones extends DatabaseMigrationRepository
 
     public function createRepository()
     {
-        $this->getConnection()->getSchemaBuilder()->create('migraciones', function ($tabla) {
-            $tabla->increments('id');
-            $tabla->string('nombre');
-            $tabla->integer('lote');
-        });
+        $this->getConnection()
+            ->getSchemaBuilder()
+            ->create('migraciones', function ($tabla) {
+                $tabla->increments('id');
+                $tabla->string('nombre');
+                $tabla->integer('lote');
+            });
     }
 
     public function deleteRepository()
     {
-        $this->getConnection()->getSchemaBuilder()->drop($this->enEspanol() ? 'migraciones' : 'migrations');
+        $this->getConnection()
+            ->getSchemaBuilder()
+            ->drop($this->enEspanol() ? 'migraciones' : 'migrations');
     }
 }

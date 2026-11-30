@@ -8,26 +8,37 @@ use Illuminate\Support\Facades\Validator;
 
 class CreateAdmin extends Command
 {
-    protected $signature = 'foundry:admin {correo?} {--nombre=Administrador}';
+    protected $signature = 'foundry:admin {usuario?} {--nombre=Administrador}';
 
     protected $descripcion = 'Crea el primer administrador; solicita la contraseña sin mostrarla.';
 
     public function handle(): int
     {
-        $correo = $this->argument('correo') ?: $this->ask('Correo del administrador');
-        if (User::where('correo', $correo)->exists()) {
+        $usuario = mb_strtolower(
+            trim((string) ($this->argument('usuario') ?: $this->ask('Usuario del administrador'))),
+        );
+        if (User::where('usuario', $usuario)->exists()) {
             $this->error('El usuario ya existe. No se modificó.');
 
             return self::FAILURE;
         }
         $contrasena = $this->secret('Contraseña (mínimo 12 caracteres)');
-        $validator = Validator::make(compact('correo', 'contrasena'), ['correo' => 'required|email', 'contrasena' => 'required|string|min:12']);
+        $validator = Validator::make(compact('usuario', 'contrasena'), [
+            'usuario' => ['required', 'min:3', 'max:50', 'regex:/^[a-z0-9._-]+$/'],
+            'contrasena' => 'required|string|min:12',
+        ]);
         if ($validator->fails()) {
             $this->error($validator->errors()->first());
 
             return self::FAILURE;
         }
-        User::create(['nombre' => $this->option('nombre'), 'correo' => $correo, 'contrasena' => $contrasena, 'perfil' => 'administrador', 'activo' => true]);
+        User::create([
+            'nombre' => $this->option('nombre'),
+            'usuario' => $usuario,
+            'contrasena' => $contrasena,
+            'perfil' => 'administrador',
+            'activo' => true,
+        ]);
         $this->info('Administrador creado.');
 
         return self::SUCCESS;

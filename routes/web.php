@@ -28,9 +28,13 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::put('/hornos/{furnace}', [WorkOrderController::class, 'furnace'])->name('furnaces.update');
     Route::get('/terminadas', [WorkOrderController::class, 'completed'])->name('terminado');
     Route::get('/catalogos/{catalog}', [CatalogController::class, 'index'])->name('catalogs.index');
-    Route::post('/catalogos/{catalog}/{id?}', [CatalogController::class, 'save'])->whereNumber('id')->name('catalogs.save');
+    Route::post('/catalogos/{catalog}/{id?}', [CatalogController::class, 'save'])
+        ->whereNumber('id')
+        ->name('catalogs.save');
     Route::get('/usuarios', [UserController::class, 'index'])->name('users.index');
-    Route::post('/usuarios/{id?}', [UserController::class, 'save'])->whereNumber('id')->name('users.save');
+    Route::post('/usuarios/{id?}', [UserController::class, 'save'])
+        ->whereNumber('id')
+        ->name('users.save');
     Route::get('/reportes', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reportes/csv', [ReportController::class, 'csv'])->name('reports.csv');
     Route::get('/reportes/imprimir', [ReportController::class, 'print'])->name('reports.print');

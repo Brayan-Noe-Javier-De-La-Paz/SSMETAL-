@@ -20,11 +20,21 @@ return new class extends Migration
         Schema::table('work_orders', function (Blueprint $t) {
             $t->unsignedInteger('quantity')->nullable();
         });
-        DB::table('orders')->orderBy('id')->chunkById(200, function ($orders) {
-            foreach ($orders as $o) {
-                DB::table('orders')->where('id', $o->id)->update(['remaining_quantity' => $o->kind === 'model' ? $o->quantity : ((float) $o->unit_weight_kg > 0 ? min($o->quantity, (int) ceil($o->remaining_weight_kg / $o->unit_weight_kg)) : 0)]);
-            }
-        });
+        DB::table('orders')
+            ->orderBy('id')
+            ->chunkById(200, function ($orders) {
+                foreach ($orders as $o) {
+                    DB::table('orders')
+                        ->where('id', $o->id)
+                        ->update([
+                            'remaining_quantity' => $o->kind === 'model'
+                                    ? $o->quantity
+                                    : ((float) $o->unit_weight_kg > 0
+                                        ? min($o->quantity, (int) ceil($o->remaining_weight_kg / $o->unit_weight_kg))
+                                        : 0),
+                        ]);
+                }
+            });
     }
 
     public function down(): void

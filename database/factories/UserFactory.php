@@ -26,9 +26,10 @@ class UserFactory extends Factory
     {
         return [
             'nombre' => fake()->name(),
+            'usuario' => fake()->unique()->userName(),
             'correo' => fake()->unique()->safeEmail(),
             'correo_verificado_en' => now(),
-            'contrasena' => static::$contrasena ??= Hash::make('contrasena'),
+            'contrasena' => (static::$contrasena ??= Hash::make('contrasena')),
             'token_recordar' => Str::random(10),
         ];
     }
@@ -38,8 +39,10 @@ class UserFactory extends Factory
      */
     public function unverified(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'correo_verificado_en' => null,
-        ]);
+        return $this->state(
+            fn (array $attributes) => [
+                'correo_verificado_en' => null,
+            ],
+        );
     }
 }
