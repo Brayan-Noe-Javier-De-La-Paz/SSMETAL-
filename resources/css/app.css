@@ -1,0 +1,216 @@
+/*
+|--------------------------------------------------------------------------
+| SSMF · SFS — Tema Tailwind v4 + utilidades de vidrio + base responsive
+|--------------------------------------------------------------------------
+| Preparado para la Fase 1 (Vite + Tailwind). Aún NO está enlazado en el layout.
+| Skills: ssmf-design-system-glass (tokens y vidrio) · ssmf-responsive-design (base).
+| Reglas: sin #hex sueltos en vistas · -webkit- ANTES del estándar · sin blur por fila de tabla.
+*/
+
+@import "tailwindcss";
+/* Fase 1: tras `npm i -D @fontsource-variable/inter`, activar la siguiente línea. */
+/* @import "@fontsource-variable/inter"; */
+
+@source "../views";
+@source "../../app/Livewire";
+@source "../../app/Support";
+
+@theme {
+    --font-sans:
+        "Inter Variable", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+
+    /* Grafito */
+    --color-ink-950: #0a0c0f;
+    --color-ink-900: #11141a;
+    --color-ink-800: #181c24;
+    --color-ink-700: #252b36;
+
+    /* Acentos de fundición */
+    --color-ember-400: #ff9a45;
+    --color-ember-500: #ff7a1a;
+    --color-fire-500: #f0442a;
+    --color-fire-600: #e5331f;
+
+    /* Estados */
+    --color-ok: #4ade80;
+    --color-warn: #fbbf24;
+    --color-bad: #f87171;
+    --color-info: #60a5fa;
+
+    --radius-glass: 1rem;
+    --shadow-glass:
+        0 8px 32px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+    --shadow-glow: 0 0 24px rgb(255 122 26 / 0.35);
+}
+
+/* Modo piso (tabletas): <html data-density="floor"> activa la variante `floor:` */
+@custom-variant floor (&:where([data-density="floor"], [data-density="floor"] *));
+
+/* ---------- Vidrio (máx. 3 capas con blur visibles a la vez) ---------- */
+@utility glass-1 {
+    background: rgb(255 255 255 / 0.06);
+    border: 1px solid rgb(255 255 255 / 0.1);
+    border-radius: var(--radius-glass);
+    box-shadow: var(--shadow-glass);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
+}
+
+@utility glass-2 {
+    background: rgb(255 255 255 / 0.1);
+    border: 1px solid rgb(255 255 255 / 0.15);
+    border-radius: var(--radius-glass);
+    box-shadow: var(--shadow-glass);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    backdrop-filter: blur(24px) saturate(150%);
+}
+
+@utility glass-3 {
+    background: rgb(17 20 26 / 0.6);
+    border: 1px solid rgb(255 255 255 / 0.08);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    backdrop-filter: blur(24px) saturate(140%);
+}
+
+/* Sólido, sin blur: tablas, listas largas e impresión */
+@utility glass-solid {
+    background: var(--color-ink-800);
+    border: 1px solid rgb(255 255 255 / 0.08);
+    box-shadow: var(--shadow-glass);
+}
+
+/* Respaldo si el navegador no soporta backdrop-filter */
+@supports not (
+    (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+    .glass-1,
+    .glass-2,
+    .glass-3 {
+        background: var(--color-ink-800);
+    }
+}
+
+/* ---------- Base responsive y robusta ---------- */
+@layer base {
+    html {
+        color-scheme: dark;
+        overflow-x: clip; /* cero scroll horizontal de página */
+    }
+
+    body {
+        min-height: 100dvh;
+        margin: 0;
+        background: var(--color-ink-950);
+        color: var(--color-slate-100);
+        font-family: var(--font-sans);
+        overflow-x: clip;
+    }
+
+    /* Brasas detrás de todo: degradados (baratos), no filtros de blur */
+    body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background:
+            radial-gradient(
+                60rem 40rem at 8% -10%,
+                rgb(255 122 26 / 0.18),
+                transparent 60%
+            ),
+            radial-gradient(
+                50rem 40rem at 100% 0%,
+                rgb(229 51 31 / 0.14),
+                transparent 60%
+            ),
+            radial-gradient(
+                40rem 30rem at 50% 115%,
+                rgb(255 122 26 / 0.1),
+                transparent 60%
+            );
+    }
+
+    /* 16 px mínimo en campos: evita el auto-zoom de iOS Safari */
+    input,
+    select,
+    textarea {
+        font-size: 1rem;
+    }
+
+    img,
+    svg,
+    video {
+        max-width: 100%;
+        height: auto;
+    }
+
+    /* Scrollbar: webkit primero, estándar dentro de @supports */
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+    ::-webkit-scrollbar-thumb {
+        background: rgb(255 255 255 / 0.18);
+        border-radius: 4px;
+    }
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    @supports (scrollbar-width: thin) {
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+        }
+    }
+}
+
+/* Modo piso: menos blur y más contraste en tabletas */
+html[data-density="floor"] {
+    font-size: 17px;
+}
+
+html[data-density="floor"] .glass-1,
+html[data-density="floor"] .glass-2 {
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    background: rgb(255 255 255 / 0.12);
+}
+
+/* Respeta "reducir movimiento" */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* Impresión: blanco y negro, sin vidrio ni brasas */
+@media print {
+    html,
+    body {
+        background: #fff !important;
+        color: #000 !important;
+    }
+    body::before {
+        display: none;
+    }
+    .glass-1,
+    .glass-2,
+    .glass-3,
+    .glass-solid {
+        background: none !important;
+        border-color: #999 !important;
+        box-shadow: none !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+    }
+    .no-print {
+        display: none !important;
+    }
+}

@@ -1,0 +1,118 @@
+---
+name: ssmf-master
+description: >-
+  Skill de arranque del proyecto SSMF · SFS (Steel Fused Solutions / SS Metal Foundry). Léela PRIMERO antes de
+  tocar cualquier archivo. Define el protocolo de inicio, el stack oficial, el índice de todas las skills (qué
+  skill leer según la tarea), el flujo de trabajo obligatorio, el estado de la migración de diseño y cómo
+  crear o actualizar skills.
+version: 1.0.0
+---
+
+# SSMF · SFS — Skill Maestra
+
+## 1. Protocolo obligatorio de inicio
+
+Antes de escribir código ante **cualquier** petición (error, función nueva, refactor, estilo):
+
+1. **Identifica la skill** en la tabla de la sección 3.
+2. **Léela completa** con `read_file`. No improvises un patrón que la skill ya define.
+3. **Busca lo existente** (`app/Support`, `resources/views/components/ui`, `app/Livewire`, `app/Services`). Reutilizar gana a crear.
+4. **Aplica el patrón al 100 %**. Autoverifica contra las reglas de la skill antes de entregar.
+5. **Cierra la sesión** con el checklist de `ssmf-verification-and-workflow` y, si deduciste algo que no estaba escrito, **actualiza la skill** (sección 6).
+
+> Ignorar una regla de una skill es una falla grave de arquitectura, no una preferencia de estilo.
+
+## 2. Stack oficial (lista blanca)
+
+| Capa | Herramienta | Estado |
+|---|---|---|
+| Backend | Laravel 13, PHP 8.4+, MySQL/MariaDB | Activo |
+| Interactividad | Livewire 4 (incluye Alpine.js) | **Fase 1 del plan** |
+| Estilos | Tailwind CSS v4 (config en CSS con `@theme`) + Vite | **Fase 1 del plan** |
+| Iconos | Lucide vía Blade Icons (`mallardduck/blade-lucide-icons`) | **Fase 1 del plan** |
+| Mezcla de clases | `gehrisandro/tailwind-merge-laravel` | **Fase 1 del plan** |
+| UI actual | Blade + `public/css/foundry.css` + `public/js/foundry.js` | Activo hasta migrar cada vista |
+
+**Prohibido** sin autorización expresa del usuario: React, Vue, Bootstrap, jQuery, Flux UI, otras librerías de iconos, CDNs de CSS/JS/fuentes, ORMs distintos de Eloquent, estilos `style=""` para valores estáticos.
+
+Node/npm sirven **solo para compilar**. `public/build/` se versiona en Git para que producción no necesite Node.
+
+## 3. Qué skill leer
+
+| Si la tarea involucra… | Lee |
+|---|---|
+| Crear, dividir o refactorizar cualquier archivo; tamaño de archivos y funciones; nombres; constantes | `ssmf-modularity-and-standards` |
+| Colores, vidrio (glassmorphism), sombras, tipografía, tokens de Tailwind, fondo | `ssmf-design-system-glass` |
+| Maquetar vistas, grids, tablas en pantallas chicas, tamaños, overflow, tabletas, 4K | `ssmf-responsive-design` |
+| Tablas, botones, badges, campos, tarjetas, KPIs, formatos (`Format`, `Labels`, `Presets`) | `ssmf-ui-presets-and-components` |
+| Iconos: qué icono usar, cómo se pide, registrar uno nuevo | `ssmf-icons` |
+| Componentes Livewire, formularios reactivos, filtros en vivo, polling, drawers/modales | `ssmf-livewire` |
+| Controladores, servicios, modelos, validación, rutas, permisos, migraciones, rendimiento SQL | `ssmf-backend-laravel` |
+| Reglas de negocio: pedidos, OTs, hornos, folios, roles, calidad, vocabulario | `ssmf-business-context` |
+| Armar una pantalla completa: listado con filtros, tablero Kanban, ficha en drawer, dashboard | `ssmf-pattern-data-views` |
+| Probar, compilar, comandos de PowerShell, cierre de tarea, commits | `ssmf-verification-and-workflow` |
+
+## 4. Flujo de trabajo para una funcionalidad completa
+
+1. **Negocio:** ¿qué regla toca? → `ssmf-business-context`.
+2. **Datos:** ¿hace falta migración? → `ssmf-backend-laravel` (migraciones incrementales).
+3. **Permisos y rutas:** rol, middleware, nombre de ruta → `ssmf-backend-laravel`.
+4. **Servicio:** la lógica transaccional va en `app/Services` (una acción por clase).
+5. **Validación:** Form Request o `rules()` del componente Livewire.
+6. **UI:** compón con los componentes `x-ui.*`; no repitas clases de Tailwind → `ssmf-ui-presets-and-components`.
+7. **Responsive e iconos:** `ssmf-responsive-design` + `ssmf-icons`.
+8. **Verifica:** `ssmf-verification-and-workflow`.
+
+## 5. Mapa del proyecto (referencia rápida)
+
+```text
+app/
+├─ Http/Controllers/    Controladores delgados (se reemplazan por Livewire por fases)
+├─ Livewire/            Componentes por área: Dashboard, Production, Planning, Quality, Admin
+├─ Models/              Eloquent (tablas y columnas en español)
+├─ Services/            WorkOrderFlow, DocumentCode (+ una acción por clase al crecer)
+├─ Support/             Format, Labels, Ui/Presets, Ui/Icons  ← utilidades que se usan SIEMPRE
+└─ Console/Commands/    foundry:admin, foundry:import-backlog
+resources/
+├─ css/app.css          Tema Tailwind, utilidades glass, base responsive
+├─ js/app.js            Livewire/Alpine y atajos
+└─ views/
+   ├─ components/ui/    Piezas visuales reutilizables (x-ui.*)
+   ├─ layouts/          app, guest
+   └─ livewire/         Vistas de los componentes
+config/ui_icons.php     Registro único de iconos (clave semántica → nombre Lucide)
+database/               migraciones incrementales, SCHEMA.md, ssmf_laravel.sql
+tests/                  Unit (utilidades, límites de archivo) y Feature (flujos)
+tools/                  runtime.ps1, start.ps1, install.ps1, file-sizes.php
+```
+
+## 6. Estado de la migración de diseño
+
+El plan completo tiene 10 fases (0–9 + 10 opcional). **Actualiza esta tabla** al terminar cada fase.
+
+| Fase | Contenido | Estado |
+|---|---|---|
+| 0 | Preparación y línea base de tests | Hecha (25 pruebas en verde al iniciar) |
+| — | Skills + utilidades base (`Format`, `Labels`, `Presets`, `x-ui.*`, `ui_icons`, `FileSizeAudit`) | Hecha (50 pruebas en verde) |
+| 1 | Instalar Vite + Tailwind v4 + Livewire 4 + Lucide | Pendiente |
+| 2 | Sistema de diseño y página `/ui` | Pendiente |
+| 3 | Layout, navegación y login | Pendiente |
+| 4 | Dashboards | Pendiente |
+| 5 | Producción | Pendiente |
+| 6 | Planeación | Pendiente |
+| 7 | Calidad, terminadas y reportes | Pendiente |
+| 8 | Administración | Pendiente |
+| 9 | Pulido y cierre (retirar `foundry.css`) | Pendiente |
+| 10 | Etapas y coladas (opcional) | Por decidir |
+
+Mientras una vista no se migre, **no mezcles** estilos: usa `foundry.css` en las viejas y `x-ui.*` en las nuevas.
+
+## 7. Cómo crear o actualizar una skill
+
+- Ubicación: `.agents/skills/<nombre>/SKILL.md`. Prefijo `ssmf-`.
+- Encabezado obligatorio: `name`, `description` (cuándo activarla) y `version`.
+- Estructura: *Cuándo usar* → *Reglas obligatorias* → *Patrones con código* → *Anti-patrones* → *Checklist*.
+- Una skill = un tema. Si supera ~300 líneas, divídela. Nunca dupliques contenido: enlaza a la otra skill.
+- Al crear una nueva: agrégala a la tabla de la sección 3 y al `AGENTS.md` si cambia una regla global.
+- Si una skill quedó vacía o absorbida por otra, elimínala y quítala del índice.
+- Si cometiste un error y lo corregiste, escribe la lección en la skill correspondiente (sección "Lecciones aprendidas" al final).

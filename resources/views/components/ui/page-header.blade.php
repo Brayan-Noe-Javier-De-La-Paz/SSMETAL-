@@ -1,0 +1,21 @@
+@props(['title', 'eyebrow' => null, 'subtitle' => null, 'icon' => null])
+{{-- Encabezado de vista: icono + título (se recorta, nunca se rompe) y acciones en el slot. --}}
+<header {{ $attributes->class([\App\Support\Ui\Presets::get('page.header')]) }}>
+    <div class="min-w-0">
+        @if ($eyebrow)
+            <p class="{{ \App\Support\Ui\Presets::get('page.eyebrow') }}">{{ $eyebrow }}</p>
+        @endif
+        <h1 class="flex min-w-0 items-center gap-3 {{ \App\Support\Ui\Presets::get('page.title') }}">
+            @if ($icon)
+                <x-ui.icon :name="$icon" size="lg" class="text-ember-400" />
+            @endif
+            <span class="min-w-0 truncate" title="{{ $title }}">{{ $title }}</span>
+        </h1>
+        @if ($subtitle)
+            <p class="{{ \App\Support\Ui\Presets::get('page.subtitle') }}">{{ $subtitle }}</p>
+        @endif
+    </div>
+    @if (!$slot->isEmpty())
+        <div class="{{ \App\Support\Ui\Presets::get('page.actions') }}">{{ $slot }}</div>
+    @endif
+</header>

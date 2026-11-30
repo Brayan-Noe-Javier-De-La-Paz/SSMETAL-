@@ -1,0 +1,70 @@
+<?php
+
+namespace Tests\Unit;
+
+use Illuminate\Support\Facades\Blade;
+use Tests\TestCase;
+
+class UiComponentsTest extends TestCase
+{
+    public function test_badge_takes_label_and_color_from_labels(): void
+    {
+        $html = Blade::render('<x-ui.badge group="furnace_status" value="mantenimiento" />');
+
+        $this->assertStringContainsString('Mantenimiento', $html);
+        $this->assertStringContainsString('text-warn', $html);
+    }
+
+    public function test_btn_renders_link_or_button(): void
+    {
+        $link = Blade::render('<x-ui.btn href="/ots/nueva" icon="action.add">Alta</x-ui.btn>');
+        $button = Blade::render('<x-ui.btn variant="danger">Borrar</x-ui.btn>');
+
+        $this->assertStringContainsString('<a href="/ots/nueva"', $link);
+        $this->assertStringContainsString('data-icon="action.add"', $link);
+        $this->assertStringContainsString('<button ', $button);
+        $this->assertStringContainsString('type="button"', $button);
+        $this->assertStringContainsString('text-bad', $button);
+    }
+
+    public function test_table_swaps_to_cards_below_md_only_when_cards_are_given(): void
+    {
+        $plain = Blade::render('<x-ui.table><table></table></x-ui.table>');
+        $withCards = Blade::render('<x-ui.table><table></table><x-slot:cards><div>tarjeta</div></x-slot:cards></x-ui.table>');
+
+        $this->assertStringNotContainsString('hidden md:block', $plain);
+        $this->assertStringContainsString('overflow-x-auto', $plain);
+        $this->assertStringContainsString('hidden md:block', $withCards);
+        $this->assertStringContainsString('md:hidden', $withCards);
+        $this->assertStringContainsString('tarjeta', $withCards);
+    }
+
+    public function test_kpi_card_and_page_header(): void
+    {
+        $kpi = Blade::render('<x-ui.kpi label="Kg pendientes" value="17,235 kg" icon="kpi.pending_kg" hint="70 partidas" />');
+        $header = Blade::render('<x-ui.page-header title="Pedidos" icon="view.orders"><x-ui.btn>Nuevo</x-ui.btn></x-ui.page-header>');
+
+        $this->assertStringContainsString('17,235 kg', $kpi);
+        $this->assertStringContainsString('70 partidas', $kpi);
+        $this->assertStringContainsString('truncate', $header);
+        $this->assertStringContainsString('Nuevo', $header);
+    }
+
+    public function test_progress_is_clamped_and_accessible(): void
+    {
+        $html = Blade::render('<x-ui.progress :value="250" label="Avance" />');
+
+        $this->assertStringContainsString('aria-valuenow="100"', $html);
+        $this->assertStringContainsString('role="progressbar"', $html);
+    }
+
+    public function test_empty_state_and_card(): void
+    {
+        $empty = Blade::render('<x-ui.empty title="Sin pedidos" hint="Crea el primero" />');
+        $card = Blade::render('<x-ui.card title="Hornos" icon="nav.furnaces">contenido</x-ui.card>');
+
+        $this->assertStringContainsString('Sin pedidos', $empty);
+        $this->assertStringContainsString('glass-2', $card);
+        $this->assertStringContainsString('contenido', $card);
+    }
+}
