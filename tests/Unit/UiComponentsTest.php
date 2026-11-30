@@ -12,7 +12,7 @@ class UiComponentsTest extends TestCase
         $html = Blade::render('<x-ui.badge group="furnace_status" value="mantenimiento" />');
 
         $this->assertStringContainsString('Mantenimiento', $html);
-        $this->assertStringContainsString('text-warn', $html);
+        $this->assertStringContainsString('badge-warn', $html);
     }
 
     public function test_btn_renders_link_or_button(): void

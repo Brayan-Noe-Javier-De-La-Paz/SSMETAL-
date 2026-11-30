@@ -1,0 +1,20 @@
+{
+    "tabWidth": 4,
+    "singleQuote": true,
+    "printWidth": 110,
+    "plugins": [
+        "prettier-plugin-blade",
+        "@prettier/plugin-php",
+        "prettier-plugin-tailwindcss"
+    ],
+    "tailwindStylesheet": "./resources/css/app.css",
+    "overrides": [
+        {
+            "files": ["*.blade.php"],
+            "options": {
+                "parser": "blade"
+            }
+        }
+    ]
+}
+

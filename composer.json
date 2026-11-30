@@ -11,8 +11,11 @@
     "require": {
         "php": "^8.3",
         "barryvdh/laravel-dompdf": "^3.1",
+        "doctrine/dbal": "^4.6",
         "gehrisandro/tailwind-merge-laravel": "^1.4",
+        "guzzlehttp/guzzle": "^7.17",
         "laravel/framework": "^13.0",
+        "laravel/sanctum": "^4.5",
         "laravel/tinker": "^3.0",
         "livewire/livewire": "^4.4",
         "mallardduck/blade-lucide-icons": "^2.0",

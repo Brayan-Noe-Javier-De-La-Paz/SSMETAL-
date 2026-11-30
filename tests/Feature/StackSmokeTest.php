@@ -4,7 +4,10 @@ namespace Tests\Feature;
 
 use App\Support\Ui\Icons;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Doctrine\DBAL\DriverManager;
+use GuzzleHttp\Client as HttpClient;
 use Illuminate\Support\Facades\Blade;
+use Laravel\Sanctum\Sanctum;
 use Livewire\Component;
 use Livewire\Livewire;
 use OpenSpout\Common\Entity\Row;
@@ -16,7 +19,8 @@ class StackSmokeTest extends TestCase
 {
     public function test_livewire_4_renders_and_handles_actions(): void
     {
-        Livewire::test(new class extends Component {
+        Livewire::test(new class extends Component
+        {
             public int $count = 1;
 
             public function increment(): void
@@ -54,7 +58,7 @@ class StackSmokeTest extends TestCase
 
     public function test_openspout_writes_and_reads_xlsx(): void
     {
-        $path = tempnam(sys_get_temp_dir(), 'ssmf_smoke_') . '.xlsx';
+        $path = tempnam(sys_get_temp_dir(), 'ssmf_smoke_').'.xlsx';
 
         try {
             $writer = new Writer;
@@ -86,5 +90,21 @@ class StackSmokeTest extends TestCase
         $html = Blade::render('<x-ui.btn href="/ots/nueva" icon="action.add">Alta</x-ui.btn>');
         $this->assertStringContainsString('<svg', $html);
         $this->assertStringContainsString('data-icon="action.add"', $html);
+    }
+
+    public function test_optional_backend_and_frontend_packages_match_stack(): void
+    {
+        $this->assertTrue(class_exists(Sanctum::class));
+        $this->assertTrue(class_exists(DriverManager::class));
+        $this->assertTrue(class_exists(HttpClient::class));
+
+        $pkg = json_decode((string) file_get_contents(base_path('package.json')), true, 512, JSON_THROW_ON_ERROR);
+        $deps = array_merge($pkg['dependencies'] ?? [], $pkg['devDependencies'] ?? []);
+
+        foreach (['sweetalert2', 'axios', 'jspdf', 'html2canvas', 'xlsx', 'prettier'] as $required) {
+            $this->assertArrayHasKey($required, $deps);
+        }
+        $this->assertArrayNotHasKey('html5-qrcode', $deps);
+        $this->assertArrayNotHasKey('bootstrap', $deps);
     }
 }

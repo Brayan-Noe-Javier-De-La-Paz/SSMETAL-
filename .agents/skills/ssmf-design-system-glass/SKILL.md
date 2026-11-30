@@ -1,112 +1,95 @@
 ---
 name: ssmf-design-system-glass
 description: >-
-  Sistema de diseño oficial de SSMF · SFS: glassmorphism oscuro con acentos de brasa (naranja/rojo) sobre
-  grafito, tokens de Tailwind v4 (@theme), utilidades glass-1/2/3, fondo de brasas, estados, tipografía, reglas
-  de contraste, rendimiento del blur y modo piso. Usar al tocar colores, vidrio, sombras, fondos o estilos
-  globales.
-version: 1.0.0
+  Sistema de diseño oficial congelado de SSMF · SFS: glassmorphism oscuro con acentos de brasa (naranja/rojo)
+  sobre grafito, tokens de Tailwind v4 (@theme), utilidades glass-1/2/3/modal, fondo de brasas, píldoras de
+  semáforo, escala tipográfica industrial, regla UX 60-30-10, contraste AA, rendimiento del blur y modo piso.
+  Usar al tocar colores, vidrio, sombras, fondos, tipografía o estilos globales.
+version: 1.1.0
 ---
 
-# SSMF — Sistema de diseño Glassmorphism
+# SSMF — Sistema de diseño Glassmorphism (congelado)
 
-Fuente única de verdad: [`resources/css/app.css`](../../../resources/css/app.css) (tokens y utilidades) y `App\Support\Ui\Presets` (clases compuestas). **No hay `tailwind.config.js`**: Tailwind v4 se configura con `@theme` dentro del CSS.
+Fuente única de verdad: [`resources/css/app.css`](../../../resources/css/app.css) y `App\Support\Ui\Presets`. **No hay `tailwind.config.js`**: Tailwind v4 se configura con `@theme` en CSS.
 
 ## 1. Principios
 
-1. **Solo tema oscuro.** `color-scheme: dark`. El vidrio necesita un fondo oscuro con color detrás para notarse.
-2. **El texto manda.** El vidrio nunca reduce la legibilidad: el texto siempre tiene una capa oscura debajo (contraste AA, 4.5:1).
-3. **Acento escaso.** El degradado brasa (`ember → fire`) se reserva para la acción principal y el foco. Todo lo demás es vidrio y neutros.
-4. **Una pieza, un lugar.** El estilo de tarjetas, botones, tablas, badges y campos se define **una vez** (`Presets`/`x-ui.*`).
-5. **Sin hexadecimales sueltos.** Usa tokens (`bg-ink-900`, `text-ember-400`). Un color nuevo se agrega primero al `@theme`.
+1. **Solo tema oscuro.** `color-scheme: dark`. El vidrio necesita fondo oscuro con brasas detrás.
+2. **El texto manda.** Contraste AA mínimo (4.5:1) siempre; ningún texto directo sobre fondo sin respaldo oscuro suficiente.
+3. **Regla 60-30-10 (proporción visual):**
+   - **60 % Base oscura:** `ink-950` (`#0a0c0f`) con las 3 manchas radiales difuminadas + `ink-900` (`#11141a`) en sidebar/topbar.
+   - **30 % Superficies y texto:** paneles `glass-1`/`glass-2`, superficies `ink-800`, bordes `ink-700` y textos `slate-*`. Las tablas permanecen neutras.
+   - **10 % Acentos y semáforo:** ~**6 % marca** (`ember`/`fire`, **máximo un botón primario con degradado por pantalla o modal**, ítem activo del sidebar, focus rings y barras de avance) + ~**4 % semáforo** (`ok`, `warn`, `ember`, `bad`, `info` estricto para badges, puntos o bordes de alerta).
+4. **Una pieza, un lugar.** Tarjetas, botones, tablas, badges y campos viven en `Presets` / `x-ui.*`.
+5. **Sin hexadecimales sueltos.** Usa tokens (`bg-ink-900`, `text-ember-400`) y las utilidades tipográficas/semáforo.
 
 ## 2. Paleta (tokens `@theme`)
 
 | Token | Hex | Uso |
 |---|---|---|
-| `ink-950` | `#0a0c0f` | Fondo base |
-| `ink-900` | `#11141a` | Sidebar, superficies hundidas |
-| `ink-800` | `#181c24` | Fallback sólido del vidrio, tablas |
+| `ink-950` | `#0a0c0f` | Fondo base principal |
+| `ink-900` | `#11141a` | Sidebar, cabeceras de tabla, base de `glass-modal` |
+| `ink-800` | `#181c24` | Tablas (`glass-solid`), fallback sin `backdrop-filter` |
 | `ink-700` | `#252b36` | Bordes y divisores sólidos |
-| `ember-400` | `#ff9a45` | Foco, hover, enlaces, iconos activos |
-| `ember-500` | `#ff7a1a` | Acento principal (inicio del degradado) |
-| `fire-500` / `fire-600` | `#f0442a` / `#e5331f` | Fin del degradado, énfasis fuerte |
-| `ok` | `#4ade80` | Disponible, a tiempo, aprobado |
+| `ember-400` | `#ff9a45` | Foco, hover, enlaces, iconos destacados, texto de franja naranja |
+| `ember-500` | `#ff7a1a` | Barras de avance, iconos, foco y acentos **sin texto blanco encima**; inicio hover primario |
+| `ember-600` | `#ea580c` | Inicio del degradado base de botón primario (contraste AA con `slate-50`) |
+| `fire-500` / `fire-600` | `#f0442a` / `#e5331f` | Énfasis medio / fin del degradado en `:hover` del botón primario |
+| `fire-700` | `#dc2626` | Fin del degradado base de botón primario (contraste AA con `slate-50`) |
+| `ok` | `#4ade80` | Disponible, a tiempo, aprobado, franja Verde |
 | `warn` | `#fbbf24` | Mantenimiento, sin asignar, advertencia |
-| `bad` | `#f87171` | Retraso, rechazado, error |
+| `bad` | `#f87171` | Retraso, rechazado, error, franja Roja |
 | `info` | `#60a5fa` | En proceso, informativo |
-| Texto | `slate-100` / `slate-300` / `slate-400` | Principal / secundario / atenuado (≥ 4.5:1) |
+| Texto | `slate-50` / `slate-100` / `slate-300` / `slate-400` | KPI-H1 / cuerpo-H2-H3 / secundario / labels-metadatos |
 
-## 3. Capas de vidrio
+- **Botón primario:** `linear-gradient(135deg, #ea580c 0%, #dc2626 100%)` (`bg-linear-135 from-ember-600 to-fire-700`) con texto `slate-50` (`#f8fafc`) y peso `600`. En `:hover` cambia a `#ff7a1a → #e5331f` (`hover:from-ember-500 hover:to-fire-600`).
 
-| Utilidad | Para | Receta |
+## 3. Capas de vidrio y píldoras de semáforo
+
+| Utilidad | Uso exclusivo | Receta |
 |---|---|---|
-| `glass-1` | Paneles y secciones grandes | fondo blanco 6 %, blur 16 px, borde blanco 10 % |
-| `glass-2` | Tarjetas, modales, drawers | fondo blanco 10 %, blur 24 px, borde blanco 15 % |
-| `glass-3` | Sidebar y topbar | `ink-900` 60 %, blur 24 px, borde blanco 8 % |
-| `glass-solid` | Tablas, listas largas, impresión | `ink-800` opaco, **sin blur** |
+| `glass-1` | Paneles y contenedores base | `rgb(255 255 255 / .06)`, borde `.10`, `blur(16px)` |
+| `glass-2` | **Solo tarjetas flotantes** (KPIs, tarjetas de OT/horno) | `rgb(255 255 255 / .10)`, borde `.15`, `blur(24px)` |
+| `glass-modal` | **Exclusiva para Modales y Drawers** (sobre tablas) | `ink-900` al 86 % (`rgb(17 20 26 / .86)`), borde `.12`, `blur(24px)` |
+| `glass-3` | Sidebar y topbar | `ink-900` al 60 %, borde `.08`, `blur(24px)` |
+| `glass-solid` | Tablas, listas largas e impresión | `ink-800` opaco, **sin blur** |
 
-Fondo: grafito (`ink-950`) con 2–3 manchas difuminadas rojo/naranja fijas (`aurora`) detrás de todo. Sin imágenes pesadas.
+- **Badges de semáforo (`badge-ok`, `badge-warn`, `badge-ember`, `badge-bad`, `badge-info`):** píldoras translúcidas con **14 % fondo**, **32 % borde** (`rgba`), texto en color del estado y `font-weight: 600`. Nunca botones sólidos.
 
-```css
-/* Orden de prefijos: SIEMPRE -webkit- antes del estándar. */
-@utility glass-1 {
-  background: rgb(255 255 255 / .06);
-  border: 1px solid rgb(255 255 255 / .10);
-  border-radius: var(--radius-glass);
-  box-shadow: var(--shadow-glass);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
-}
-```
+## 4. Escala tipográfica industrial (mínimo 12 px)
 
-## 4. Reglas de rendimiento y robustez
+Aplica `tabular-nums` (`font-variant-numeric: tabular-nums`) a **todos los números, KPIs, horas, folios y columnas numéricas** (`.num`, `[data-numeric]`, `text-kpi`).
 
-| Regla | Detalle |
-|---|---|
-| **Presupuesto de blur** | Máximo **3** capas con `backdrop-filter` visibles a la vez. |
-| **Nada de blur en filas** | Filas de tabla, items de lista y celdas usan `glass-solid` o transparencia simple. |
-| **Respaldo** | `@supports not (backdrop-filter: blur(1px))` → fondo sólido `ink-800`. |
-| **Movimiento** | Toda transición lleva `motion-reduce:transition-none` y animaciones `motion-reduce:animate-none`. |
-| **Impresión** | `print:` quita vidrio, sombras y fondo: texto negro sobre blanco. |
-| **Modo piso** | `<html data-density="floor">` activa la variante `floor:`: blur menor, contraste mayor, botones ≥ 48 px. |
-| **Foco visible** | `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400` en todo interactivo. |
-| **Scrollbar** | Pseudo-elementos `::-webkit-scrollbar*` + `@supports (scrollbar-width: thin)` (Safari/Firefox). |
+| Nivel | Utilidad | Tamaño | Peso | Line-height | Color / Extra |
+|---|---|---|---|---|---|
+| KPI / Métrica | `text-kpi` | `1.75rem – 2rem` (28–32 px) | `700` | `1.1` | `slate-50` + `tabular-nums` |
+| Título vista (H1) | `text-h1` | `1.5rem` (24 px) | `700` | `1.2` | `slate-50` |
+| Subtítulo / Sección / Modal (H2) | `text-h2` | `1.125rem` (18 px) | `600` | `1.3` | `slate-100` |
+| Título de tarjeta (H3) | `text-h3` | `0.9375rem – 1rem` (15–16 px) | `600` | `1.4` | `slate-100` |
+| Cuerpo y filas de tabla | `text-body` | `0.875rem` (14 px) | `400/500` | `1.5` | `slate-100` / `slate-300` |
+| Cabeceras de tabla / Labels | `text-label` | `0.75rem` (12 px) | `600` | `1.2` | `slate-400` + `uppercase` + `0.05em` |
+| Metadatos y Badges | `text-meta` | `0.75rem` (12 px) | `500` | `1.2` | `slate-400` (o color estado) |
 
-## 5. Tipografía
+*(Inputs de formulario mantienen `1rem` / `text-base` para evitar auto-zoom en iOS.)*
 
-- Fuente: **Inter Variable** local (`@fontsource-variable/inter`), sin CDN. Cifras tabulares (`tabular-nums`) en pesos, folios y KPIs.
-- Escala fluida y mobile-first (ver `ssmf-responsive-design`): títulos `text-2xl sm:text-3xl`, cuerpo `text-sm md:text-base`, **inputs siempre `text-base`** (evita zoom en iOS).
-- Mayúsculas con `tracking-wider` solo para *eyebrows* y encabezados de tabla.
+## 5. Rendimiento, robustez y anti-patrones
 
-## 6. Estados (semántica de color)
-
-| Estado de negocio | Variante | Icono |
-|---|---|---|
-| Horno disponible, OT terminada, aprobado, a tiempo | `ok` | ver `ssmf-icons` |
-| Horno en proceso, OT en proceso, informativo | `info` | |
-| Mantenimiento, sin asignar, modelo pendiente | `warn` | |
-| Con retraso, rechazado, error | `bad` | |
-| Neutro (empresa, tipo, etiquetas) | `neutral` | |
-
-El mapeo valor → variante vive en `Labels::badge()`. **Nunca** elijas colores de estado a mano en una vista.
-
-## 7. Anti-patrones
+- **Presupuesto de blur:** máx. **3** capas con `backdrop-filter` visibles a la vez; **cero blur en filas de tabla**.
+- **Fallback:** `@supports not (...)` pasa a sólido (`ink-800`, y `ink-900` en `.glass-modal`).
+- **Modo piso** (`<html data-density="floor">`): activa `floor:`, botones ≥ 48 px, menos blur (`8–10 px`) y mayor opacidad.
+- **Movimiento / Impresión / Scrollbar:** `motion-reduce:`, `print:` (blanco/negro sin vidrio) y `::-webkit-scrollbar*` + `@supports (scrollbar-width: thin)`.
 
 | ❌ No | ✅ Sí |
 |---|---|
-| `style="background:#181b20"` | `class="bg-ink-800"` |
-| Blur en cada fila de tabla | `glass-solid` en la tabla, `glass-1` solo en el contenedor |
-| Texto `slate-500` sobre vidrio claro | `slate-300`+ sobre capa oscura |
-| Degradado de acento en 5 botones por pantalla | Uno por pantalla (acción principal) |
-| Colores de estado distintos por vista | `Labels::badge()` + `<x-ui.badge>` |
-| Inventar sombras/radios | Tokens `--shadow-glass`, `--radius-glass` |
+| `glass-2` en un modal o drawer sobre tabla | `glass-modal` (`ink-900` al 86 %) |
+| `#ff7a1a` como fondo de botón con texto blanco | `from-ember-600 to-fire-700` (AA) + `#ff7a1a` solo en `:hover` o sin texto encima |
+| Más de 1 botón primario con degradado por pantalla | Máximo 1 por pantalla o modal; resto `ghost` |
+| Badges sólidos que parecen botones | `badge-ok/warn/ember/bad/info` (14 % / 32 %) |
+| Textos menores a `12px` (`0.75rem`) o cifras sin `tabular-nums` | Escala industrial `text-kpi`…`text-meta` + `.num` |
 
-## 8. Checklist
+## 6. Checklist
 
-- [ ] Todo color sale de un token; ningún `#hex` en vistas ni en CSS de módulo.
-- [ ] Texto principal ≥ 4.5:1 sobre su fondo real.
-- [ ] ≤ 3 capas de blur simultáneas; tablas sin blur por fila.
-- [ ] Probado con `prefers-reduced-motion` y en modo piso.
-- [ ] Impresión limpia (blanco/negro) en vistas imprimibles.
-
+- [ ] Regla 60-30-10 y máximo 1 botón primario con degradado por vista/modal.
+- [ ] Modales/drawers usan `glass-modal`; tarjetas usan `glass-2`.
+- [ ] Todo color, badge y tipografía salen de `app.css` / `Presets`; cifras con `tabular-nums`.
+- [ ] ≤ 3 capas de blur simultáneas; tablas neutras y sin blur por fila.

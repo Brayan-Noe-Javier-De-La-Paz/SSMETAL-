@@ -17,23 +17,24 @@ final class Presets
         'page' => [
             'container' => 'mx-auto w-full max-w-480 min-w-0 px-4 pb-24 sm:px-6 lg:px-8',
             'header' => 'flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between',
-            'eyebrow' => 'text-xs font-semibold uppercase tracking-[.18em] text-ember-400',
-            'title' => 'truncate text-xl font-semibold text-slate-50 sm:text-2xl lg:text-3xl',
-            'subtitle' => 'text-sm text-slate-300 md:text-base',
+            'eyebrow' => 'text-label text-ember-400',
+            'title' => 'truncate text-h1',
+            'subtitle' => 'text-body text-slate-300',
             'actions' => 'flex flex-wrap items-center gap-2',
         ],
         'card' => [
             'base' => 'relative min-w-0 text-slate-100',
             'flat' => 'glass-1',
             'raised' => 'glass-2',
+            'modal' => 'glass-modal',
             'accent' => 'glass-2 border-ember-500/40 shadow-glow',
             'solid' => 'glass-solid rounded-glass',
             'pad' => 'p-4 sm:p-5 lg:p-6',
-            'title' => 'mb-3 flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-100',
+            'title' => 'mb-3 flex min-w-0 items-center gap-2 text-h3',
         ],
         'btn' => [
             'base' => 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl font-medium whitespace-nowrap select-none transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none floor:min-h-12',
-            'primary' => 'bg-linear-to-b from-ember-500 to-fire-600 text-white shadow-glow hover:brightness-110 active:brightness-95',
+            'primary' => 'bg-linear-135 from-ember-600 to-fire-700 text-slate-50 font-semibold shadow-glow hover:from-ember-500 hover:to-fire-600 active:brightness-95',
             'ghost' => 'glass-1 text-slate-100 hover:bg-white/10',
             'danger' => 'border border-bad/30 bg-bad/15 text-bad hover:bg-bad/25',
             'sm' => 'px-3 text-sm',
@@ -42,12 +43,13 @@ final class Presets
             'icon' => 'size-11 p-0 floor:size-12',
         ],
         'badge' => [
-            'base' => 'inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
-            'ok' => 'border-ok/30 bg-ok/15 text-ok',
-            'warn' => 'border-warn/30 bg-warn/15 text-warn',
-            'bad' => 'border-bad/30 bg-bad/15 text-bad',
-            'info' => 'border-info/30 bg-info/15 text-info',
-            'neutral' => 'border-white/15 bg-white/10 text-slate-200',
+            'base' => 'inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-0.5 text-meta font-semibold whitespace-nowrap',
+            'ok' => 'badge-ok',
+            'warn' => 'badge-warn',
+            'ember' => 'badge-ember',
+            'bad' => 'badge-bad',
+            'info' => 'badge-info',
+            'neutral' => 'border-white/15 bg-white/10 text-slate-200 font-semibold',
         ],
         'chip' => [
             'base' => 'inline-flex min-h-11 items-center justify-center rounded-xl border px-4 text-sm font-medium transition motion-reduce:transition-none',
@@ -55,20 +57,20 @@ final class Presets
             'inactive' => 'border-white/10 bg-white/5 text-slate-300 hover:border-white/20 hover:text-slate-50',
         ],
         'field' => [
-            'label' => 'mb-1.5 block text-sm font-medium text-slate-200',
+            'label' => 'mb-1.5 block text-label',
             'control' => 'block min-h-11 w-full rounded-xl border border-white/15 bg-ink-950/70 px-3.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-ember-400 focus:outline-none focus:ring-2 focus:ring-ember-400/25 disabled:opacity-60 floor:min-h-13',
             'textarea' => 'min-h-28 resize-y py-2.5',
             'invalid' => 'border-bad/60',
             'error' => 'mt-1.5 flex items-center gap-1 text-xs font-medium text-bad',
-            'help' => 'mt-1 text-xs text-slate-400',
+            'help' => 'mt-1 text-meta',
         ],
         // El contenedor estiliza <thead>, <th>, <td> y filas: en las vistas se escribe HTML plano.
         // Marcadores: class="num" (cifra a la derecha) · class="sticky-col" (primera columna fija).
         'table' => [
             'wrapper' => 'w-full max-w-full overflow-x-auto rounded-glass border border-white/10 bg-ink-800/80 '
-                .'[&_table]:w-full [&_table]:border-collapse [&_table]:text-left [&_table]:text-sm [&_table]:text-slate-200 '
-                .'[&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:bg-ink-900 [&_thead]:text-xs [&_thead]:uppercase [&_thead]:tracking-wider [&_thead]:text-slate-300 '
-                .'[&_th]:whitespace-nowrap [&_th]:px-4 [&_th]:py-3 [&_th]:font-medium '
+                .'[&_table]:w-full [&_table]:border-collapse [&_table]:text-left [&_table]:text-sm [&_table]:leading-[1.5] [&_table]:text-slate-100 '
+                .'[&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:bg-ink-900 [&_thead]:text-xs [&_thead]:font-semibold [&_thead]:leading-[1.2] [&_thead]:uppercase [&_thead]:tracking-[0.05em] [&_thead]:text-slate-400 '
+                .'[&_th]:whitespace-nowrap [&_th]:px-4 [&_th]:py-3 [&_th]:font-semibold '
                 .'[&_td]:px-4 [&_td]:py-3 [&_td]:align-middle '
                 .'[&_tbody]:divide-y [&_tbody]:divide-white/5 '
                 .'[&_tbody_tr]:transition-colors [&_tbody_tr]:hover:bg-white/5 '
@@ -78,9 +80,9 @@ final class Presets
         ],
         'kpi' => [
             'wrapper' => 'glass-2 flex min-w-0 flex-col gap-2 p-4 sm:p-5',
-            'label' => 'flex min-w-0 items-center gap-2 text-xs uppercase tracking-wider text-slate-400',
-            'value' => 'text-2xl font-semibold tabular-nums text-slate-50 sm:text-3xl',
-            'hint' => 'text-xs text-slate-400',
+            'label' => 'flex min-w-0 items-center gap-2 text-label',
+            'value' => 'text-kpi',
+            'hint' => 'text-meta',
         ],
         'empty' => [
             'wrapper' => 'flex flex-col items-center justify-center gap-3 px-4 py-12 text-center text-slate-400',

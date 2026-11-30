@@ -13,8 +13,22 @@ class PresetsTest extends TestCase
         $classes = Presets::cls('btn.base', 'btn.primary', 'btn.md');
 
         $this->assertStringContainsString('min-h-11', $classes);
-        $this->assertStringContainsString('from-ember-500', $classes);
+        $this->assertStringContainsString('from-ember-600', $classes);
+        $this->assertStringContainsString('to-fire-700', $classes);
+        $this->assertStringContainsString('hover:from-ember-500', $classes);
+        $this->assertStringContainsString('hover:to-fire-600', $classes);
+        $this->assertStringContainsString('font-semibold', $classes);
         $this->assertStringContainsString('px-4', $classes);
+    }
+
+    public function test_modal_glass_and_semaphore_badges_exist(): void
+    {
+        $this->assertSame('glass-modal', Presets::get('card.modal'));
+        $this->assertSame('glass-2', Presets::get('card.raised'));
+
+        foreach (['ok', 'warn', 'ember', 'bad', 'info'] as $state) {
+            $this->assertSame("badge-{$state}", Presets::get("badge.{$state}"));
+        }
     }
 
     public function test_unknown_key_fails_fast(): void

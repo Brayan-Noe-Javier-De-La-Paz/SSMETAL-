@@ -26,16 +26,18 @@ Antes de escribir código ante **cualquier** petición (error, función nueva, r
 
 | Capa | Herramienta | Estado |
 |---|---|---|
-| Backend | Laravel 13, PHP 8.4+, MySQL/MariaDB | Activo |
-| Interactividad | Livewire 4 (incluye Alpine.js) | Activo (`v4.4.10`) |
+| Backend | Laravel 13, PHP 8.4+, MySQL/MariaDB + Sanctum + DBAL + Guzzle | Activo (`Sanctum v4.5`, `DBAL 4.6`, `Guzzle 7.17`) |
+| Interactividad | Livewire 4 (incluye Alpine.js) + Axios | Activo (`Livewire v4.4.10`, `Axios`) |
+| Alertas y modales JS | SweetAlert2 v11 (`window.ssmfToast` / `window.ssmfConfirm`) | Activo |
 | Estilos | Tailwind CSS v4 (config en CSS con `@theme`) + Vite | Activo (`4.3.5` / `8.4.0`) |
 | Iconos | Lucide vía Blade Icons (`mallardduck/blade-lucide-icons`) | Activo (`2.0.55`) |
 | Mezcla de clases | `gehrisandro/tailwind-merge-laravel` | Activo (`v1.4.0`) |
-| Reportes PDF y Excel | DomPDF (`barryvdh/laravel-dompdf`) + `.xlsx` (`openspout/openspout`) | Activo (`v3.1.2` / `v5.15.4`) |
+| Reportes PDF y Excel | DomPDF (`v3.1.2`) + OpenSpout (`v5.15.4`) + cliente (`jsPDF`, `html2canvas`, `xlsx`) | Activo |
+| Calidad y formato | Laravel Pint + PHPUnit + Prettier (Blade, PHP, Tailwind) | Activo |
 | Adjuntos técnicos | Carga local autenticada de **PDF y DWG** en `storage/app/documentos/` | **Fase 7 del plan** |
 | UI actual | Blade + `public/css/foundry.css` + `public/js/foundry.js` | Activo hasta migrar cada vista |
 
-**Prohibido** sin autorización expresa del usuario: React, Vue, Bootstrap, jQuery, Flux UI, otras librerías de iconos, CDNs de CSS/JS/fuentes, ORMs distintos de Eloquent, estilos `style=""` para valores estáticos.
+**Prohibido** sin autorización expresa del usuario: React, Vue, Bootstrap, jQuery, Flux UI, códigos QR (`html5-qrcode`), otras librerías de iconos, CDNs de CSS/JS/fuentes, ORMs distintos de Eloquent, estilos `style=""` para valores estáticos.
 
 Node/npm sirven **solo para compilar**. `public/build/` se versiona en Git para que producción no necesite Node.
 
