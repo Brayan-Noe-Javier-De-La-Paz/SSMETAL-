@@ -99,7 +99,7 @@ El Plan v3 tiene 10 fases (0–10). **Actualiza esta tabla** al terminar cada fa
 | 0 | Preparación y línea base de tests | Hecha (25 pruebas en verde al iniciar) |
 | — | Skills + utilidades base (`Format`, `Labels`, `Presets`, `x-ui.*`, `ui_icons`, `FileSizeAudit`) | Hecha (50 pruebas en verde, commit `eb6c056`) |
 | 1 | Instalar Vite + Tailwind v4 + Livewire 4 + Lucide + DomPDF + Excel `.xlsx` | Hecha (`Livewire 4.4.10`, `Tailwind 4.3.5`, `Vite 8.4.0`, `Lucide 2.0.55`, `DomPDF 3.1.2`, `OpenSpout 5.15.4` · 57 pruebas en verde) |
-| 2 | Sistema de diseño (`modal`, `drawer`, `toast`, `tabs`, `checklist`, `confirm-warning`) y página `/ui` | Pendiente |
+| 2 | Sistema de diseño (`modal`, `drawer`, `toast`, `tabs`, `checklist`, `confirm-warning`) y página `/ui` | Hecha (17 componentes `x-ui.*`, 112+ iconos verificados, muestra `/ui` lista en local) |
 | 3 | Modelo de datos (`modelos_almacen`, `fusiones`, `checklist_procesos`, `archivos_adjuntos`), perfiles exclusivos + `master` y Layout Glass | Pendiente |
 | 4 | Dashboards (CEO ejecutivo y Producción del día) | Pendiente |
 | 5 | Armador de Fusiones multi-horno/multi-OT y Agenda Verde/Naranja/Roja | Pendiente |

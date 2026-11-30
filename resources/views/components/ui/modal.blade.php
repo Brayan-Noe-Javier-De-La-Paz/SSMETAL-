@@ -1,0 +1,35 @@
+@props(['name', 'title', 'subtitle' => null, 'icon' => null, 'maxWidth' => null])
+{{-- Modal glass-modal: escucha open-modal / close-modal por $name, cierra con Esc o clic fuera. --}}
+@php
+    $titleId = 'modal-title-' . $name;
+    $panelClass = \App\Support\Ui\Presets::get('modal.panel') . ($maxWidth ? ' ' . $maxWidth : '');
+@endphp
+<div x-data="{ open: false }"
+    x-on:open-modal.window="if ($event.detail === '{{ $name }}' || $event.detail?.name === '{{ $name }}') open = true"
+    x-on:close-modal.window="if ($event.detail === '{{ $name }}' || $event.detail?.name === '{{ $name }}' || !$event.detail) open = false"
+    x-on:keydown.escape.window="open = false" x-show="open" x-cloak role="dialog" aria-modal="true"
+    aria-labelledby="{{ $titleId }}" {{ $attributes->twMerge(\App\Support\Ui\Presets::get('modal.backdrop')) }}
+    x-on:click.self="open = false">
+    <div class="{{ $panelClass }}" x-on:click.stop>
+        <header class="{{ \App\Support\Ui\Presets::get('modal.header') }}">
+            <div class="min-w-0">
+                <h2 id="{{ $titleId }}" class="text-h2 flex min-w-0 items-center gap-2">
+                    @if ($icon)
+                        <x-ui.icon :name="$icon" size="md" class="text-ember-400" />
+                    @endif
+                    <span class="min-w-0 truncate">{{ $title }}</span>
+                </h2>
+                @if ($subtitle)
+                    <p class="text-meta mt-1">{{ $subtitle }}</p>
+                @endif
+            </div>
+            <x-ui.btn size="icon" variant="ghost" icon="action.close" aria-label="Cerrar modal"
+                x-on:click="open = false" />
+        </header>
+        <div class="{{ \App\Support\Ui\Presets::get('modal.body') }}">{{ $slot }}</div>
+        @isset($footer)
+            <footer class="{{ \App\Support\Ui\Presets::get('modal.footer') }}">{{ $footer }}</footer>
+        @endisset
+    </div>
+</div>
+

@@ -30,15 +30,21 @@ Archivos: [`Format`](../../../app/Support/Format.php) · [`Labels`](../../../app
 | ------------------ | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `x-ui.page`        | —                                                                                              | Contenedor de **toda** vista: centrado, tope 1920 px, `pb-24`, sin overflow. |
 | `x-ui.page-header` | `title`, `icon`, `eyebrow`, `subtitle` · slot = acciones                                       | Título con `truncate`; acciones se apilan en móvil.                          |
-| `x-ui.card`        | `variant` (`flat` `raised` `accent` `solid`), `title`, `icon`, `padded`                        | `solid` para contenido largo (sin blur).                                     |
-| `x-ui.table`       | slot = `<table>` · slot nombrado `cards`                                                       | HTML plano; el contenedor estiliza. `cards` → tarjetas `< md`.               |
-| `x-ui.btn`         | `variant` (`primary` `ghost` `danger`), `size` (`sm` `md` `lg` `icon`), `icon`, `href`, `type` | Con `href` es `<a>`. `size="icon"` exige `aria-label`.                       |
-| `x-ui.badge`       | `group` + `value` **o** `variant` + `icon`                                                     | Etiqueta/color desde `Labels` cuando hay `group`.                            |
-| `x-ui.field`       | `name`, `label`, `value`, `type`, `options`, `help`, `required`                                | Etiqueta, control, ayuda y error. Compatible con `wire:model`.               |
-| `x-ui.kpi`         | `label`, `value`, `icon`, `hint`, `trend`                                                      | `value` ya formateado con `Format`.                                          |
-| `x-ui.empty`       | `title`, `icon`, `hint` · slot = acción                                                        | Úsalo cuando una lista no tiene registros.                                   |
-| `x-ui.progress`    | `value` (0–100), `label`                                                                       | Accesible. Único `style=` permitido (ancho dinámico).                        |
-| `x-ui.icon`        | `name` (clave de `ui_icons`), `size` (`sm` `md` `lg` `xl`)                                     | Decorativo (`aria-hidden`).                                                  |
+| `x-ui.card`            | `variant` (`flat` `raised` `modal` `accent` `solid`), `title`, `icon`, `padded`                | `solid` para contenido largo (sin blur); `raised` solo tarjetas flotantes.   |
+| `x-ui.table`           | slot = `<table>` · slot nombrado `cards`                                                       | HTML plano; el contenedor estiliza. `cards` → tarjetas `< md`.               |
+| `x-ui.btn`             | `variant` (`primary` `ghost` `danger`), `size` (`sm` `md` `lg` `icon`), `icon`, `href`, `type` | Con `href` es `<a>`. `size="icon"` exige `aria-label`.                       |
+| `x-ui.badge`           | `group` + `value` **o** `variant` (`ok` `warn` `ember` `bad` `info` `neutral`) + `icon`        | Etiqueta/color desde `Labels` cuando hay `group`.                            |
+| `x-ui.field`           | `name`, `label`, `value`, `type`, `options`, `help`, `required`                                | Etiqueta, control, ayuda y error. Compatible con `wire:model`.               |
+| `x-ui.kpi`             | `label`, `value`, `icon`, `hint`, `trend`                                                      | `value` ya formateado con `Format`.                                          |
+| `x-ui.empty`           | `title`, `icon`, `hint` · slot = acción                                                        | Úsalo cuando una lista no tiene registros.                                   |
+| `x-ui.progress`        | `value` (0–100), `label`                                                                       | Accesible. `@style` solo para ancho dinámico.                                |
+| `x-ui.icon`            | `name` (clave de `ui_icons`), `size` (`sm` `md` `lg` `xl`)                                     | Decorativo (`aria-hidden`).                                                  |
+| `x-ui.modal`           | `name`, `title`, `subtitle`, `icon`, `maxWidth` · slot `footer`                                | Usa `glass-modal`, cierra con `Esc` y clic fuera.                            |
+| `x-ui.drawer`          | `name`, `title`, `subtitle`, `icon` · slot `footer`                                            | Panel lateral derecho con `glass-modal` (ficha de OT).                       |
+| `x-ui.confirm-warning` | `name`, `title`, `message`, `confirmLabel`, `requireReason`                                    | Advertencia con motivo obligatorio (subcarga o moldear/vaciar mismo día).    |
+| `x-ui.tabs`            | `tabs` (`['clave' => ['label', 'icon']]`), `active`                                            | Pestañas accesibles con Alpine (`x-show="tab === 'clave'"`).                 |
+| `x-ui.checklist`       | `steps` (array de etapas `number`, `title`, `area`, `status`, `owner`, `date`, `note`)         | Ruta de 13 etapas SSMETAL (`done`, `active`, `pending`, `skipped`).          |
+| `x-ui.toast`           | —                                                                                              | Escucha evento `toast` (usa `window.ssmfToast` si está cargado).             |
 
 > El `<x-field>` antiguo (`components/field.blade.php`) sigue vivo para las vistas sin migrar. En vistas nuevas se usa `x-ui.field`. Se elimina en la Fase 9.
 

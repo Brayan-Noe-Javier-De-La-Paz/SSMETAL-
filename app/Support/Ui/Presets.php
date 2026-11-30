@@ -98,6 +98,39 @@ final class Presets
             'lg' => 'size-6 shrink-0',
             'xl' => 'size-8 shrink-0',
         ],
+        'modal' => [
+            'backdrop' => 'fixed inset-0 z-50 flex items-center justify-center bg-ink-950/75 p-4 backdrop-blur-xs',
+            'panel' => 'glass-modal flex max-h-[90dvh] w-[min(100%-2rem,40rem)] min-w-0 flex-col overflow-hidden text-slate-100',
+            'header' => 'flex shrink-0 items-start justify-between gap-3 border-b border-white/10 px-5 py-4',
+            'body' => 'min-h-0 flex-1 overflow-y-auto px-5 py-4',
+            'footer' => 'flex shrink-0 flex-col-reverse gap-2 border-t border-white/10 px-5 py-4 sm:flex-row sm:justify-end',
+        ],
+        'drawer' => [
+            'backdrop' => 'fixed inset-0 z-50 flex justify-end bg-ink-950/75 backdrop-blur-xs',
+            'panel' => 'glass-modal ml-auto flex h-dvh w-full min-w-0 flex-col rounded-none text-slate-100 sm:w-112 sm:rounded-l-glass lg:w-136',
+            'header' => 'flex shrink-0 items-start justify-between gap-3 border-b border-white/10 px-5 py-4',
+            'body' => 'min-h-0 flex-1 overflow-y-auto px-5 py-4',
+            'footer' => 'flex shrink-0 flex-col-reverse gap-2 border-t border-white/10 px-5 py-4 sm:flex-row sm:justify-end',
+        ],
+        'tabs' => [
+            'list' => 'flex flex-wrap items-center gap-1.5 rounded-glass border border-white/10 bg-ink-900/70 p-1.5',
+            'tab' => 'inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400 motion-reduce:transition-none floor:min-h-12 cursor-pointer',
+            'active' => 'bg-ember-500/15 text-ember-400 border border-ember-400/40',
+            'inactive' => 'text-slate-300 border border-transparent hover:bg-white/5 hover:text-slate-100',
+        ],
+        'checklist' => [
+            'list' => 'grid gap-2',
+            'item' => 'glass-solid flex min-w-0 items-start gap-3 rounded-xl px-4 py-3',
+            'done' => 'border-ok/25',
+            'active' => 'border-ember-400/40',
+            'pending' => 'border-white/10',
+            'skipped' => 'border-white/5 opacity-60',
+            'step_num' => 'inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-ink-900 text-meta font-semibold tabular-nums text-slate-200',
+        ],
+        'toast' => [
+            'container' => 'pointer-events-none fixed top-4 right-4 z-50 flex w-[min(100%-2rem,24rem)] flex-col gap-2',
+            'item' => 'glass-modal pointer-events-auto flex items-start gap-3 p-4 text-body shadow-glass',
+        ],
     ];
 
     /** Una clave: 'btn.primary'. Falla si no existe (un typo no debe pasar en silencio). */

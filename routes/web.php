@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BacklogController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\UiShowcaseController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorkOrderController;
 use App\Http\Middleware\ActiveUser;
@@ -40,3 +41,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/reportes/imprimir', [ReportController::class, 'print'])->name('reports.print');
     Route::post('/ots/{workOrder}/calidad', [ReportController::class, 'inspect'])->name('quality.store');
 });
+
+if (app()->environment(['local', 'testing'])) {
+    Route::get('/ui', UiShowcaseController::class)->name('ui.showcase');
+}

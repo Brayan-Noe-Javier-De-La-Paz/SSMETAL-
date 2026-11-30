@@ -75,4 +75,31 @@ class UiComponentsTest extends TestCase
         $this->assertStringContainsString('glass-2', $card);
         $this->assertStringContainsString('contenido', $card);
     }
+
+    public function test_modal_drawer_and_confirm_warning_use_glass_modal(): void
+    {
+        $modal = Blade::render('<x-ui.modal name="m1" title="Fusión">Cuerpo</x-ui.modal>');
+        $drawer = Blade::render('<x-ui.drawer name="d1" title="OT-1">Detalle</x-ui.drawer>');
+        $warning = Blade::render('<x-ui.confirm-warning name="w1" title="Subcarga" message="Carga al 60%" />');
+
+        $this->assertStringContainsString('glass-modal', $modal);
+        $this->assertStringContainsString('role="dialog"', $modal);
+        $this->assertStringContainsString('glass-modal', $drawer);
+        $this->assertStringContainsString('sm:w-112', $drawer);
+        $this->assertStringContainsString('Carga al 60%', $warning);
+        $this->assertStringContainsString('Motivo de autorización', $warning);
+    }
+
+    public function test_tabs_checklist_and_toast(): void
+    {
+        $tabs = Blade::render('<x-ui.tabs :tabs="[\'a\' => [\'label\' => \'Uno\'], \'b\' => [\'label\' => \'Dos\']]">Panel</x-ui.tabs>');
+        $checklist = Blade::render('<x-ui.checklist :steps="[[\'number\' => 1, \'title\' => \'Moldeo\', \'area\' => \'Piso\', \'status\' => \'active\']]" />');
+        $toast = Blade::render('<x-ui.toast />');
+
+        $this->assertStringContainsString('role="tablist"', $tabs);
+        $this->assertStringContainsString('Uno', $tabs);
+        $this->assertStringContainsString('Moldeo', $checklist);
+        $this->assertStringContainsString('badge-ember', $checklist);
+        $this->assertStringContainsString('role="status"', $toast);
+    }
 }

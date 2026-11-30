@@ -38,6 +38,13 @@ return [
         'notifications' => 'bell',
         'logout' => 'log-out',
         'user' => 'user-round',
+        'warehouse' => 'warehouse',
+        'engineering' => 'drafting-compass',
+        'machining' => 'cog',
+        'logistics' => 'truck',
+        'melting_planner' => 'calendar-clock',
+        'molding' => 'shapes',
+        'pouring' => 'flame',
     ],
 
     'view' => [
@@ -56,6 +63,13 @@ return [
         'catalogs' => 'library',
         'users' => 'users-round',
         'audit' => 'scroll-text',
+        'warehouse' => 'warehouse',
+        'engineering' => 'drafting-compass',
+        'machining' => 'cog',
+        'logistics' => 'truck',
+        'melting_planner' => 'calendar-clock',
+        'molding' => 'shapes',
+        'pouring' => 'flame',
     ],
 
     'kpi' => [
@@ -95,6 +109,11 @@ return [
         'products' => 'package',
         'login' => 'log-in',
         'density' => 'monitor-cog',
+        'upload_file' => 'file-up',
+        'download_pdf' => 'file-text',
+        'download_excel' => 'file-spreadsheet',
+        'check_off' => 'square-check',
+        'confirm_override' => 'shield-alert',
     ],
 
     'state' => [
@@ -133,6 +152,13 @@ return [
         'finishing' => 'hammer',
         'quality' => 'microscope',
         'done' => 'package-check',
+        'drawing' => 'pencil-ruler',
+        'model_release' => 'badge-check',
+        'prepared' => 'clipboard-list',
+        'cutting' => 'scissors',
+        'final_inspection' => 'microscope',
+        'release' => 'check-check',
+        'shipping' => 'send',
     ],
 
     'field' => [
@@ -160,6 +186,9 @@ return [
         'porosity' => 'circle-dot-dashed',
         'verdict' => 'clipboard-check',
         'purchase_number' => 'receipt-text',
+        'location' => 'map-pin',
+        'attachment' => 'paperclip',
+        'time_slot' => 'clock',
     ],
 
     'misc' => [
