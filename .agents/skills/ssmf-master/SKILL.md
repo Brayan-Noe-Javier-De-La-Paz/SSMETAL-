@@ -102,7 +102,7 @@ El Plan v3 tiene 10 fases (0–10). **Actualiza esta tabla** al terminar cada fa
 | 2 | Sistema de diseño (`modal`, `drawer`, `toast`, `tabs`, `checklist`, `confirm-warning`) y página `/ui` | Hecha (17 componentes `x-ui.*`, 112+ iconos verificados, muestra `/ui` lista en local) |
 | 3 | Modelo de datos (`modelos_almacen`, `fusiones`, `checklist_procesos`, `archivos_adjuntos`), perfiles exclusivos + `master` y Layout Glass | Hecha (7 tablas nuevas, perfiles exclusivos + `master`, Layout Glass, Login Glass, `GlobalSearch` Ctrl+K y Modo Piso) |
 | 4 | Dashboards (CEO ejecutivo y Producción del día) | Hecha (`ExecutiveMetrics`, `ProductionSummary`, `ExecutiveDashboard`, `OperationsDashboard` y pruebas) |
-| 5 | Armador de Fusiones multi-horno/multi-OT y Agenda Verde/Naranja/Roja | Pendiente |
+| 5 | Armador de Fusiones multi-horno/multi-OT y Agenda Verde/Naranja/Roja | Hecha (`MeltCalculator`, `MeltPlannerService`, `WeeklyAgendaQuery`, `MeltingPlanner` en `/fusiones` y pruebas) |
 | 6 | Piso: Moldeo, Vaciado (tachado) y Checklist de 13 etapas + Maquinados | Pendiente |
 | 7 | Almacén de modelos (estante/repisa, logística/embarque), Ingeniería (PDF/DWG) y Calidad (doble compuerta) | Pendiente |
 | 8 | Backlog general (multi-semana) y Ventas/Compras (con/sin modelo) | Pendiente |

@@ -48,6 +48,13 @@
             'title' => 'Producción',
             'items' => [
                 [
+                    'label' => 'Armador de fusiones',
+                    'route' => 'melts.planner',
+                    'href' => route('melts.planner'),
+                    'active' => request()->routeIs('melts.*'),
+                    'icon' => 'nav.melting_planner',
+                ],
+                [
                     'label' => 'Proceso de fundición',
                     'route' => 'process',
                     'href' => route('process'),
