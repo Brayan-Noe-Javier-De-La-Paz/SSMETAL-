@@ -1,81 +1,102 @@
 @extends('layouts.app')
+
+@section('title', 'Usuarios · SSMF · SFS')
+
 @section('content')
-    <div class="page-heading">
-        <div>
-            <div class="eyebrow">CONTROL DE ACCESO</div>
-            <h1>Usuarios</h1>
-            <p>Usuarios compartidos para ambas empresas; el rol determina sus permisos.</p>
+    <x-ui.page-header
+        eyebrow="Control de acceso"
+        title="Usuarios"
+        subtitle="Usuarios compartidos para ambas empresas; el perfil determina sus permisos operativos."
+        icon="view.users"
+    />
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
+        <div class="lg:col-span-4 min-w-0">
+            <x-ui.card
+                variant="raised"
+                :title="$editing->exists ? 'Editar usuario' : 'Agregar usuario'"
+                :icon="$editing->exists ? 'action.edit' : 'action.add'"
+            >
+                <form method="post" action="{{ route('users.save', $editing->id) }}" class="space-y-4">
+                    @csrf
+                    <x-ui.field
+                        name="nombre"
+                        label="Nombre"
+                        :value="$editing->nombre"
+                        :required="true"
+                    />
+                    <x-ui.field
+                        name="usuario"
+                        label="Usuario (para iniciar sesión)"
+                        :value="$editing->usuario"
+                        :required="true"
+                        autocomplete="off"
+                        placeholder="ej. jperez"
+                        pattern="[a-z0-9._\-]+"
+                        title="Minúsculas, números, punto, guion y guion bajo; sin espacios"
+                    />
+                    <x-ui.field
+                        name="correo"
+                        label="Correo (opcional)"
+                        type="email"
+                        :value="$editing->correo"
+                    />
+                    <x-ui.field
+                        name="perfil"
+                        label="Perfil"
+                        :value="$editing->perfil ?? 'consulta'"
+                        :options="\App\Support\Labels::options('profile')"
+                        :required="true"
+                    />
+                    <x-ui.field
+                        name="empresa_id"
+                        label="Empresa de adscripción (opcional)"
+                        :value="$editing->empresa_id"
+                        :options="$empresas->pluck('nombre', 'id')->all()"
+                    />
+                    <x-ui.field
+                        name="contrasena"
+                        label="Contraseña (mínimo 12 caracteres)"
+                        type="password"
+                        autocomplete="new-password"
+                    />
+                    <x-ui.field
+                        name="contrasena_confirmation"
+                        label="Confirmar contraseña"
+                        type="password"
+                        autocomplete="new-password"
+                    />
+
+                    <label class="inline-flex min-h-11 items-center gap-2.5 text-sm text-slate-200 cursor-pointer">
+                        <input type="hidden" name="activo" value="0">
+                        <input
+                            type="checkbox"
+                            name="activo"
+                            value="1"
+                            class="size-4 rounded border-white/25 bg-ink-950 text-ember-500 focus:ring-ember-400"
+                            @checked(old('activo', $editing->exists ? $editing->activo : true))
+                        >
+                        <span>Usuario activo</span>
+                    </label>
+
+                    <p class="text-meta">Al editar, deja la contraseña vacía para conservarla.</p>
+
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <x-ui.btn type="submit" variant="primary" icon="action.save">
+                            Guardar usuario
+                        </x-ui.btn>
+                        @if ($editing->exists)
+                            <x-ui.btn variant="ghost" icon="action.close" :href="route('users.index')">
+                                Cancelar edición
+                            </x-ui.btn>
+                        @endif
+                    </div>
+                </form>
+            </x-ui.card>
         </div>
-    </div>
-    <div class="catalog-layout">
-        <section class="panel">
-            <h2>{{ $editing->exists ? 'Editar usuario' : 'Agregar usuario' }}</h2>
-            <form method="post" action="{{ route('users.save', $editing->id) }}" class="stack">@csrf
-                <x-field
-                    name="nombre"
-                    label="Nombre"
-                    :value="$editing->nombre"
-                    :required="true"
-                />
-                <x-field
-                    name="usuario"
-                    label="Usuario (para iniciar sesión)"
-                    :value="$editing->usuario"
-                    :required="true"
-                    autocomplete="off"
-                    placeholder="ej. jperez"
-                    pattern="[a-z0-9._\-]+"
-                    title="Minúsculas, números, punto, guion y guion bajo; sin espacios"
-                />
-                <x-field
-                    name="correo"
-                    label="Correo (opcional)"
-                    type="email"
-                    :value="$editing->correo"
-                />
-                <x-field
-                    name="perfil"
-                    label="Perfil"
-                    :value="$editing->perfil ?? 'consulta'"
-                    :options="\App\Support\Labels::options('profile')"
-                    :required="true"
-                />
-                <x-field
-                    name="empresa_id"
-                    label="Empresa de adscripción (opcional)"
-                    :value="$editing->empresa_id"
-                    :options="$empresas->pluck('nombre', 'id')->all()"
-                />
-                <x-field
-                    name="contrasena"
-                    label="Contraseña (mínimo 12 caracteres)"
-                    type="password"
-                    autocomplete="new-password"
-                />
-                <x-field
-                    name="contrasena_confirmation"
-                    label="Confirmar contraseña"
-                    type="password"
-                    autocomplete="new-password"
-                />
-                <label>
-                    <input type="hidden" name="activo" value="0">
-                    <input
-                        type="checkbox"
-                        name="activo"
-                        value="1"
-                        @checked(old('activo', $editing->exists ? $editing->activo : true))
-                    >
-                    Usuario activo</label>
-                <p class="muted small">Al editar, deja la contraseña vacía para conservarla.</p>
-                <button class="btn">Guardar usuario</button>
-                @if ($editing->exists)
-                    <a class="btn secondary" href="{{ route('users.index') }}">Cancelar edición</a>
-                @endif
-            </form>
-        </section>
-        <section class="panel table-panel">
-            <div class="table-scroll">
+
+        <div class="lg:col-span-8 min-w-0">
+            <x-ui.table>
                 <table>
                     <thead>
                         <tr>
@@ -85,31 +106,77 @@
                             <th>Rol</th>
                             <th>Adscripción</th>
                             <th>Acceso</th>
-                            <th>
-                            </th>
+                            <th>Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach ($usuarios as $u)
                             <tr>
-                                <td>{{ $u->nombre }}</td>
+                                <td class="font-medium text-slate-100">{{ $u->nombre }}</td>
+                                <td class="font-mono text-xs text-ember-400">{{ $u->usuario }}</td>
+                                <td class="text-slate-300">{{ $u->correo ?: \App\Support\Format::EMPTY }}</td>
                                 <td>
-                                    <strong>{{ $u->usuario }}</strong>
+                                    <x-ui.badge variant="info">
+                                        {{ \App\Support\Labels::get('profile', $u->perfil) }}
+                                    </x-ui.badge>
                                 </td>
-                                <td>{{ $u->correo ?: '—' }}</td>
-                                <td>{{ \App\Support\Labels::get('profile', $u->perfil) }}
-                                </td>
-                                <td>{{ $u->company?->nombre ?? 'Compartida' }}</td>
-                                <td>{{ $u->activo ? 'Activo' : 'Inactivo' }}</td>
+                                <td class="text-slate-300">{{ $u->company?->nombre ?? 'Compartida' }}</td>
                                 <td>
-                                    <a class="btn secondary small"
-                                        href="{{ route('users.index', ['edit' => $u->id]) }}">Editar</a>
+                                    <x-ui.badge
+                                        :variant="$u->activo ? 'ok' : 'neutral'"
+                                        :icon="$u->activo ? 'state.user_active' : 'state.user_inactive'"
+                                    >
+                                        {{ $u->activo ? 'Activo' : 'Inactivo' }}
+                                    </x-ui.badge>
+                                </td>
+                                <td>
+                                    <x-ui.btn
+                                        variant="ghost"
+                                        size="sm"
+                                        icon="action.edit"
+                                        :href="route('users.index', ['edit' => $u->id])"
+                                    >
+                                        Editar
+                                    </x-ui.btn>
                                 </td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
-            </div>
-        </section>
+
+                <x-slot:cards>
+                    @foreach ($usuarios as $u)
+                        <x-ui.card variant="solid" class="space-y-2">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <p class="font-semibold text-slate-100 truncate">{{ $u->nombre }}</p>
+                                    <p class="font-mono text-xs text-ember-400">{{ $u->usuario }}</p>
+                                </div>
+                                <x-ui.badge :variant="$u->activo ? 'ok' : 'neutral'">
+                                    {{ $u->activo ? 'Activo' : 'Inactivo' }}
+                                </x-ui.badge>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+                                <x-ui.badge variant="info">{{ \App\Support\Labels::get('profile', $u->perfil) }}</x-ui.badge>
+                                <span>{{ $u->company?->nombre ?? 'Compartida' }}</span>
+                                @if ($u->correo)
+                                    <span>· {{ $u->correo }}</span>
+                                @endif
+                            </div>
+                            <div class="pt-1">
+                                <x-ui.btn
+                                    variant="ghost"
+                                    size="sm"
+                                    icon="action.edit"
+                                    :href="route('users.index', ['edit' => $u->id])"
+                                >
+                                    Editar
+                                </x-ui.btn>
+                            </div>
+                        </x-ui.card>
+                    @endforeach
+                </x-slot:cards>
+            </x-ui.table>
+        </div>
     </div>
 @endsection

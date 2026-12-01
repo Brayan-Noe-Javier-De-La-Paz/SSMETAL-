@@ -107,7 +107,7 @@ El Plan v3 tiene 10 fases (0–10). **Actualiza esta tabla** al terminar cada fa
 | 7 | Almacén de modelos (estante/repisa, logística/embarque), Ingeniería (PDF/DWG) y Calidad (doble compuerta) | Hecha (`ModelWarehouseService`, `AttachmentService`, `QualityGateService`, `/almacen/modelos`, `/ingenieria`, `/calidad`) |
 | 8 | Backlog general (multi-semana) y Ventas/Compras (con/sin modelo) | Hecha (`OrderIntakeService`, `BacklogBoard` en `/backlog`, `SalesOrderIntake` en `/comercial/alta` y pruebas) |
 | 9 | Reportes PDF / Excel `.xlsx` y Administración (Catálogos, Usuarios, Bitácora) | Hecha (`ExcelExportService`, `PdfExportService`, `ExportController`, `ReportsCenter` `/reportes`, `AuditLogViewer` `/admin/bitacora`) |
-| 10 | Pulido, auditoría responsive, cierre y retiro de `foundry.css` | Pendiente |
+| 10 | Pulido, auditoría responsive, cierre y retiro de `foundry.css` | Hecha |
 
 Mientras una vista no se migre, **no mezcles** estilos: usa `foundry.css` en las viejas y `x-ui.*` en las nuevas.
 

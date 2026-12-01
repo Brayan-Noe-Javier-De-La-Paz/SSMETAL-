@@ -1,97 +1,153 @@
 @extends('layouts.app')
-@section('content')<div class="page-heading">
-        <div>
-            <div class="eyebrow">STEEL FUSED SOLUTIONS AND SS METAL FOUNDRY</div>
-            <h1>Histórico y calidad</h1>
-            <p>Datos registrados de producción e inspección · {{ now()->format('d/m/Y H:i') }}</p>
-        </div>
-        <div class="actions no-print">
-            <a class="btn secondary" href="{{ route('reports.csv', request()->query()) }}">Descargar
-                CSV</a>
-            <a
-                class="btn"
-                href="{{ route('reports.print', request()->query()) }}"
-                target="_blank"
-                rel="noopener"
-            >Imprimir / guardar PDF</a>
-        </div>
-    </div>
+
+@section('title', 'Histórico y calidad · SSMF · SFS')
+
+@section('content')
+    <x-ui.page-header
+        eyebrow="Steel Fused Solutions and SS Metal Foundry"
+        title="Histórico y calidad"
+        :subtitle="'Datos registrados de producción e inspección · ' . \App\Support\Format::dateTime(now())"
+        icon="view.quality"
+    >
+        <x-ui.btn variant="ghost" icon="action.download_csv" :href="route('reports.csv', request()->query())">
+            Descargar CSV
+        </x-ui.btn>
+        <x-ui.btn variant="primary" icon="action.print" :href="route('reports.print', request()->query())" target="_blank" rel="noopener">
+            Imprimir / guardar PDF
+        </x-ui.btn>
+    </x-ui.page-header>
+
     @unless ($print)
-        <form method="get" class="panel filters no-print">
-            <x-field
-                name="empresa_id"
-                label="Empresa"
-                :value="request('empresa_id')"
-                :options="$empresas->pluck('nombre', 'id')->all()"
-            />
-            <x-field
-                name="from"
-                label="Terminadas desde"
-                type="date"
-                :value="request('from')"
-            />
-            <x-field
-                name="to"
-                label="Terminadas hasta"
-                type="date"
-                :value="request('to')"
-            />
-            <button class="btn">Consultar</button>
-        </form>
-    @endunless
-    <div class="stack">
-        @forelse($ots as $ot)
-            <article class="panel report-card">
-                <div class="card-heading">
-                    <h2>{{ $ot->codigo }}</h2>
-                    <span class="badge success">{{ $ot->terminado_en->format('d/m/Y H:i') }}</span>
+        <x-ui.card variant="flat" class="no-print">
+            <form method="get" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                <x-ui.field
+                    name="empresa_id"
+                    label="Empresa"
+                    :value="request('empresa_id')"
+                    :options="$empresas->pluck('nombre', 'id')->all()"
+                />
+                <x-ui.field
+                    name="from"
+                    label="Terminadas desde"
+                    type="date"
+                    :value="request('from')"
+                />
+                <x-ui.field
+                    name="to"
+                    label="Terminadas hasta"
+                    type="date"
+                    :value="request('to')"
+                />
+                <div class="flex flex-wrap gap-2">
+                    <x-ui.btn type="submit" variant="ghost" icon="action.filter">
+                        Consultar
+                    </x-ui.btn>
+                    @if (request()->hasAny(['empresa_id', 'from', 'to']))
+                        <x-ui.btn variant="ghost" icon="action.filter_clear" :href="route('reports.index')">
+                            Limpiar
+                        </x-ui.btn>
+                    @endif
                 </div>
-                <p>{{ $ot->order->purchaseOrder->company->nombre }} · {{ $ot->order->purchaseOrder->client->nombre }}</p>
-                <p>{{ $ot->order->product->nombre }} · {{ $ot->order->material->nombre }} ·
-                    {{ number_format($ot->peso_kg, 3) }} kg · {{ $ot->furnace?->nombre ?? 'Modelo' }}</p>
-                <p class="muted">OC exterior: {{ $ot->order->purchaseOrder->numero_externo ?? '—' }} · OC interior:
-                    {{ $ot->order->purchaseOrder->numero_interno ?? '—' }}</p>
-                <div class="table-scroll">
+            </form>
+        </x-ui.card>
+    @endunless
+
+    <div class="space-y-5">
+        @forelse ($ots as $ot)
+            <x-ui.card variant="raised" class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="font-mono text-lg font-bold text-slate-50">{{ $ot->codigo }}</h2>
+                    <x-ui.badge variant="ok" icon="state.done">
+                        {{ \App\Support\Format::dateTime($ot->terminado_en) }}
+                    </x-ui.badge>
+                </div>
+
+                <div class="space-y-1 text-sm text-slate-200">
+                    <p class="font-medium">{{ $ot->order->purchaseOrder->company->nombre }} · {{ $ot->order->purchaseOrder->client->nombre }}</p>
+                    <p>
+                        {{ $ot->order->product->nombre }} · {{ $ot->order->material->nombre }} ·
+                        {{ \App\Support\Format::kg($ot->peso_kg, 3) }} · {{ $ot->furnace?->nombre ?? 'Modelo' }}
+                    </p>
+                    <p class="text-meta">
+                        OC exterior: {{ $ot->order->purchaseOrder->numero_externo ?? \App\Support\Format::EMPTY }} ·
+                        OC interior: {{ $ot->order->purchaseOrder->numero_interno ?? \App\Support\Format::EMPTY }}
+                    </p>
+                </div>
+
+                <x-ui.table>
                     <table>
                         <thead>
                             <tr>
                                 <th>Fecha / responsable</th>
-                                <th>C %</th>
-                                <th>Si %</th>
-                                <th>Mn %</th>
-                                <th>P %</th>
-                                <th>S %</th>
+                                <th class="num">C %</th>
+                                <th class="num">Si %</th>
+                                <th class="num">Mn %</th>
+                                <th class="num">P %</th>
+                                <th class="num">S %</th>
                                 <th>Porosidad</th>
                                 <th>Dictamen</th>
                                 <th>Notas</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse($ot->inspections as $i)
+                            @forelse ($ot->inspections as $i)
                                 <tr>
-                                    <td>{{ $i->creado_en->format('d/m/Y H:i') }}<small>{{ $i->user->nombre }}</small>
+                                    <td>
+                                        <div>{{ \App\Support\Format::dateTime($i->creado_en) }}</div>
+                                        <small class="text-meta">{{ $i->user->nombre }}</small>
                                     </td>
                                     @foreach (['carbono', 'silicio', 'manganeso', 'fosforo', 'azufre'] as $e)
-                                        <td>{{ $i->$e ?? 'Sin medición' }}</td>
+                                        <td class="num">{{ $i->$e ?? 'Sin medición' }}</td>
                                     @endforeach
+                                    <td>{{ $i->porosidad ? 'Sí' : 'No' }}</td>
                                     <td>
-                                        {{ $i->porosidad ? 'Sí' : 'No' }}</td>
-                                    <td>{{ $i->dictamen === 'aprobado' ? 'Aprobado' : 'Rechazado' }}</td>
-                                    <td>{{ $i->observaciones }}</td>
-                            </tr>@empty<tr>
-                                    <td colspan="9" class="muted">Sin inspecciones registradas.</td>
+                                        <x-ui.badge group="verdict" :value="$i->dictamen" />
+                                    </td>
+                                    <td class="text-slate-300">{{ $i->observaciones ?: \App\Support\Format::EMPTY }}</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="9" class="text-meta">Sin inspecciones registradas.</td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
-                </div>
+
+                    <x-slot:cards>
+                        @forelse ($ot->inspections as $i)
+                            <x-ui.card variant="solid" class="space-y-2 text-xs">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-medium text-slate-100">{{ \App\Support\Format::dateTime($i->creado_en) }}</span>
+                                    <x-ui.badge group="verdict" :value="$i->dictamen" />
+                                </div>
+                                <p class="text-meta">Responsable: {{ $i->user->nombre }} · Porosidad: {{ $i->porosidad ? 'Sí' : 'No' }}</p>
+                                <div class="grid grid-cols-3 gap-1.5 text-slate-200 num">
+                                    <span>C: {{ $i->carbono ?? '—' }}</span>
+                                    <span>Si: {{ $i->silicio ?? '—' }}</span>
+                                    <span>Mn: {{ $i->manganeso ?? '—' }}</span>
+                                    <span>P: {{ $i->fosforo ?? '—' }}</span>
+                                    <span>S: {{ $i->azufre ?? '—' }}</span>
+                                </div>
+                                @if ($i->observaciones)
+                                    <p class="text-slate-300">{{ $i->observaciones }}</p>
+                                @endif
+                            </x-ui.card>
+                        @empty
+                            <p class="text-meta px-1">Sin inspecciones registradas.</p>
+                        @endforelse
+                    </x-slot:cards>
+                </x-ui.table>
+
                 @if (!$print && auth()->user()->canInspect())
-                    <details class="no-print">
-                        <summary>Registrar inspección de calidad</summary>
-                        <form method="post" action="{{ route('quality.store', $ot) }}" class="stack">@csrf
-                            <div class="form-grid">
+                    <details class="no-print rounded-xl border border-white/10 bg-white/5 p-3.5">
+                        <summary class="cursor-pointer font-semibold text-sm text-slate-100 select-none">
+                            Registrar inspección de calidad
+                        </summary>
+                        <form method="post" action="{{ route('quality.store', $ot) }}" class="mt-4 space-y-4">
+                            @csrf
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                                 @foreach (['carbono' => 'Carbono C %', 'silicio' => 'Silicio Si %', 'manganeso' => 'Manganeso Mn %', 'fosforo' => 'Fósforo P %', 'azufre' => 'Azufre S %'] as $nombre => $label)
-                                    <x-field
+                                    <x-ui.field
                                         :name="$nombre"
                                         :label="$label"
                                         type="number"
@@ -100,33 +156,55 @@
                                         step="0.0001"
                                     />
                                 @endforeach
-                                <x-field
+                                <x-ui.field
                                     name="dictamen"
                                     label="Dictamen"
-                                    :options="['aprobado' => 'Aprobado', 'rechazado' => 'Rechazado']"
+                                    :options="\App\Support\Labels::options('verdict')"
                                     :required="true"
                                 />
                             </div>
-                            <label>
-                                <input type="checkbox" name="porosidad" value="1"> Se detectó
-                                porosidad</label>
-                            <x-field name="observaciones" label="Observaciones" type="textarea" />
-                            <button class="btn">Guardar inspección</button>
+
+                            <label class="inline-flex min-h-11 items-center gap-2.5 text-sm text-slate-200 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    name="porosidad"
+                                    value="1"
+                                    class="size-4 rounded border-white/25 bg-ink-950 text-ember-500 focus:ring-ember-400"
+                                >
+                                <span>Se detectó porosidad</span>
+                            </label>
+
+                            <x-ui.field name="observaciones" label="Observaciones" type="textarea" />
+
+                            <x-ui.btn type="submit" variant="ghost" icon="action.inspect">
+                                Guardar inspección
+                            </x-ui.btn>
                         </form>
                     </details>
                 @endif
-            </article>
-        @empty<section class="panel empty">Sin OTs terminadas en el periodo consultado.</section>
+            </x-ui.card>
+        @empty
+            <x-ui.card variant="flat">
+                <x-ui.empty title="Sin OTs terminadas en el periodo consultado" hint="Ajusta los filtros de empresa o fechas para consultar otro intervalo." />
+            </x-ui.card>
         @endforelse
     </div>
+
     @unless ($print)
-        {{ $ots->links('components.pagination') }}
+        @if ($ots->hasPages())
+            <div class="glass-1 px-4 py-3">
+                {{ $ots->links() }}
+            </div>
+        @endif
     @else
-        <div class="signatures">
-            <span>Responsable de calidad</span>
-            <span>Jefe de
-                planta</span>
+        <div class="grid grid-cols-2 gap-8 pt-10 text-center text-sm text-slate-300">
+            <span class="border-t border-white/30 pt-2">Responsable de calidad</span>
+            <span class="border-t border-white/30 pt-2">Jefe de planta</span>
         </div>
-        <button class="btn no-print" onclick="window.print()">Imprimir / guardar PDF</button>
+        <div class="no-print pt-4">
+            <x-ui.btn variant="primary" icon="action.print" onclick="window.print()">
+                Imprimir / guardar PDF
+            </x-ui.btn>
+        </div>
     @endunless
 @endsection

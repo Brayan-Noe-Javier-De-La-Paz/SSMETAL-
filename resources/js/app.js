@@ -70,3 +70,36 @@ window.ssmfConfirm = ({
 
 /** Carga bajo demanda para exportación/captura cliente (jsPDF, html2canvas, SheetJS). */
 window.ssmfLoadExportLibs = () => Promise.all([import('jspdf'), import('html2canvas'), import('xlsx')]);
+
+/** Reloj en vivo para la barra superior (hora de Ciudad de México). */
+function startSsmfClock() {
+    const updateClock = () => {
+        const el = document.getElementById('clock');
+        if (!el) return;
+        el.textContent = new Intl.DateTimeFormat('es-MX', {
+            dateStyle: 'short',
+            timeStyle: 'medium',
+            timeZone: 'America/Mexico_City',
+        }).format(new Date());
+    };
+
+    updateClock();
+    if (!window.__ssmfClockInterval) {
+        window.__ssmfClockInterval = setInterval(updateClock, 1000);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', startSsmfClock);
+document.addEventListener('livewire:navigated', startSsmfClock);
+
+/** Evita doble envío en formularios clásicos POST/PUT/DELETE con botón de carga. */
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || form.hasAttribute('wire:submit')) return;
+    const button = form.querySelector('button[type="submit"]');
+    if (button && !button.disabled) {
+        button.disabled = true;
+        button.dataset.originalText = button.textContent || '';
+        button.textContent = 'Procesando…';
+    }
+});

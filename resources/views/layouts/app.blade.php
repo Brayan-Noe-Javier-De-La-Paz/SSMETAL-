@@ -7,11 +7,8 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'SSMF · SFS | Control de producción')</title>
     <link rel="icon" href="{{ asset('Imagenes/Logo.png') }}">
-    <style>@layer legacy, theme, base, components, utilities;</style>
-    <style>@import url("{{ asset('css/foundry.css') }}") layer(legacy);</style>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
-    <script defer src="{{ asset('js/foundry.js') }}"></script>
 </head>
 
 <body
@@ -34,7 +31,7 @@
             <x-nav.topbar />
         @endauth
 
-        <main class="flex-1 min-w-0 max-w-none m-0 p-4 sm:p-6 space-y-5">
+        <main class="flex-1 min-w-0 max-w-480 w-full mx-auto p-4 sm:p-6 space-y-5">
             @if (session('success'))
                 <div class="glass-1 border-ok/35 px-4 py-3 text-sm text-ok flex items-center gap-2.5" role="status">
                     <x-ui.icon name="state.success" size="md" />
