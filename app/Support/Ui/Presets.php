@@ -29,13 +29,15 @@ final class Presets
             'modal' => 'glass-modal',
             'accent' => 'glass-2 border-ember-500/40 shadow-glow',
             'solid' => 'glass-solid rounded-glass',
+            'interactive' => 'surface-interactive hover:border-white/20 hover:bg-white/8',
             'pad' => 'p-5 sm:p-6',
             'title' => 'mb-4 flex min-w-0 items-center gap-2.5 text-h3',
         ],
         'btn' => [
-            'base' => 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl font-medium whitespace-nowrap select-none transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none floor:min-h-12',
+            'base' => 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl font-medium whitespace-nowrap select-none cursor-pointer transition duration-150 ease-out active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100 floor:min-h-12',
             'primary' => 'bg-linear-135 from-ember-600 to-fire-700 text-slate-50 font-semibold shadow-glow hover:from-ember-500 hover:to-fire-600 active:brightness-95',
-            'ghost' => 'glass-1 text-slate-100 hover:bg-white/10',
+            'secondary' => 'border border-ember-400/35 bg-ember-500/12 text-ember-400 font-semibold hover:bg-ember-500/20 hover:border-ember-400/55 active:brightness-95',
+            'ghost' => 'glass-1 text-slate-100 hover:bg-white/12 hover:border-white/20',
             'danger' => 'border border-bad/30 bg-bad/15 text-bad hover:bg-bad/25',
             'sm' => 'px-3 text-sm',
             'md' => 'px-4 text-sm',
@@ -52,9 +54,22 @@ final class Presets
             'neutral' => 'border-white/15 bg-white/10 text-slate-200 font-semibold',
         ],
         'chip' => [
-            'base' => 'inline-flex min-h-11 items-center justify-center rounded-xl border px-4 text-sm font-medium transition motion-reduce:transition-none',
+            'base' => 'inline-flex min-h-11 items-center justify-center rounded-xl border px-4 text-sm font-medium cursor-pointer transition duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100',
             'active' => 'border-ember-400/50 bg-ember-500/15 text-ember-400',
             'inactive' => 'border-white/10 bg-white/5 text-slate-300 hover:border-white/20 hover:text-slate-50',
+            'count' => 'ml-1.5 inline-flex items-center justify-center rounded-full bg-white/10 px-1.5 py-0.5 text-xs font-semibold tabular-nums',
+        ],
+        'alert' => [
+            'base' => 'relative flex min-w-0 items-start gap-3 rounded-glass border px-4 py-3.5 text-sm shadow-glass animate-fade-up',
+            'ok' => 'border-ok/35 bg-ok/10 text-slate-100',
+            'warn' => 'border-warn/35 bg-warn/10 text-slate-100',
+            'bad' => 'border-bad/35 bg-bad/12 text-slate-100',
+            'info' => 'border-info/35 bg-info/10 text-slate-100',
+            'ember' => 'border-ember-500/35 bg-ember-500/10 text-slate-100',
+        ],
+        'help' => [
+            'trigger' => 'inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-medium text-slate-300 transition hover:border-ember-400/40 hover:bg-ember-500/10 hover:text-ember-400 cursor-pointer',
+            'panel' => 'glass-1 border-ember-500/25 p-4 text-sm text-slate-200 space-y-2',
         ],
         'field' => [
             'label' => 'mb-1.5 block text-label',
@@ -69,11 +84,11 @@ final class Presets
         'table' => [
             'wrapper' => '@container/table w-full max-w-full min-w-0 overflow-x-auto rounded-glass border border-white/10 bg-ink-800 '
                 .'[&_table]:w-full [&_table]:border-collapse [&_table]:text-left [&_table]:text-sm [&_table]:leading-[1.5] [&_table]:text-slate-100 '
-                .'[&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:bg-ink-900 [&_thead]:text-xs [&_thead]:font-semibold [&_thead]:leading-[1.2] [&_thead]:uppercase [&_thead]:tracking-[0.05em] [&_thead]:text-slate-400 '
+                .'[&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:border-b [&_thead]:border-white/10 [&_thead]:bg-ink-900 [&_thead]:text-xs [&_thead]:font-semibold [&_thead]:leading-[1.2] [&_thead]:uppercase [&_thead]:tracking-[0.05em] [&_thead]:text-slate-400 '
                 .'[&_th]:whitespace-nowrap [&_th]:font-semibold '
                 .'[&_td]:align-middle '
                 .'[&_tbody]:divide-y [&_tbody]:divide-white/5 '
-                .'[&_tbody_tr]:transition-colors [&_tbody_tr]:hover:bg-white/5 '
+                .'[&_tbody_tr]:transition-colors [&_tbody_tr]:duration-150 [&_tbody_tr]:hover:bg-white/5 '
                 .'[&_.num]:whitespace-nowrap [&_.num]:text-right [&_.num]:tabular-nums '
                 .'[&_.sticky-col]:sticky [&_.sticky-col]:left-0 [&_thead_.sticky-col]:z-20 [&_thead_.sticky-col]:bg-ink-900 [&_tbody_.sticky-col]:z-10 [&_tbody_.sticky-col]:bg-ink-800 [&_tbody_tr:hover_.sticky-col]:bg-ink-700',
             'padded' => '[&_th]:px-4 [&_th]:py-3 [&_td]:px-4 [&_td]:py-3',

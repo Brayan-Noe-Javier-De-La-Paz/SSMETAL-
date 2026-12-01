@@ -114,6 +114,11 @@ return [
         'download_excel' => 'file-spreadsheet',
         'check_off' => 'square-check',
         'confirm_override' => 'shield-alert',
+        'more' => 'ellipsis-vertical',
+        'help' => 'circle-help',
+        'expand_down' => 'chevron-down',
+        'arrow_right' => 'arrow-right',
+        'quick' => 'zap',
     ],
 
     'state' => [
@@ -136,6 +141,7 @@ return [
         'success' => 'circle-check',
         'error' => 'circle-x',
         'info' => 'info',
+        'warn' => 'triangle-alert',
     ],
 
     'phase' => [
@@ -200,6 +206,7 @@ return [
         'loading' => 'loader-circle',
         'forbidden' => 'shield-ban',
         'clock' => 'clock',
+        'tip' => 'lightbulb',
     ],
 
 ];

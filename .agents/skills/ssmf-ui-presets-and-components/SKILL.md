@@ -29,10 +29,12 @@ Archivos: [`Format`](../../../app/Support/Format.php) · [`Labels`](../../../app
 | Componente         | Props principales                                                                              | Notas                                                                        |
 | ------------------ | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `x-ui.page`        | —                                                                                              | Contenedor de **toda** vista: centrado, tope 1920 px, `pb-24`, sin overflow. |
-| `x-ui.page-header` | `title`, `icon`, `eyebrow`, `subtitle` · slot = acciones                                       | Título con `truncate`; acciones se apilan en móvil.                          |
+| `x-ui.page-header` | `title`, `icon`, `eyebrow`, `subtitle`, `helpTitle`, `helpSteps` · slot = acciones, `help` | Título con `truncate`; guía rápida desplegable opcional. |
 | `x-ui.card`            | `variant` (`flat` `raised` `modal` `accent` `solid`), `title`, `icon`, `padded`                | `solid` para contenido largo (sin blur); `raised` solo tarjetas flotantes.   |
 | `x-ui.table`           | slot = `<table>` · slot nombrado `cards`                                                       | HTML plano; el contenedor estiliza. `cards` → tarjetas `< md`.               |
-| `x-ui.btn`             | `variant` (`primary` `ghost` `danger`), `size` (`sm` `md` `lg` `icon`), `icon`, `href`, `type` | Con `href` es `<a>`. `size="icon"` exige `aria-label`.                       |
+| `x-ui.btn`             | `variant` (`primary` `secondary` `ghost` `danger`), `size` (`sm` `md` `lg` `icon`), `icon`, `href`, `type`, `loadingTarget` | Con `href` es `<a>`. `size="icon"` exige `aria-label`. Spinner auto con `wire:click`. |
+| `x-ui.alert`           | `variant` (`ok` `warn` `bad` `info` `ember`), `title`, `icon`, `dismissible`, `actionLabel`, `actionHref` | Aviso unificado con cierre opcional y botón de acción directa. |
+| `x-ui.help-tip`        | `title`, `steps`, `hint`                                                                       | Guía rápida colapsable con pasos numerados para usuarios nuevos. |
 | `x-ui.badge`           | `group` + `value` **o** `variant` (`ok` `warn` `ember` `bad` `info` `neutral`) + `icon`        | Etiqueta/color desde `Labels` cuando hay `group`.                            |
 | `x-ui.field`           | `name`, `label`, `value`, `type`, `options`, `help`, `required`                                | Etiqueta, control, ayuda y error. Compatible con `wire:model`.               |
 | `x-ui.kpi`             | `label`, `value`, `icon`, `hint`, `trend`                                                      | `value` ya formateado con `Format`.                                          |

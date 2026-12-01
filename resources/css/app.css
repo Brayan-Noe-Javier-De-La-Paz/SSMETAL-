@@ -194,6 +194,86 @@
     font-weight: 600;
 }
 
+/* ---------- Animaciones, acentos de fila y transiciones ---------- */
+@keyframes ssmf-fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes ssmf-indeterminate {
+    0% {
+        transform: translateX(-100%) scaleX(0.35);
+    }
+    50% {
+        transform: translateX(15%) scaleX(0.6);
+    }
+    100% {
+        transform: translateX(100%) scaleX(0.35);
+    }
+}
+
+@keyframes ssmf-pulse-soft {
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.45;
+        transform: scale(0.86);
+    }
+}
+
+@utility animate-fade-up {
+    animation: ssmf-fade-up 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@utility animate-pulse-soft {
+    animation: ssmf-pulse-soft 2.2s ease-in-out infinite;
+}
+
+@utility surface-interactive {
+    transition:
+        transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+        border-color 180ms ease,
+        background-color 180ms ease,
+        box-shadow 180ms ease;
+}
+
+@utility ssmf-progress-bar {
+    height: 100%;
+    width: 100%;
+    transform-origin: left center;
+    background: linear-gradient(90deg, var(--color-ember-500), var(--color-fire-500), var(--color-ember-400));
+    animation: ssmf-indeterminate 1.2s ease-in-out infinite;
+}
+
+@utility row-accent-ok {
+    box-shadow: inset 3px 0 0 var(--color-ok);
+}
+
+@utility row-accent-warn {
+    box-shadow: inset 3px 0 0 var(--color-warn);
+}
+
+@utility row-accent-ember {
+    box-shadow: inset 3px 0 0 var(--color-ember-500);
+}
+
+@utility row-accent-bad {
+    box-shadow: inset 3px 0 0 var(--color-bad);
+}
+
+@utility row-accent-info {
+    box-shadow: inset 3px 0 0 var(--color-info);
+}
+
 /* ---------- Base responsive y robusta ---------- */
 @layer base {
     html {

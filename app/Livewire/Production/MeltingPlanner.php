@@ -28,6 +28,9 @@ class MeltingPlanner extends Component
     #[Url(as: 'material', except: '')]
     public string $filterMaterialId = '';
 
+    #[Url(as: 'vista', except: 'agenda')]
+    public string $activeView = 'agenda';
+
     public string $candidateSearch = '';
 
     public string $meltDate = '';
@@ -64,6 +67,18 @@ class MeltingPlanner extends Component
         if ($this->meltDate === '') {
             $this->meltDate = $today->toDateString();
         }
+
+        if (! in_array($this->activeView, ['agenda', 'armador'], true)) {
+            $this->activeView = 'agenda';
+        }
+    }
+
+    public function setActiveView(string $view): void
+    {
+        abort_unless($this->currentUser()?->activo, 403);
+        if (in_array($view, ['agenda', 'armador'], true)) {
+            $this->activeView = $view;
+        }
     }
 
     public function previousWeek(): void
@@ -91,6 +106,7 @@ class MeltingPlanner extends Component
         $this->meltDate = $date;
         $this->startTime = $start;
         $this->endTime = $end;
+        $this->activeView = 'armador';
         $this->dispatch('toast', type: 'info', message: "Horario {$start}–{$end} seleccionado para {$date}.");
     }
 
@@ -255,6 +271,7 @@ class MeltingPlanner extends Component
 
         $this->weekStart = CarbonImmutable::parse($melt->fecha)->startOfWeek()->toDateString();
         $this->clearBuilder();
+        $this->activeView = 'agenda';
         $this->dispatch('toast', type: 'success', message: "Fusión {$melt->codigo} programada.");
     }
 

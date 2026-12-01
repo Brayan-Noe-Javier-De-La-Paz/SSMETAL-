@@ -148,7 +148,7 @@
                                     $commitment = $order->purchaseOrder?->fecha_compromiso;
                                     $isOverdue = $commitment && $commitment->lt($today);
                                 @endphp
-                                <tr wire:key="risk-row-{{ $order->id }}">
+                                <tr wire:key="risk-row-{{ $order->id }}" class="{{ $isOverdue ? 'row-accent-bad' : 'row-accent-warn' }}">
                                     <td class="num font-semibold whitespace-nowrap">{{ $order->codigo }}</td>
                                     <td><x-ui.badge icon="state.company">{{ $order->purchaseOrder?->company?->codigo ?? Format::EMPTY }}</x-ui.badge></td>
                                     <td>

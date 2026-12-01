@@ -22,6 +22,11 @@
     }"
     class="bg-transparent text-slate-100 font-sans m-0 min-h-dvh w-full max-w-full overflow-x-clip flex flex-row"
 >
+    {{-- Barra superior fina de carga para peticiones Livewire/navegación --}}
+    <div id="ssmf-top-loader" class="pointer-events-none fixed top-0 inset-x-0 z-50 h-0.5 opacity-0 transition-opacity duration-150 overflow-hidden no-print" aria-hidden="true">
+        <div class="ssmf-progress-bar"></div>
+    </div>
+
     @auth
         <x-nav.sidebar />
     @endauth
@@ -33,23 +38,32 @@
 
         <main class="flex-1 min-w-0 w-full py-4 sm:py-6 space-y-6">
             @if (session('success'))
-                <div class="mx-4 sm:mx-6 lg:mx-8 glass-1 border-ok/35 px-4 py-3 text-sm text-ok flex items-center gap-2.5" role="status">
-                    <x-ui.icon name="state.success" size="md" />
-                    <span class="min-w-0">{{ session('success') }}</span>
+                <div class="mx-4 sm:mx-6 lg:mx-8">
+                    <x-ui.alert variant="ok" dismissible>{{ session('success') }}</x-ui.alert>
+                </div>
+            @endif
+
+            @if (session('warning'))
+                <div class="mx-4 sm:mx-6 lg:mx-8">
+                    <x-ui.alert variant="warn" dismissible>{{ session('warning') }}</x-ui.alert>
+                </div>
+            @endif
+
+            @if (session('info'))
+                <div class="mx-4 sm:mx-6 lg:mx-8">
+                    <x-ui.alert variant="info" dismissible>{{ session('info') }}</x-ui.alert>
                 </div>
             @endif
 
             @if ($errors->any())
-                <div class="mx-4 sm:mx-6 lg:mx-8 glass-1 border-bad/35 px-4 py-3 text-sm text-bad space-y-1" role="alert">
-                    <div class="font-semibold flex items-center gap-2">
-                        <x-ui.icon name="state.error" size="md" />
-                        <span>Revisa lo siguiente:</span>
-                    </div>
-                    <ul class="list-disc list-inside space-y-0.5 text-slate-200">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
+                <div class="mx-4 sm:mx-6 lg:mx-8">
+                    <x-ui.alert variant="bad" title="Revisa lo siguiente antes de continuar" dismissible>
+                        <ul class="list-disc list-inside space-y-0.5 text-slate-200">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </x-ui.alert>
                 </div>
             @endif
 
@@ -71,4 +85,3 @@
 </body>
 
 </html>
-

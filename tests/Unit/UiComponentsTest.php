@@ -107,4 +107,23 @@ class UiComponentsTest extends TestCase
         $this->assertStringContainsString('badge-ember', $checklist);
         $this->assertStringContainsString('role="status"', $toast);
     }
+
+    public function test_alert_help_tip_secondary_btn_and_transitions(): void
+    {
+        $alert = Blade::render('<x-ui.alert variant="warn" title="Modelo faltante" dismissible actionLabel="Ir a Almacén" actionHref="/almacen">Falta registrar el modelo.</x-ui.alert>');
+        $help = Blade::render('<x-ui.help-tip title="Guía rápida" :steps="[\'Paso uno\', \'Paso dos\']" />');
+        $secondary = Blade::render('<x-ui.btn variant="secondary" icon="action.create_work_order">Levantar OT</x-ui.btn>');
+        $modal = Blade::render('<x-ui.modal name="m2" title="Prueba">Cuerpo</x-ui.modal>');
+        $drawer = Blade::render('<x-ui.drawer name="d2" title="Panel">Cuerpo</x-ui.drawer>');
+
+        $this->assertStringContainsString('role="alert"', $alert);
+        $this->assertStringContainsString('Modelo faltante', $alert);
+        $this->assertStringContainsString('Cerrar aviso', $alert);
+        $this->assertStringContainsString('Ir a Almacén', $alert);
+        $this->assertStringContainsString('Guía rápida', $help);
+        $this->assertStringContainsString('Paso uno', $help);
+        $this->assertStringContainsString('border-ember-400/35', $secondary);
+        $this->assertStringContainsString('x-transition:enter', $modal);
+        $this->assertStringContainsString('translate-x-full', $drawer);
+    }
 }

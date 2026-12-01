@@ -20,16 +20,20 @@
 
 <section class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
     {{-- Columna izquierda: Configuración de fusión, hornos y partidas elegidas --}}
-    <x-ui.card title="Armar fusión multi-horno / multi-OT" icon="nav.melting_planner" variant="raised" class="xl:col-span-7 space-y-5">
+    <x-ui.card title="Armar fusión multi-horno / multi-OT" icon="nav.melting_planner" variant="raised" class="xl:col-span-7 space-y-5 animate-fade-up">
         @if ($errors->any())
-            <div class="rounded-xl bg-bad/15 border border-bad/35 px-4 py-3 text-sm text-bad space-y-1" role="alert">
-                @foreach ($errors->all() as $error)
-                    <p>{{ $error }}</p>
-                @endforeach
-            </div>
+            <x-ui.alert variant="bad" title="No se pudo programar la fusión">
+                <ul class="list-disc list-inside space-y-0.5">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </x-ui.alert>
         @endif
 
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="space-y-2">
+            <div class="text-label">1. Cuándo y qué franja horaria</div>
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <x-ui.field name="meltDate" label="Fecha de vaciado" type="date" wire:model.live="meltDate" required />
             <x-ui.field name="startTime" label="Hora inicio" type="time" wire:model.live="startTime" required />
             <x-ui.field name="endTime" label="Hora fin" type="time" wire:model.live="endTime" required />
@@ -42,11 +46,12 @@
                 </select>
             </div>
         </div>
+        </div>
 
         {{-- Selector Multi-Horno --}}
         <div class="space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-label">1. Hornos combinados</span>
+                <span class="text-label">2. Hornos combinados</span>
                 <span class="text-meta num">Capacidad combinada: <strong class="text-slate-100">{{ Format::kg($evaluation['capacity_total_kg'], 0) }}</strong></span>
             </div>
 
@@ -99,7 +104,7 @@
         {{-- Partidas agregadas a la fusión --}}
         <div class="space-y-2">
             <div class="flex items-center justify-between gap-2">
-                <span class="text-label">2. Partidas incluidas ({{ count($selectedItems) }})</span>
+                <span class="text-label">3. Partidas incluidas ({{ count($selectedItems) }})</span>
                 @if ($selectedItems !== [])
                     <x-ui.btn size="sm" variant="ghost" wire:click="clearBuilder">Limpiar selección</x-ui.btn>
                 @endif

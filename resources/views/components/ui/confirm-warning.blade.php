@@ -2,6 +2,7 @@
     'name',
     'title',
     'message',
+    'impact' => null,
     'confirmLabel' => 'Confirmar bajo urgencia',
     'cancelLabel' => 'Cancelar',
     'requireReason' => true,
@@ -12,9 +13,14 @@
     x-data="{ open: false, reason: '', error: '' }"
     x-on:open-modal.window="if ($event.detail === '{{ $name }}' || $event.detail?.name === '{{ $name }}') { open = true; reason = ''; error = ''; }">
     <div class="space-y-4">
-        <div class="badge-ember rounded-xl border p-3.5 text-sm leading-relaxed">
+        <x-ui.alert variant="warn" icon="action.confirm_override">
             {{ $message }}
-        </div>
+        </x-ui.alert>
+        @if ($impact)
+            <div class="rounded-xl border border-white/10 bg-white/4 px-3.5 py-2.5 text-xs text-slate-300">
+                <strong class="text-slate-100">Impacto al confirmar:</strong> {{ $impact }}
+            </div>
+        @endif
         @if ($requireReason)
             <div>
                 <label for="warn-reason-{{ $name }}" class="{{ \App\Support\Ui\Presets::get('field.label') }}">
@@ -35,4 +41,3 @@
         </x-ui.btn>
     </x-slot:footer>
 </x-ui.modal>
-

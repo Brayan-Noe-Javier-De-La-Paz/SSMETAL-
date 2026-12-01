@@ -6,6 +6,7 @@
             icon="action.create_work_order">
             <div class="flex flex-wrap items-center gap-2">
                 <x-ui.btn variant="primary" icon="action.save">Guardar fusión</x-ui.btn>
+                <x-ui.btn variant="secondary" icon="action.create_work_order">Levantar OT</x-ui.btn>
                 <x-ui.btn variant="ghost" icon="action.edit">Editar</x-ui.btn>
                 <x-ui.btn variant="danger" icon="action.close">Cancelar OT</x-ui.btn>
                 <x-ui.btn variant="ghost" size="icon" icon="action.print" aria-label="Imprimir" />
@@ -35,6 +36,18 @@
             </div>
         </x-ui.card>
     </div>
+
+    <x-ui.card variant="flat" title="Alertas unificadas (x-ui.alert) y guía rápida (x-ui.help-tip)" icon="misc.tip" class="space-y-3">
+        <div class="grid gap-3 md:grid-cols-2">
+            <x-ui.alert variant="ok" title="Operación completada" dismissible>
+                Se registró el avance y el saldo pendiente se actualizó en el backlog.
+            </x-ui.alert>
+            <x-ui.alert variant="warn" title="Modelo pendiente en Almacén" actionLabel="Ir a Almacén" actionHref="#almacen">
+                Antes de levantar una OT de fundición debes registrar la recepción física del modelo.
+            </x-ui.alert>
+        </div>
+        <x-ui.help-tip :steps="['Revisa el semáforo lateral para ubicar lo urgente.', 'Haz clic en la acción principal resaltada de cada fila.', 'Usa el menú de tres puntos para opciones secundarias.']" />
+    </x-ui.card>
 
     <x-ui.card variant="flat" title="Pestañas (x-ui.tabs) y campos (x-ui.field)" icon="field.code">
         <x-ui.tabs :tabs="[

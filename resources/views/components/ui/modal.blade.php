@@ -7,10 +7,28 @@
 <div x-data="{ open: false }"
     x-on:open-modal.window="if ($event.detail === '{{ $name }}' || $event.detail?.name === '{{ $name }}') open = true"
     x-on:close-modal.window="if ($event.detail === '{{ $name }}' || $event.detail?.name === '{{ $name }}' || !$event.detail) open = false"
-    x-on:keydown.escape.window="open = false" x-show="open" x-cloak role="dialog" aria-modal="true"
+    x-on:keydown.escape.window="open = false"
+    x-show="open"
+    x-transition:enter="transition ease-out duration-200"
+    x-transition:enter-start="opacity-0"
+    x-transition:enter-end="opacity-100"
+    x-transition:leave="transition ease-in duration-150"
+    x-transition:leave-start="opacity-100"
+    x-transition:leave-end="opacity-0"
+    x-cloak role="dialog" aria-modal="true"
     aria-labelledby="{{ $titleId }}" {{ $attributes->twMerge(\App\Support\Ui\Presets::get('modal.backdrop')) }}
     x-on:click.self="open = false">
-    <div class="{{ $panelClass }}" x-on:click.stop>
+    <div
+        x-show="open"
+        x-transition:enter="transition ease-out duration-200"
+        x-transition:enter-start="opacity-0 scale-95 translate-y-2"
+        x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+        x-transition:leave="transition ease-in duration-150"
+        x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+        x-transition:leave-end="opacity-0 scale-95 translate-y-2"
+        class="{{ $panelClass }}"
+        x-on:click.stop
+    >
         <header class="{{ \App\Support\Ui\Presets::get('modal.header') }}">
             <div class="min-w-0">
                 <h2 id="{{ $titleId }}" class="text-h2 flex min-w-0 items-center gap-2">
@@ -32,4 +50,3 @@
         @endisset
     </div>
 </div>
-

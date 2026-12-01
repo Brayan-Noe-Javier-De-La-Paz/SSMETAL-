@@ -77,4 +77,14 @@ class PresetsTest extends TestCase
         $this->assertStringContainsString('px-4', Presets::get('table.padded'));
         $this->assertStringContainsString('px-2.5', Presets::get('table.compact'));
     }
+
+    public function test_secondary_button_alert_help_and_chip_count_presets_exist(): void
+    {
+        $this->assertStringContainsString('ember-400', Presets::get('btn.secondary'));
+        $this->assertStringContainsString('animate-fade-up', Presets::get('alert.base'));
+        $this->assertStringContainsString('border-ok/35', Presets::get('alert.ok'));
+        $this->assertStringContainsString('border-bad/35', Presets::get('alert.bad'));
+        $this->assertStringContainsString('glass-1', Presets::get('help.panel'));
+        $this->assertStringContainsString('tabular-nums', Presets::get('chip.count'));
+    }
 }

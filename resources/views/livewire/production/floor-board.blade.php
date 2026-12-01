@@ -7,9 +7,14 @@
     <x-ui.page>
         <x-ui.page-header
             title="Piso · Moldeo y Vaciado"
-            eyebrow="Operación táctil"
+            eyebrow="03 · Producción en piso"
             icon="nav.molding"
-            subtitle="Tachado independiente de piezas moldeadas y vaciadas por fusión programada"
+            subtitle="Tacha con un toque cada pieza moldeada o vaciada según las fusiones programadas"
+            :help-steps="[
+                'Elige arriba entre «Moldeo (tachado)» o «Vaciado (tachado)» según la actividad que estés realizando.',
+                'Usa +1 o Completar en cada tarjeta; el avance se suma al pedido y descuenta del backlog al vaciar.',
+                'Las tarjetas con borde amarillo vacían hoy y piden motivo si necesitas moldear el mismo día.',
+            ]"
         >
             <x-ui.btn variant="ghost" icon="nav.melting_planner" :href="route('melts.planner')">
                 Armador de fusiones
@@ -22,11 +27,13 @@
         </x-ui.page-header>
 
         @if ($errors->any())
-            <div class="rounded-xl bg-bad/15 border border-bad/35 px-4 py-3 text-sm text-bad space-y-1" role="alert">
-                @foreach ($errors->all() as $error)
-                    <p>{{ $error }}</p>
-                @endforeach
-            </div>
+            <x-ui.alert variant="bad" title="No se pudo registrar el tachado">
+                <ul class="list-disc list-inside space-y-0.5">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </x-ui.alert>
         @endif
 
         {{-- KPIs del piso --}}

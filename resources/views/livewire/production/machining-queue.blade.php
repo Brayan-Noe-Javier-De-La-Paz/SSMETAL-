@@ -7,9 +7,14 @@
     <x-ui.page>
         <x-ui.page-header
             title="Bandeja de Maquinados"
-            eyebrow="Etapa 11 opcional"
+            eyebrow="03 · Producción · Etapa 11"
             icon="view.machining"
-            subtitle="Piezas marcadas para maquinado previo a inspección final de Calidad"
+            subtitle="Piezas marcadas para maquinado antes de su inspección final en Calidad"
+            :help-steps="[
+                'Usa los filtros rápidos de abajo para ver solo los maquinados pendientes o ya cerrados.',
+                'Presiona «Iniciar» cuando la pieza entre a máquina y captura observaciones técnicas si aplica.',
+                'Al presionar «Cerrar maquinado», el pedido queda listo para la Compuerta 2 de Calidad.',
+            ]"
         >
             <x-ui.btn variant="ghost" icon="nav.molding" :href="route('floor.board')">
                 Ir a Piso
@@ -32,21 +37,27 @@
         </section>
 
         <x-ui.card variant="flat">
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <div class="min-w-0">
-                    <label for="f-machining-status" class="{{ Presets::get('field.label') }}">Estado en bandeja</label>
-                    <select id="f-machining-status" wire:model.live="statusFilter" class="{{ Presets::cls('field.control') }}">
-                        <option value="open">Pendientes y en curso</option>
-                        <option value="done">Completados</option>
-                        <option value="all">Todos</option>
-                    </select>
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar bandeja de maquinados">
+                    @foreach (['open' => 'Pendientes y en curso', 'done' => 'Completados', 'all' => 'Todos'] as $key => $label)
+                        <button
+                            type="button"
+                            wire:click="$set('statusFilter', '{{ $key }}')"
+                            class="{{ Presets::get('chip.base') }} {{ $statusFilter === $key ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
+                        >
+                            {{ $label }}
+                        </button>
+                    @endforeach
                 </div>
-                <x-ui.field
-                    name="search"
-                    label="Buscar folio, cliente o producto"
-                    wire:model.live.debounce.300ms="search"
-                    placeholder="Ej. SSMF-PF…"
-                />
+
+                <div class="flex-1 lg:max-w-sm">
+                    <x-ui.field
+                        name="search"
+                        label="Buscar folio, cliente o producto"
+                        wire:model.live.debounce.300ms="search"
+                        placeholder="Ej. SSMF-PF…"
+                    />
+                </div>
             </div>
         </x-ui.card>
 
@@ -62,8 +73,13 @@
                     @php
                         $order = $row['order'];
                         $status = $row['status'];
+                        $machAccent = match ($status) {
+                            'completado' => 'row-accent-ok',
+                            'en_curso' => 'row-accent-info',
+                            default => 'row-accent-warn',
+                        };
                     @endphp
-                    <x-ui.card wire:key="machining-row-{{ $order->id }}" variant="solid" class="space-y-3">
+                    <x-ui.card wire:key="machining-row-{{ $order->id }}" variant="solid" class="space-y-3 {{ $machAccent }} surface-interactive">
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
                                 <div class="text-body font-bold text-slate-50 num">{{ $order->codigo }}</div>
@@ -98,7 +114,7 @@
                                                 Iniciar
                                             </x-ui.btn>
                                         @endif
-                                        <x-ui.btn size="sm" variant="ghost" icon="action.check_off" wire:click="completeMachining({{ $order->id }})">
+                                        <x-ui.btn size="sm" variant="secondary" icon="action.check_off" wire:click="completeMachining({{ $order->id }})">
                                             Cerrar maquinado
                                         </x-ui.btn>
                                     </div>
@@ -122,4 +138,3 @@
         <livewire:production.order-checklist-drawer :order-id="$checklistOrderId" :key="'chk-mach-' . $checklistOrderId" />
     @endif
 </div>
-

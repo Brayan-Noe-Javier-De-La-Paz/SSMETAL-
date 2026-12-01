@@ -9,9 +9,14 @@
     <x-ui.page>
         <x-ui.page-header
             title="Producción hoy"
-            eyebrow="Operación en piso"
+            eyebrow="Tablero operativo"
             icon="view.operations"
-            subtitle="Hornos en vivo, fusiones del día y alertas accionables"
+            subtitle="Ve de un vistazo los hornos encendidos, fusiones de hoy y lo que urge destrabar en piso"
+            :help-steps="[
+                'Revisa arriba qué hornos están libres u ocupados ahora mismo.',
+                'Consulta las fusiones programadas para hoy y su porcentaje de carga.',
+                'Atiende primero la sección inferior de colas accionables (sin programar, sin modelo o con retraso).',
+            ]"
         >
             <x-ui.btn variant="ghost" icon="nav.furnaces" :href="route('process')">
                 Proceso de fundición
@@ -88,8 +93,9 @@
                             $cap = (float) $melt->capacidad_total_kg;
                             $load = (float) $melt->peso_asignado_kg;
                             $pct = $cap > 0 ? (int) min(100, round(($load / $cap) * 100)) : 0;
+                            $meltAccent = $melt->franja === 'roja' ? 'row-accent-bad' : 'row-accent-ember';
                         @endphp
-                        <div wire:key="melt-{{ $melt->id }}" class="rounded-xl bg-white/3 border border-white/10 p-4 space-y-3">
+                        <div wire:key="melt-{{ $melt->id }}" class="rounded-xl bg-white/3 border border-white/10 p-4 space-y-3 {{ $meltAccent }}">
                             <div class="flex flex-wrap items-start justify-between gap-2">
                                 <div class="min-w-0">
                                     <div class="text-body font-semibold text-slate-100 num">{{ $melt->codigo }}</div>

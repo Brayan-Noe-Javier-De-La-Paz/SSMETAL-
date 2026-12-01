@@ -1,8 +1,10 @@
 @php
     $user = auth()->user();
+    $counts = $navCounts ?? [];
 
     $sections = [
         [
+            'step' => null,
             'title' => 'Tableros',
             'items' => array_values(array_filter([
                 [
@@ -11,6 +13,7 @@
                     'href' => route('dashboard.executive'),
                     'active' => request()->routeIs('dashboard.executive'),
                     'icon' => 'view.executive',
+                    'count' => 0,
                     'visible' => $user?->canViewExecutive() ?? false,
                 ],
                 [
@@ -19,11 +22,13 @@
                     'href' => route('dashboard.operations'),
                     'active' => request()->routeIs('dashboard.operations'),
                     'icon' => 'view.operations',
+                    'count' => 0,
                     'visible' => true,
                 ],
             ], fn (array $item): bool => $item['visible'])),
         ],
         [
+            'step' => '01',
             'title' => 'Planeación',
             'items' => array_values(array_filter([
                 [
@@ -32,6 +37,7 @@
                     'href' => route('backlog'),
                     'active' => request()->routeIs('backlog', 'orders.*'),
                     'icon' => 'nav.orders',
+                    'count' => (int) ($counts['backlog'] ?? 0),
                     'visible' => true,
                 ],
                 [
@@ -40,6 +46,7 @@
                     'href' => route('sales.intake'),
                     'active' => request()->routeIs('sales.*'),
                     'icon' => 'view.order_new',
+                    'count' => 0,
                     'visible' => $user?->canManage() ?? false,
                 ],
                 [
@@ -48,51 +55,13 @@
                     'href' => route('work-orders.create'),
                     'active' => request()->routeIs('work-orders.create'),
                     'icon' => 'view.work_order_new',
+                    'count' => 0,
                     'visible' => $user?->canOperate() ?? false,
                 ],
             ], fn (array $item): bool => $item['visible'])),
         ],
         [
-            'title' => 'Producción',
-            'items' => [
-                [
-                    'label' => 'Armador de fusiones',
-                    'route' => 'melts.planner',
-                    'href' => route('melts.planner'),
-                    'active' => request()->routeIs('melts.*'),
-                    'icon' => 'nav.melting_planner',
-                ],
-                [
-                    'label' => 'Moldeo y Vaciado',
-                    'route' => 'floor.board',
-                    'href' => route('floor.board'),
-                    'active' => request()->routeIs('floor.*'),
-                    'icon' => 'nav.molding',
-                ],
-                [
-                    'label' => 'Maquinados',
-                    'route' => 'machining.queue',
-                    'href' => route('machining.queue'),
-                    'active' => request()->routeIs('machining.*'),
-                    'icon' => 'nav.machining',
-                ],
-                [
-                    'label' => 'Proceso de fundición',
-                    'route' => 'process',
-                    'href' => route('process'),
-                    'active' => request()->routeIs('process'),
-                    'icon' => 'nav.furnaces',
-                ],
-                [
-                    'label' => 'OTs terminadas',
-                    'route' => 'terminado',
-                    'href' => route('terminado'),
-                    'active' => request()->routeIs('terminado'),
-                    'icon' => 'nav.completed',
-                ],
-            ],
-        ],
-        [
+            'step' => '02',
             'title' => 'Almacén e Ingeniería',
             'items' => [
                 [
@@ -101,6 +70,7 @@
                     'href' => route('warehouse.models'),
                     'active' => request()->routeIs('warehouse.*'),
                     'icon' => 'nav.warehouse',
+                    'count' => 0,
                 ],
                 [
                     'label' => 'Ingeniería · PDF/DWG',
@@ -108,10 +78,58 @@
                     'href' => route('engineering.index'),
                     'active' => request()->routeIs('engineering.*'),
                     'icon' => 'nav.engineering',
+                    'count' => (int) ($counts['engineering'] ?? 0),
                 ],
             ],
         ],
         [
+            'step' => '03',
+            'title' => 'Producción',
+            'items' => [
+                [
+                    'label' => 'Armador de fusiones',
+                    'route' => 'melts.planner',
+                    'href' => route('melts.planner'),
+                    'active' => request()->routeIs('melts.*'),
+                    'icon' => 'nav.melting_planner',
+                    'count' => (int) ($counts['melts_today'] ?? 0),
+                ],
+                [
+                    'label' => 'Moldeo y Vaciado',
+                    'route' => 'floor.board',
+                    'href' => route('floor.board'),
+                    'active' => request()->routeIs('floor.*'),
+                    'icon' => 'nav.molding',
+                    'count' => 0,
+                ],
+                [
+                    'label' => 'Proceso de fundición',
+                    'route' => 'process',
+                    'href' => route('process'),
+                    'active' => request()->routeIs('process'),
+                    'icon' => 'nav.furnaces',
+                    'count' => (int) ($counts['process'] ?? 0),
+                ],
+                [
+                    'label' => 'Maquinados',
+                    'route' => 'machining.queue',
+                    'href' => route('machining.queue'),
+                    'active' => request()->routeIs('machining.*'),
+                    'icon' => 'nav.machining',
+                    'count' => (int) ($counts['machining'] ?? 0),
+                ],
+                [
+                    'label' => 'OTs terminadas',
+                    'route' => 'terminado',
+                    'href' => route('terminado'),
+                    'active' => request()->routeIs('terminado'),
+                    'icon' => 'nav.completed',
+                    'count' => 0,
+                ],
+            ],
+        ],
+        [
+            'step' => '04',
             'title' => 'Calidad y Reportes',
             'items' => [
                 [
@@ -120,6 +138,7 @@
                     'href' => route('quality.center'),
                     'active' => request()->routeIs('quality.center'),
                     'icon' => 'nav.quality',
+                    'count' => (int) ($counts['quality'] ?? 0),
                 ],
                 [
                     'label' => 'Reportes',
@@ -127,10 +146,12 @@
                     'href' => route('reports.index'),
                     'active' => request()->routeIs('reports.*'),
                     'icon' => 'nav.reports',
+                    'count' => 0,
                 ],
             ],
         ],
         [
+            'step' => null,
             'title' => 'Administración',
             'items' => array_values(array_filter([
                 [
@@ -139,6 +160,7 @@
                     'href' => route('catalogs.index', 'clientes'),
                     'active' => request()->routeIs('catalogs.*'),
                     'icon' => 'nav.catalogs',
+                    'count' => 0,
                     'visible' => $user?->canManage() ?? false,
                 ],
                 [
@@ -147,6 +169,7 @@
                     'href' => route('users.index'),
                     'active' => request()->routeIs('users.*'),
                     'icon' => 'nav.users',
+                    'count' => 0,
                     'visible' => $user?->canManageUsers() ?? false,
                 ],
                 [
@@ -155,6 +178,7 @@
                     'href' => route('admin.audit'),
                     'active' => request()->routeIs('admin.audit'),
                     'icon' => 'nav.audit',
+                    'count' => 0,
                     'visible' => $user?->canManageUsers() ?? false,
                 ],
                 [
@@ -163,6 +187,7 @@
                     'href' => \Illuminate\Support\Facades\Route::has('ui.showcase') ? route('ui.showcase') : '#',
                     'active' => request()->routeIs('ui.showcase'),
                     'icon' => 'action.density',
+                    'count' => 0,
                     'visible' => app()->environment('local') && \Illuminate\Support\Facades\Route::has('ui.showcase'),
                 ],
             ], fn (array $item): bool => $item['visible'])),
@@ -176,6 +201,12 @@
 <div
     x-show="mobileMenu"
     x-cloak
+    x-transition:enter="transition ease-out duration-200"
+    x-transition:enter-start="opacity-0"
+    x-transition:enter-end="opacity-100"
+    x-transition:leave="transition ease-in duration-150"
+    x-transition:leave-start="opacity-100"
+    x-transition:leave-end="opacity-0"
     x-on:click="mobileMenu = false"
     class="fixed inset-0 z-40 bg-ink-950/75 backdrop-blur-xs lg:hidden"
     aria-hidden="true"
@@ -185,6 +216,12 @@
 <aside
     x-show="mobileMenu"
     x-cloak
+    x-transition:enter="transition ease-out duration-250"
+    x-transition:enter-start="-translate-x-full"
+    x-transition:enter-end="translate-x-0"
+    x-transition:leave="transition ease-in duration-200"
+    x-transition:leave-start="translate-x-0"
+    x-transition:leave-end="-translate-x-full"
     x-on:keydown.escape.window="mobileMenu = false"
     class="fixed inset-y-0 left-0 z-50 w-80 max-w-[85vw] glass-modal border-r border-white/10 flex flex-col lg:hidden no-print"
     aria-label="Navegación principal móvil"
@@ -207,20 +244,32 @@
         </button>
     </div>
 
-    <nav class="flex-1 overflow-y-auto px-3.5 py-5 space-y-6">
+    <nav class="flex-1 overflow-y-auto px-3.5 py-5 space-y-5">
         @foreach ($sections as $section)
             <div class="space-y-1.5">
-                <div class="px-3 pb-1 text-label">{{ $section['title'] }}</div>
-                @foreach ($section['items'] as $item)
-                    <a
-                        href="{{ $item['href'] }}"
-                        x-on:click="mobileMenu = false"
-                        class="flex items-center gap-3 px-3 min-h-11 floor:min-h-12 rounded-xl text-body font-medium transition-colors {{ $item['active'] ? 'bg-ember-500/15 text-ember-400 border border-ember-500/30' : 'text-slate-300 hover:text-slate-50 hover:bg-white/5 border border-transparent' }}"
-                    >
-                        <x-ui.icon :name="$item['icon']" size="md" class="{{ $item['active'] ? 'text-ember-400' : 'text-slate-400' }}" />
-                        <span class="min-w-0 truncate">{{ $item['label'] }}</span>
-                    </a>
-                @endforeach
+                <div class="px-3 pb-1 flex items-center gap-2 text-label">
+                    @if ($section['step'])
+                        <span class="inline-flex items-center justify-center rounded-md border border-ember-500/35 bg-ember-500/12 px-1.5 py-0.5 text-[11px] font-bold text-ember-400 tabular-nums">{{ $section['step'] }}</span>
+                    @endif
+                    <span>{{ $section['title'] }}</span>
+                </div>
+                <div @class(['space-y-1', 'border-l border-white/10 ml-3 pl-2' => (bool) $section['step']])>
+                    @foreach ($section['items'] as $item)
+                        <a
+                            href="{{ $item['href'] }}"
+                            x-on:click="mobileMenu = false"
+                            class="flex items-center justify-between gap-2 px-3 min-h-11 floor:min-h-12 rounded-xl text-body font-medium transition-colors {{ $item['active'] ? 'bg-ember-500/15 text-ember-400 border border-ember-500/30' : 'text-slate-300 hover:text-slate-50 hover:bg-white/5 border border-transparent' }}"
+                        >
+                            <span class="flex items-center gap-3 min-w-0">
+                                <x-ui.icon :name="$item['icon']" size="md" class="{{ $item['active'] ? 'text-ember-400' : 'text-slate-400' }}" />
+                                <span class="min-w-0 truncate">{{ $item['label'] }}</span>
+                            </span>
+                            @if (($item['count'] ?? 0) > 0)
+                                <span class="rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-200">{{ $item['count'] }}</span>
+                            @endif
+                        </a>
+                    @endforeach
+                </div>
             </div>
         @endforeach
     </nav>
@@ -255,23 +304,36 @@
         </button>
     </div>
 
-    <nav class="flex-1 overflow-y-auto px-3 py-5 space-y-6">
+    <nav class="flex-1 overflow-y-auto px-3 py-5 space-y-5">
         @foreach ($sections as $section)
             <div class="space-y-1.5">
-                <div x-show="!collapsed" class="px-3 pb-1 text-label">{{ $section['title'] }}</div>
-                @foreach ($section['items'] as $item)
-                    <a
-                        href="{{ $item['href'] }}"
-                        :title="collapsed ? '{{ $item['label'] }}' : ''"
-                        class="flex items-center gap-3 px-3 min-h-11 floor:min-h-12 rounded-xl text-body font-medium transition-colors {{ $item['active'] ? 'bg-ember-500/15 text-ember-400 border border-ember-500/30' : 'text-slate-300 hover:text-slate-50 hover:bg-white/5 border border-transparent' }}"
-                        :class="collapsed ? 'justify-center px-0' : ''"
-                    >
-                        <x-ui.icon :name="$item['icon']" size="md" class="{{ $item['active'] ? 'text-ember-400' : 'text-slate-400' }}" />
-                        <span x-show="!collapsed" class="min-w-0 truncate">{{ $item['label'] }}</span>
-                    </a>
-                @endforeach
+                <div x-show="!collapsed" class="px-3 pb-1 flex items-center gap-2 text-label">
+                    @if ($section['step'])
+                        <span class="inline-flex items-center justify-center rounded-md border border-ember-500/35 bg-ember-500/12 px-1.5 py-0.5 text-[11px] font-bold text-ember-400 tabular-nums">{{ $section['step'] }}</span>
+                    @endif
+                    <span>{{ $section['title'] }}</span>
+                </div>
+                <div :class="collapsed ? 'space-y-1' : '{{ $section['step'] ? 'space-y-1 border-l border-white/10 ml-3 pl-2' : 'space-y-1' }}'">
+                    @foreach ($section['items'] as $item)
+                        <a
+                            href="{{ $item['href'] }}"
+                            :title="collapsed ? '{{ $item['label'] }}' : ''"
+                            class="flex items-center justify-between gap-2 px-3 min-h-11 floor:min-h-12 rounded-xl text-body font-medium transition-colors {{ $item['active'] ? 'bg-ember-500/15 text-ember-400 border border-ember-500/30' : 'text-slate-300 hover:text-slate-50 hover:bg-white/5 border border-transparent' }}"
+                            :class="collapsed ? 'justify-center px-0' : ''"
+                        >
+                            <span class="flex items-center gap-3 min-w-0">
+                                <x-ui.icon :name="$item['icon']" size="md" class="{{ $item['active'] ? 'text-ember-400' : 'text-slate-400' }}" />
+                                <span x-show="!collapsed" class="min-w-0 truncate">{{ $item['label'] }}</span>
+                            </span>
+                            @if (($item['count'] ?? 0) > 0)
+                                <span x-show="!collapsed" class="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums {{ $item['active'] ? 'bg-ember-500/25 text-ember-400' : 'bg-white/10 text-slate-300' }}">
+                                    {{ $item['count'] }}
+                                </span>
+                            @endif
+                        </a>
+                    @endforeach
+                </div>
             </div>
         @endforeach
     </nav>
 </aside>
-

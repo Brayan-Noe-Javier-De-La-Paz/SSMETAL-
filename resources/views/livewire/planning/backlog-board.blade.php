@@ -6,9 +6,14 @@
     <x-ui.page>
         <x-ui.page-header
             title="Backlog general"
-            eyebrow="Planeación multi-semana"
+            eyebrow="01 · Planeación"
             icon="view.orders"
-            subtitle="Visibilidad continua de piezas restantes, programación semanal y avance en fusiones"
+            subtitle="Revisa qué pedidos faltan por producir, asigna su semana y mándalos a OT o fusión"
+            :help-steps="[
+                'Usa los chips rápidos de abajo para ver al instante lo urgente, sin programar o listo para OT.',
+                'Haz clic en la semana de cualquier pedido para programarla directamente sin salir de la tabla.',
+                'Presiona «Levantar OT» o «Checklist» en la última columna para avanzar el pedido al siguiente paso.',
+            ]"
         >
             @if ($canOperate)
                 <x-ui.btn variant="ghost" icon="nav.melting_planner" :href="route('melts.planner')">
@@ -28,29 +33,29 @@
                 label="Partidas en filtro"
                 icon="nav.orders"
                 :value="Format::number($kpis['count'])"
-                hint="Total de pedidos"
+                hint="Total de pedidos mostrados"
             />
             <x-ui.kpi
                 label="Kilos por fundir"
                 icon="kpi.pending_kg"
                 :value="Format::kg($kpis['pending_kg'], 0)"
-                hint="Saldo pendiente"
+                hint="Saldo pendiente por vaciar"
             />
             <x-ui.kpi
                 label="Sin programar"
                 icon="kpi.unscheduled"
                 :value="Format::number($kpis['unassigned'])"
-                hint="Sin semana ISO asignada"
+                hint="Falta asignar semana ISO"
             />
             <x-ui.kpi
                 label="Modelos faltantes"
                 icon="kpi.missing_models"
                 :value="Format::number($kpis['missing_models'])"
-                hint="Fundición sin modelo listo"
+                hint="Bloqueados hasta recibir modelo"
             />
         </section>
 
-        {{-- Filtros en vivo --}}
+        {{-- Filtros en vivo con chips rápidos --}}
         @include('livewire.planning.partials.backlog-filters')
 
         {{-- Tabla responsiva + tarjetas móviles --}}
@@ -61,4 +66,3 @@
         <livewire:production.order-checklist-drawer :order-id="$checklistOrderId" :key="'chk-bl-' . $checklistOrderId" />
     @endif
 </div>
-

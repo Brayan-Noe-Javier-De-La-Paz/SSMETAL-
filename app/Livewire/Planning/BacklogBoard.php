@@ -53,6 +53,9 @@ class BacklogBoard extends Component
     #[Url(as: 'flujo', except: '')]
     public string $entryFlow = '';
 
+    #[Url(as: 'vista', except: '')]
+    public string $quickView = '';
+
     public ?int $checklistOrderId = null;
 
     /** @var array<int, string> */
@@ -72,9 +75,17 @@ class BacklogBoard extends Component
         $this->resetPage();
     }
 
+    public function setQuickView(string $view): void
+    {
+        abort_unless($this->currentUser()?->activo, 403);
+        $allowed = ['', 'ready_ot', 'unscheduled', 'missing_model', 'urgent'];
+        $this->quickView = in_array($view, $allowed, true) ? $view : '';
+        $this->resetPage();
+    }
+
     public function clearFilters(): void
     {
-        $this->reset(['search', 'companyId', 'orderType', 'materialId', 'statusId', 'assignment', 'from', 'to', 'entryFlow']);
+        $this->reset(['search', 'companyId', 'orderType', 'materialId', 'statusId', 'assignment', 'from', 'to', 'entryFlow', 'quickView']);
         $this->resetPage();
     }
 
@@ -152,12 +163,28 @@ class BacklogBoard extends Component
             'canManage' => $user->canManage(),
             'canOperate' => $user->canOperate(),
             'hasFilters' => $this->hasActiveFilters(),
+            'quickCounts' => $this->quickViewCounts(),
+            'advancedFilterCount' => $this->advancedFilterCount(),
         ]);
     }
 
     private function filteredQuery(): Builder
     {
         $query = Order::query();
+
+        if ($this->quickView === 'ready_ot') {
+            $query->where('cantidad_pendiente', '>', 0)
+                ->where(fn (Builder $q) => $q->where('tipo_pedido', 'modelo')->orWhere('modelo_recibido', true))
+                ->whereDoesntHave('workOrders', fn (Builder $q) => $q->where('estado', 'en_proceso'));
+        } elseif ($this->quickView === 'unscheduled') {
+            $query->whereNull('inicio_programacion');
+        } elseif ($this->quickView === 'missing_model') {
+            $query->where('tipo_pedido', 'fundicion')->where('modelo_recibido', false);
+        } elseif ($this->quickView === 'urgent') {
+            $limit = today()->addDays(7)->toDateString();
+            $query->where('cantidad_pendiente', '>', 0)
+                ->whereHas('purchaseOrder', fn (Builder $q) => $q->whereDate('fecha_compromiso', '<=', $limit));
+        }
 
         if ($this->orderType !== '') {
             $query->where('tipo_pedido', $this->orderType);
@@ -230,17 +257,46 @@ class BacklogBoard extends Component
         return $map;
     }
 
+    /** @return array<string, int> */
+    private function quickViewCounts(): array
+    {
+        $limit = today()->addDays(7)->toDateString();
+
+        return [
+            'all' => Order::query()->count(),
+            'ready_ot' => Order::query()
+                ->where('cantidad_pendiente', '>', 0)
+                ->where(fn (Builder $q) => $q->where('tipo_pedido', 'modelo')->orWhere('modelo_recibido', true))
+                ->whereDoesntHave('workOrders', fn (Builder $q) => $q->where('estado', 'en_proceso'))
+                ->count(),
+            'unscheduled' => Order::query()->whereNull('inicio_programacion')->count(),
+            'missing_model' => Order::query()->where('tipo_pedido', 'fundicion')->where('modelo_recibido', false)->count(),
+            'urgent' => Order::query()
+                ->where('cantidad_pendiente', '>', 0)
+                ->whereHas('purchaseOrder', fn (Builder $q) => $q->whereDate('fecha_compromiso', '<=', $limit))
+                ->count(),
+        ];
+    }
+
+    private function advancedFilterCount(): int
+    {
+        return count(array_filter([
+            $this->orderType,
+            $this->entryFlow,
+            $this->materialId,
+            $this->statusId,
+            $this->assignment,
+            $this->from,
+            $this->to,
+        ], fn (string $v): bool => $v !== ''));
+    }
+
     private function hasActiveFilters(): bool
     {
         return $this->search !== ''
             || $this->companyId !== ''
-            || $this->orderType !== ''
-            || $this->materialId !== ''
-            || $this->statusId !== ''
-            || $this->assignment !== ''
-            || $this->from !== ''
-            || $this->to !== ''
-            || $this->entryFlow !== '';
+            || $this->quickView !== ''
+            || $this->advancedFilterCount() > 0;
     }
 
     private function currentUser(): ?User

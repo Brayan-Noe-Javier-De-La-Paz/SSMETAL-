@@ -6,9 +6,14 @@
     <x-ui.page>
         <x-ui.page-header
             title="Ventas y Compras · Alta de Pedido"
-            eyebrow="Comercial"
+            eyebrow="01 · Comercial y Planeación"
             icon="view.order_new"
-            subtitle="Flujo con modelo (alta inmediata en Almacén) o flujo sin modelo (cotización y fabricación interna)"
+            subtitle="Registra pedidos nuevos eligiendo si el cliente ya entregó modelo o si requiere desarrollarlo"
+            :help-steps="[
+                'Si aún no existe la Orden de Compra (OC), créala primero en la pestaña «Nueva Orden de Compra».',
+                'Elige «Con modelo» cuando el cliente ya lo entrega y registra su estante/repisa de una vez.',
+                'Elige «Sin modelo» cuando hay que cotizarlo o fabricarlo (puede generar su pedido PM gemelo automático).',
+            ]"
         >
             <x-ui.btn variant="ghost" icon="nav.orders" :href="route('backlog')">
                 Ver Backlog
@@ -16,18 +21,19 @@
         </x-ui.page-header>
 
         @if ($createdOrderCode)
-            <div class="glass-1 border-ok/35 px-4 py-3 text-sm text-ok flex flex-wrap items-center justify-between gap-2" role="status">
-                <span>Pedido <strong class="num">{{ $createdOrderCode }}</strong> registrado con checklist de 13 etapas inicializado.</span>
-                <a href="{{ route('backlog', ['q' => $createdOrderCode]) }}" class="underline font-semibold">Ver en Backlog</a>
-            </div>
+            <x-ui.alert variant="ok" title="Pedido registrado con checklist de 13 etapas" :actionLabel="'Ver ' . $createdOrderCode . ' en Backlog'" :actionHref="route('backlog', ['q' => $createdOrderCode])" dismissible>
+                El pedido <strong class="num">{{ $createdOrderCode }}</strong> ya está visible para Planeación y Almacén.
+            </x-ui.alert>
         @endif
 
         @if ($errors->any())
-            <div class="rounded-xl bg-bad/15 border border-bad/35 px-4 py-3 text-sm text-bad space-y-1" role="alert">
-                @foreach ($errors->all() as $error)
-                    <p>{{ $error }}</p>
-                @endforeach
-            </div>
+            <x-ui.alert variant="bad" title="Revisa los datos del pedido">
+                <ul class="list-disc list-inside space-y-0.5">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </x-ui.alert>
         @endif
 
         <x-ui.card variant="flat">
@@ -133,7 +139,14 @@
 
                 <x-ui.field name="observaciones" label="Observaciones del pedido" type="textarea" wire:model.blur="observaciones" />
 
-                <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-white/10">
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+                    @php
+                        $totalCalculatedKg = ((int) $cantidad) * ((float) $peso_unitario_kg);
+                    @endphp
+                    <div class="text-sm text-slate-300 num">
+                        Peso total calculado: <strong class="text-ember-400">{{ \App\Support\Format::kg($totalCalculatedKg, 1) }}</strong>
+                        <span class="text-meta">({{ (int) $cantidad }} pzas)</span>
+                    </div>
                     <x-ui.btn variant="primary" icon="action.save" wire:click="createOrder" wire:loading.attr="disabled">
                         Crear pedido
                     </x-ui.btn>

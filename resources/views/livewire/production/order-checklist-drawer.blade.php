@@ -14,7 +14,7 @@
     aria-modal="true"
     aria-labelledby="checklist-drawer-title"
 >
-    <aside class="{{ Presets::get('drawer.panel') }}" wire:click.stop>
+    <aside class="{{ Presets::get('drawer.panel') }} animate-fade-up" wire:click.stop>
         <header class="{{ Presets::get('drawer.header') }}">
             <div class="min-w-0">
                 <div class="text-label text-ember-400">Ruta de 13 etapas</div>
@@ -120,7 +120,7 @@
                                     <x-ui.btn size="sm" variant="ghost" wire:click="setStepStatus({{ $step->numero }}, 'en_curso')">
                                         En curso
                                     </x-ui.btn>
-                                    <x-ui.btn size="sm" variant="ghost" icon="action.check_off" wire:click="setStepStatus({{ $step->numero }}, 'completado')">
+                                    <x-ui.btn size="sm" variant="secondary" icon="action.check_off" wire:click="setStepStatus({{ $step->numero }}, 'completado')">
                                         Completar
                                     </x-ui.btn>
                                 </div>

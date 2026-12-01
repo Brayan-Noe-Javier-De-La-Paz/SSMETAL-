@@ -217,6 +217,15 @@ class BacklogAndSalesIntakeTest extends TestCase
 
         $this->assertSame('2026-11-30', $order->fresh()->inicio_programacion->format('Y-m-d'));
         $this->assertSame('2026-12-06', $order->fresh()->fin_programacion->format('Y-m-d'));
+
+        Livewire::test(BacklogBoard::class)
+            ->call('setQuickView', 'ready_ot')
+            ->assertSee('SSMF-PF-2026-00950')
+            ->call('setQuickView', 'missing_model')
+            ->assertDontSee('SSMF-PF-2026-00950')
+            ->call('setQuickView', 'unscheduled')
+            ->assertDontSee('SSMF-PF-2026-00950')
+            ->call('setQuickView', '');
     }
 
     public function test_backlog_renders_spanish_glass_pagination_and_container_adaptive_topbar(): void

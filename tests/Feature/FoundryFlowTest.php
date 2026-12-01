@@ -122,6 +122,7 @@ class FoundryFlowTest extends TestCase
             $this->get($url)->assertOk();
         }
         $this->get('/backlog')->assertSee('Steel Fused Solutions and SS Metal Foundry')->assertSee('Sin asignar');
+        $this->get('/ots/nueva?pedido='.$order->id)->assertOk()->assertSee($order->codigo);
     }
 
     public function test_partial_casting_completes_atomically_and_preserves_pending_weight(): void

@@ -3,22 +3,77 @@
     use App\Support\Ui\Presets;
 
     $summary = $agenda['summary'];
+    $draftCount = count($selectedItems);
 @endphp
 
 <div class="space-y-5">
     <x-ui.page>
-        <x-ui.page-header title="Armador de fusiones" eyebrow="Producción y Agenda semanal" icon="view.melting_planner"
-            subtitle="Combina hornos y partidas del mismo material sobre franjas Verde, Naranja y Roja">
+        <x-ui.page-header
+            title="Armador de fusiones"
+            eyebrow="03 · Producción y Agenda semanal"
+            icon="view.melting_planner"
+            subtitle="Organiza la semana en franjas Verde, Naranja y Roja o arma nuevas fusiones multi-horno"
+            :help-steps="[
+                'En la pestaña Agenda semanal ves los bloques ocupados (Naranja/Roja) y los horarios libres (Verde).',
+                'Haz clic en cualquier bloque Verde «Libre» para saltar directo al Armador con esa fecha y hora cargadas.',
+                'En Armar fusión elige los hornos, agrega partidas del mismo material y revisa la barra de carga antes de programar.',
+            ]"
+        >
             <x-ui.btn variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.weekly-melts', ['semana' => $weekStart])">PDF Semana</x-ui.btn>
             <x-ui.btn variant="ghost" icon="action.download_excel" :href="route('exports.excel.melts', ['semana' => $weekStart])">Excel Semana</x-ui.btn>
-            <x-ui.btn variant="ghost" icon="action.prev" wire:click="previousWeek">Anterior</x-ui.btn>
-            <x-ui.btn variant="ghost" icon="field.week" wire:click="currentWeek">Hoy</x-ui.btn>
-            <x-ui.btn variant="ghost" icon="action.next" wire:click="nextWeek">Siguiente</x-ui.btn>
+            @if ($canOperate)
+                @if ($activeView === 'agenda')
+                    <x-ui.btn variant="primary" icon="action.add" wire:click="setActiveView('armador')">
+                        Armar nueva fusión
+                    </x-ui.btn>
+                @else
+                    <x-ui.btn variant="secondary" icon="nav.schedule" wire:click="setActiveView('agenda')">
+                        Volver a Agenda
+                    </x-ui.btn>
+                @endif
+            @endif
         </x-ui.page-header>
 
-        {{-- Filtro semanal y resumen KPI --}}
-        <x-ui.card variant="flat">
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
+        {{-- Navegación principal entre Agenda y Armador --}}
+        <x-ui.card variant="flat" class="space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="{{ Presets::get('tabs.list') }}" role="tablist" aria-label="Vistas del armador de fusiones">
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected="{{ $activeView === 'agenda' ? 'true' : 'false' }}"
+                        wire:click="setActiveView('agenda')"
+                        class="{{ Presets::get('tabs.tab') }} {{ $activeView === 'agenda' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
+                    >
+                        <x-ui.icon name="nav.schedule" size="sm" />
+                        <span>1. Agenda semanal</span>
+                        <span class="{{ Presets::get('chip.count') }}">{{ $summary['total_melts'] }}</span>
+                    </button>
+                    @if ($canOperate)
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected="{{ $activeView === 'armador' ? 'true' : 'false' }}"
+                            wire:click="setActiveView('armador')"
+                            class="{{ Presets::get('tabs.tab') }} {{ $activeView === 'armador' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
+                        >
+                            <x-ui.icon name="nav.melting_planner" size="sm" />
+                            <span>2. Armar nueva fusión</span>
+                            @if ($draftCount > 0)
+                                <span class="ml-1.5 rounded-full bg-ember-500/25 px-2 py-0.5 text-xs font-semibold text-ember-400 tabular-nums">{{ $draftCount }}</span>
+                            @endif
+                        </button>
+                    @endif
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-ui.btn size="sm" variant="ghost" icon="action.prev" wire:click="previousWeek">Anterior</x-ui.btn>
+                    <x-ui.btn size="sm" variant="ghost" icon="field.week" wire:click="currentWeek">Hoy</x-ui.btn>
+                    <x-ui.btn size="sm" variant="ghost" icon="action.next" wire:click="nextWeek">Siguiente</x-ui.btn>
+                </div>
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end pt-3 border-t border-white/10">
                 <div>
                     <div class="text-label">Semana en curso</div>
                     <div class="text-h2 num text-ember-400 mt-1">{{ $summary['week_label'] }}</div>
@@ -41,21 +96,26 @@
                 hint="Disponibles para asignar" />
         </section>
 
-        {{-- Agenda semanal --}}
-        @include('livewire.production.partials.weekly-agenda', [
-            'days' => $agenda['days'],
-            'canOperate' => $canOperate,
-        ])
-
-        {{-- Armador multi-horno / multi-OT --}}
-        @if ($canOperate)
+        @if ($activeView === 'agenda' || ! $canOperate)
+            {{-- Agenda semanal --}}
+            @include('livewire.production.partials.weekly-agenda', [
+                'days' => $agenda['days'],
+                'canOperate' => $canOperate,
+            ])
+        @else
+            {{-- Armador multi-horno / multi-OT --}}
             @include('livewire.production.partials.melt-builder')
         @endif
     </x-ui.page>
 
     <div x-on:confirmed-melt-exception-warning.window="$wire.confirmAndSchedule($event.detail.reason)">
-        <x-ui.confirm-warning name="melt-exception-warning" title="Confirmar excepción operativa" :message="$warningMessage ?: 'Esta programación requiere autorización explícita por regla operativa.'"
+        <x-ui.confirm-warning
+            name="melt-exception-warning"
+            title="Confirmar excepción operativa"
+            :message="$warningMessage ?: 'Esta programación requiere autorización explícita por regla operativa.'"
+            impact="Se registrará la fusión como excepción autorizada en la bitácora del sistema."
             confirmLabel="Autorizar y programar"
-            reasonPlaceholder="Ej. Urgencia de embarque autorizada por Dirección…" />
+            reasonPlaceholder="Ej. Urgencia de embarque autorizada por Dirección…"
+        />
     </div>
 </div>

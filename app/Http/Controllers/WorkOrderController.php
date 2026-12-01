@@ -6,6 +6,8 @@ use App\Models\Furnace;
 use App\Models\Order;
 use App\Models\WorkOrder;
 use App\Services\WorkOrderFlow;
+use App\Support\Format;
+use App\Support\Labels;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -25,10 +27,37 @@ class WorkOrderController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        $hornos = Furnace::all();
+        $selected = $r->integer('pedido') ?: $r->integer('order');
+
+        $pedidosMeta = $pedidos->map(fn (Order $o): array => [
+            'id' => $o->id,
+            'codigo' => $o->codigo,
+            'empresa' => $o->purchaseOrder?->company?->codigo ?? Format::EMPTY,
+            'cliente' => $o->purchaseOrder?->client?->nombre ?? Format::EMPTY,
+            'producto' => $o->product?->nombre ?? Format::EMPTY,
+            'material' => $o->material?->nombre ?? Format::EMPTY,
+            'tipo_pedido' => $o->tipo_pedido,
+            'peso_por_fundir_kg' => (float) $o->peso_por_fundir_kg,
+            'cantidad_pendiente' => (int) $o->cantidad_pendiente,
+            'modelo_recibido' => (bool) $o->modelo_recibido,
+            'compromiso' => Format::date($o->purchaseOrder?->fecha_compromiso),
+        ])->keyBy('id')->all();
+
+        $hornosMeta = $hornos->map(fn (Furnace $f): array => [
+            'id' => $f->id,
+            'nombre' => $f->nombre,
+            'capacidad_kg' => (float) $f->capacidad_kg,
+            'estado' => $f->estado,
+            'estado_label' => Labels::get('furnace_status', $f->estado),
+        ])->keyBy('id')->all();
+
         return view('work-orders.create', [
             'pedidos' => $pedidos,
-            'hornos' => Furnace::all(),
-            'selected' => $r->integer('order'),
+            'hornos' => $hornos,
+            'selected' => $selected,
+            'pedidosMeta' => $pedidosMeta,
+            'hornosMeta' => $hornosMeta,
         ]);
     }
 

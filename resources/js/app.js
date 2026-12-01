@@ -11,22 +11,33 @@ if (csrf) {
 }
 
 const basePopupClass = 'glass-modal text-slate-100 border border-white/15 rounded-2xl';
+const toastIconColors = {
+    success: '#4ade80',
+    error: '#f87171',
+    warning: '#fbbf24',
+    info: '#60a5fa',
+};
 
 window.Swal = Swal;
 
-/** Notificación toast rápida en esquina superior derecha. */
-window.ssmfToast = (title, icon = 'success', timer = 3500) =>
+/** Notificación toast rápida en esquina superior derecha con pausa al pasar el cursor. */
+window.ssmfToast = (title, icon = 'success', timer = 3800) =>
     Swal.fire({
         toast: true,
         position: 'top-end',
         icon,
+        iconColor: toastIconColors[icon] || toastIconColors.info,
         title,
         showConfirmButton: false,
         timer,
         timerProgressBar: true,
-        background: 'rgba(17, 20, 26, 0.92)',
+        background: 'rgba(17, 20, 26, 0.94)',
         color: '#f1f5f9',
         customClass: { popup: basePopupClass },
+        didOpen: (toastEl) => {
+            toastEl.addEventListener('mouseenter', Swal.stopTimer);
+            toastEl.addEventListener('mouseleave', Swal.resumeTimer);
+        },
     });
 
 /** Confirmación modal con estilo glass (usar para advertencias o acciones destructivas). */
@@ -43,12 +54,13 @@ window.ssmfConfirm = ({
         title,
         text,
         icon,
+        iconColor: toastIconColors[icon] || toastIconColors.warning,
         showCancelButton: true,
         confirmButtonText,
         cancelButtonText,
         reverseButtons: true,
         buttonsStyling: false,
-        background: 'rgba(17, 20, 26, 0.92)',
+        background: 'rgba(17, 20, 26, 0.94)',
         color: '#f1f5f9',
         ...(requireReason
             ? {
@@ -89,17 +101,64 @@ function startSsmfClock() {
     }
 }
 
-document.addEventListener('DOMContentLoaded', startSsmfClock);
+/** Barra de progreso superior discreta para navegaciones y peticiones Livewire lentas (> 180 ms). */
+function setupTopProgressBar() {
+    if (window.__ssmfProgressBound) return;
+    window.__ssmfProgressBound = true;
+
+    let timer = null;
+    const setVisible = (visible) => {
+        const bar = document.getElementById('ssmf-top-loader');
+        if (!bar) return;
+        bar.classList.toggle('opacity-0', !visible);
+        bar.classList.toggle('opacity-100', visible);
+    };
+
+    const scheduleShow = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => setVisible(true), 180);
+    };
+
+    const hide = () => {
+        clearTimeout(timer);
+        setVisible(false);
+    };
+
+    document.addEventListener('livewire:navigate', scheduleShow);
+    document.addEventListener('livewire:navigated', hide);
+    document.addEventListener('livewire:init', () => {
+        if (!window.Livewire?.hook) return;
+        window.Livewire.hook('request', ({ respond, fail }) => {
+            scheduleShow();
+            respond(() => hide());
+            fail(() => hide());
+        });
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    startSsmfClock();
+    setupTopProgressBar();
+});
 document.addEventListener('livewire:navigated', startSsmfClock);
 
-/** Evita doble envío en formularios clásicos POST/PUT/DELETE con botón de carga. */
+/** Evita doble envío en formularios clásicos POST/PUT/DELETE conservando el contenido y mostrando spinner. */
 document.addEventListener('submit', (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || form.hasAttribute('wire:submit')) return;
     const button = form.querySelector('button[type="submit"]');
     if (button && !button.disabled) {
         button.disabled = true;
-        button.dataset.originalText = button.textContent || '';
-        button.textContent = 'Procesando…';
+        button.dataset.originalHtml = button.innerHTML;
+        button.innerHTML =
+            '<svg class="size-4 animate-spin shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>Procesando…</span>';
     }
+});
+
+window.addEventListener('pageshow', () => {
+    document.querySelectorAll('button[type="submit"][data-original-html]').forEach((button) => {
+        button.disabled = false;
+        button.innerHTML = button.dataset.originalHtml;
+        delete button.dataset.originalHtml;
+    });
 });

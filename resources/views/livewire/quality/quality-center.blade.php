@@ -6,9 +6,13 @@
     <x-ui.page>
         <x-ui.page-header
             title="Calidad · Doble Compuerta"
-            eyebrow="Control de calidad"
+            eyebrow="04 · Calidad y Reportes"
             icon="view.quality"
-            subtitle="Compuerta 1: liberación de modelo para producir · Compuerta 2: inspección química/porosidad y liberación de lote"
+            subtitle="Aprueba modelos antes de fundir (Compuerta 1) y libera lotes terminados para embarque (Compuerta 2)"
+            :help-steps="[
+                'Compuerta 1 (Liberación de modelo): revisa y autoriza que el modelo esté listo antes de pasar a moldeo.',
+                'Compuerta 2 (Inspección final): registra análisis químico, porosidad y dictamen para liberar el embarque.',
+            ]"
         >
             <x-ui.btn variant="ghost" icon="nav.reports" :href="route('reports.index')">
                 Histórico de reportes
@@ -16,11 +20,13 @@
         </x-ui.page-header>
 
         @if ($errors->any())
-            <div class="rounded-xl bg-bad/15 border border-bad/35 px-4 py-3 text-sm text-bad space-y-1" role="alert">
-                @foreach ($errors->all() as $error)
-                    <p>{{ $error }}</p>
-                @endforeach
-            </div>
+            <x-ui.alert variant="bad" title="No se pudo registrar la inspección">
+                <ul class="list-disc list-inside space-y-0.5">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </x-ui.alert>
         @endif
 
         <x-ui.card variant="flat">

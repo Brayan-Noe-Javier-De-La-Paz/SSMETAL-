@@ -1,5 +1,8 @@
 @php
     use App\Support\Format;
+
+    $today = today();
+    $soon = today()->addDays(7);
 @endphp
 
 <div class="space-y-4 min-w-0 w-full">
@@ -24,7 +27,7 @@
                         <th>Programación</th>
                         <th class="num hidden @[950px]/table:table-cell">Fusión</th>
                         <th class="num">Pendiente</th>
-                        <th class="text-right">Acciones</th>
+                        <th class="text-right">Siguiente paso</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -32,17 +35,31 @@
                         @php
                             $meltStats = $meltProgressByOrder[$order->id] ?? ['programmed' => 0, 'molded' => 0, 'poured' => 0, 'melts' => 0];
                             $pendingPieces = (int) $order->cantidad_pendiente;
+                            $totalPieces = max(1, (int) $order->cantidad);
+                            $donePct = (int) min(100, max(0, round((($totalPieces - $pendingPieces) / $totalPieces) * 100)));
                             $committedOpen = max(0, $meltStats['programmed'] - $meltStats['poured']);
                             $unscheduledPieces = max(0, $pendingPieces - $committedOpen);
                             $weekLabel = Format::isoWeek($order->anio_programacion, $order->semana_programacion);
-                            $commitmentDate = Format::date($order->purchaseOrder?->fecha_compromiso);
+                            $commitment = $order->purchaseOrder?->fecha_compromiso;
+                            $commitmentDate = Format::date($commitment);
                             $poNumber = $order->purchaseOrder?->numero_interno ?: ($order->purchaseOrder?->numero_externo ?: '');
                             $clientName = $order->purchaseOrder?->client?->nombre ?? Format::EMPTY;
                             $productSummary = ($order->product?->nombre ?? Format::EMPTY)
                                 . ($order->material?->nombre ? ' · ' . $order->material->nombre : '');
                             $processName = $order->processStatus?->nombre ?? Format::EMPTY;
+                            $hasActiveOt = $order->workOrders->contains('estado', 'en_proceso');
+                            $readyForOt = ($order->tipo_pedido === 'modelo' || $order->modelo_recibido) && $pendingPieces > 0;
+                            $isOverdue = $commitment && $commitment->lt($today) && $pendingPieces > 0;
+                            $isSoon = $commitment && $commitment->lte($soon) && $pendingPieces > 0;
+
+                            $rowAccent = match (true) {
+                                ($order->tipo_pedido === 'fundicion' && ! $order->modelo_recibido) || $isOverdue => 'row-accent-bad',
+                                ! $order->inicio_programacion || $isSoon => 'row-accent-warn',
+                                $hasActiveOt => 'row-accent-info',
+                                default => 'row-accent-ok',
+                            };
                         @endphp
-                        <tr wire:key="bl-row-{{ $order->id }}">
+                        <tr wire:key="bl-row-{{ $order->id }}" class="{{ $rowAccent }}">
                             <td class="sticky-col">
                                 <div class="font-bold text-slate-50 text-xs sm:text-sm tabular-nums whitespace-nowrap">{{ $order->codigo }}</div>
                                 <div class="text-meta flex items-center gap-1.5 mt-0.5">
@@ -87,13 +104,14 @@
                                                 type="button"
                                                 x-on:click="editing = true"
                                                 title="Clic para asignar o cambiar semana"
-                                                class="inline-flex cursor-pointer rounded-full transition hover:brightness-115 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
+                                                class="group inline-flex items-center gap-1 cursor-pointer rounded-full transition hover:brightness-115 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
                                             >
                                                 @if ($order->inicio_programacion)
                                                     <x-ui.badge variant="info" icon="field.week">{{ $weekLabel }}</x-ui.badge>
                                                 @else
                                                     <x-ui.badge variant="warn" icon="state.unassigned">Sin asignar</x-ui.badge>
                                                 @endif
+                                                <x-ui.icon name="action.edit" size="sm" class="size-3.5 text-slate-500 group-hover:text-ember-400 transition-colors" />
                                             </button>
                                         @else
                                             @if ($order->inicio_programacion)
@@ -133,7 +151,7 @@
                                         </div>
                                     @endif
 
-                                    <div class="text-meta tabular-nums" title="Fecha compromiso: {{ $commitmentDate }}">
+                                    <div class="text-meta tabular-nums {{ $isOverdue ? 'text-bad font-semibold' : ($isSoon ? 'text-warn' : '') }}" title="Fecha compromiso: {{ $commitmentDate }}">
                                         Comp. {{ $commitmentDate }}
                                     </div>
                                 </div>
@@ -152,43 +170,89 @@
                                     <div class="font-semibold text-info">{{ Format::pieces($pendingPieces) }}</div>
                                     <div class="text-meta">De {{ $order->cantidad }}</div>
                                 @endif
-                                <div class="text-meta @[950px]/table:hidden">
+                                <div class="mt-1.5 ml-auto w-20">
+                                    <x-ui.progress :value="$donePct" :label="'Avance de ' . $order->codigo" />
+                                </div>
+                                <div class="text-meta @[950px]/table:hidden mt-0.5">
                                     {{ $unscheduledPieces }} lib. · {{ $committedOpen }} fus. ({{ $meltStats['melts'] }})
                                 </div>
                             </td>
                             <td class="text-right whitespace-nowrap">
-                                <div class="inline-flex items-center gap-1">
-                                    <x-ui.btn
-                                        size="sm"
-                                        variant="ghost"
-                                        icon="misc.rules"
-                                        class="px-2.5"
-                                        title="Ver checklist"
-                                        aria-label="Checklist {{ $order->codigo }}"
-                                        wire:click="openChecklist({{ $order->id }})"
-                                    />
-                                    @if ($canManage)
+                                <div class="inline-flex items-center gap-1.5">
+                                    @if ($canOperate && $readyForOt && ! $hasActiveOt)
                                         <x-ui.btn
                                             size="sm"
-                                            variant="ghost"
-                                            icon="action.edit"
-                                            class="px-2.5"
-                                            title="Editar pedido"
-                                            aria-label="Editar {{ $order->codigo }}"
-                                            :href="route('orders.edit', $order)"
-                                        />
-                                    @endif
-                                    @if ($canOperate)
-                                        <x-ui.btn
-                                            size="sm"
-                                            variant="ghost"
+                                            variant="secondary"
                                             icon="action.create_work_order"
-                                            class="px-2.5"
-                                            title="Alta de OT"
-                                            aria-label="Alta OT {{ $order->codigo }}"
                                             :href="route('work-orders.create', ['pedido' => $order->id])"
-                                        />
+                                        >
+                                            Levantar OT
+                                        </x-ui.btn>
+                                    @elseif ($hasActiveOt)
+                                        <x-ui.btn
+                                            size="sm"
+                                            variant="secondary"
+                                            icon="nav.furnaces"
+                                            :href="route('process')"
+                                        >
+                                            Ver OT
+                                        </x-ui.btn>
+                                    @else
+                                        <x-ui.btn
+                                            size="sm"
+                                            variant="ghost"
+                                            icon="misc.rules"
+                                            wire:click="openChecklist({{ $order->id }})"
+                                        >
+                                            Checklist
+                                        </x-ui.btn>
                                     @endif
+
+                                    <div x-data="{ menu: false }" class="relative">
+                                        <x-ui.btn
+                                            size="sm"
+                                            variant="ghost"
+                                            icon="action.more"
+                                            class="px-2"
+                                            aria-label="Más acciones para {{ $order->codigo }}"
+                                            x-on:click="menu = !menu"
+                                            x-on:click.outside="menu = false"
+                                        />
+                                        <div
+                                            x-show="menu"
+                                            x-cloak
+                                            x-transition.opacity.duration.150ms
+                                            class="absolute right-0 mt-1.5 w-48 rounded-xl glass-modal border border-white/15 p-1.5 shadow-glass z-30 text-left space-y-1"
+                                        >
+                                            <button
+                                                type="button"
+                                                wire:click="openChecklist({{ $order->id }})"
+                                                x-on:click="menu = false"
+                                                class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
+                                            >
+                                                <x-ui.icon name="misc.rules" size="sm" class="text-ember-400" />
+                                                <span>Checklist (13 etapas)</span>
+                                            </button>
+                                            @if ($canManage)
+                                                <a
+                                                    href="{{ route('orders.edit', $order) }}"
+                                                    class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
+                                                >
+                                                    <x-ui.icon name="action.edit" size="sm" class="text-slate-400" />
+                                                    <span>Editar pedido</span>
+                                                </a>
+                                            @endif
+                                            @if ($canOperate)
+                                                <a
+                                                    href="{{ route('work-orders.create', ['pedido' => $order->id]) }}"
+                                                    class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
+                                                >
+                                                    <x-ui.icon name="action.create_work_order" size="sm" class="text-slate-400" />
+                                                    <span>Ir a Alta de OT</span>
+                                                </a>
+                                            @endif
+                                        </div>
+                                    </div>
                                 </div>
                             </td>
                         </tr>
@@ -204,9 +268,12 @@
                         $committedOpen = max(0, $meltStats['programmed'] - $meltStats['poured']);
                         $unscheduledPieces = max(0, $pendingPieces - $committedOpen);
                         $weekLabel = Format::isoWeek($order->anio_programacion, $order->semana_programacion);
-                        $commitmentDate = Format::date($order->purchaseOrder?->fecha_compromiso);
+                        $commitment = $order->purchaseOrder?->fecha_compromiso;
+                        $commitmentDate = Format::date($commitment);
+                        $readyForOt = ($order->tipo_pedido === 'modelo' || $order->modelo_recibido) && $pendingPieces > 0;
+                        $cardAccent = ($order->tipo_pedido === 'fundicion' && ! $order->modelo_recibido) ? 'row-accent-bad' : ($order->inicio_programacion ? 'row-accent-ok' : 'row-accent-warn');
                     @endphp
-                    <x-ui.card wire:key="bl-card-{{ $order->id }}" variant="solid" class="space-y-2.5">
+                    <x-ui.card wire:key="bl-card-{{ $order->id }}" variant="solid" class="space-y-2.5 {{ $cardAccent }}">
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
                                 <div class="font-bold text-slate-50 tabular-nums">{{ $order->codigo }}</div>
@@ -228,12 +295,12 @@
                             </strong>
                         </div>
                         <div class="flex flex-wrap gap-2 pt-1">
+                            @if ($canOperate && $readyForOt)
+                                <x-ui.btn size="sm" variant="secondary" icon="action.create_work_order" :href="route('work-orders.create', ['pedido' => $order->id])">Levantar OT</x-ui.btn>
+                            @endif
                             <x-ui.btn size="sm" variant="ghost" icon="misc.rules" wire:click="openChecklist({{ $order->id }})">Checklist</x-ui.btn>
                             @if ($canManage)
                                 <x-ui.btn size="sm" variant="ghost" icon="action.edit" :href="route('orders.edit', $order)">Editar</x-ui.btn>
-                            @endif
-                            @if ($canOperate)
-                                <x-ui.btn size="sm" variant="ghost" icon="action.create_work_order" :href="route('work-orders.create', ['pedido' => $order->id])">Alta OT</x-ui.btn>
                             @endif
                         </div>
                     </x-ui.card>

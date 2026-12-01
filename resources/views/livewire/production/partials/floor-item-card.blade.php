@@ -12,9 +12,14 @@
     $pct = $programmed > 0 ? (int) min(100, round(($currentDone / $programmed) * 100)) : 0;
     $isTodayPour = $melt->fecha->isSameDay(today());
     $checklistDone = $order?->checklistSteps->whereIn('estado', ['completado', 'omitido'])->count() ?? 0;
+    $cardAccent = match (true) {
+        $poured >= $programmed => 'row-accent-ok',
+        $tab === 'moldeo' && $isTodayPour && ! $item->alerta_mismo_dia && $molded < $programmed => 'row-accent-warn',
+        default => 'row-accent-ember',
+    };
 @endphp
 
-<x-ui.card wire:key="floor-item-{{ $tab }}-{{ $item->id }}" variant="solid" class="space-y-3.5">
+<x-ui.card wire:key="floor-item-{{ $tab }}-{{ $item->id }}" variant="solid" class="space-y-3.5 {{ $cardAccent }} surface-interactive">
     <div class="flex flex-wrap items-start justify-between gap-2">
         <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
@@ -79,7 +84,7 @@
                     </x-ui.btn>
                     <x-ui.btn
                         size="sm"
-                        variant="ghost"
+                        variant="secondary"
                         icon="action.check_off"
                         wire:click="tacharMoldeo({{ $item->id }}, 1)"
                         :disabled="$molded >= $programmed"
@@ -109,7 +114,7 @@
                     </x-ui.btn>
                     <x-ui.btn
                         size="sm"
-                        variant="ghost"
+                        variant="secondary"
                         icon="nav.pouring"
                         wire:click="tacharVaciado({{ $item->id }}, 1)"
                         :disabled="$poured >= $maxAllowed"

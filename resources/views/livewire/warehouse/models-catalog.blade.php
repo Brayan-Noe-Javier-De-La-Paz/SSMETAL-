@@ -7,9 +7,14 @@
     <x-ui.page>
         <x-ui.page-header
             title="Almacén de modelos y Logística"
-            eyebrow="Almacén"
+            eyebrow="02 · Almacén e Ingeniería"
             icon="view.warehouse"
-            subtitle="Codificación física (estante/repisa/zona), trazabilidad de resguardo y embarque final"
+            subtitle="Ubica cada modelo físico por zona, estante y repisa o gestiona los embarques listos"
+            :help-steps="[
+                'Usa la pestaña Catálogo de modelos para dar de alta modelos o registrar movimientos con «Mover».',
+                'Cada tarjeta muestra su ubicación exacta (Zona / Estante / Repisa) y genera su PDF de resguardo.',
+                'En la pestaña Logística y embarque ves los pedidos ya liberados por Calidad listos para envío.',
+            ]"
         >
             @if ($canManageWarehouse && $editingId)
                 <x-ui.btn variant="ghost" icon="action.add" wire:click="resetModelForm">Nuevo modelo</x-ui.btn>
@@ -102,7 +107,16 @@
                     @else
                         <div class="grid gap-4 md:grid-cols-2">
                             @foreach ($models as $model)
-                                <x-ui.card wire:key="wh-model-{{ $model->id }}" variant="solid" class="space-y-3">
+                                @php
+                                    $whAccent = match ($model->estado) {
+                                        'en_resguardo' => 'row-accent-ok',
+                                        'en_produccion' => 'row-accent-info',
+                                        'reparacion', 'mantenimiento' => 'row-accent-warn',
+                                        'danado', 'baja' => 'row-accent-bad',
+                                        default => 'row-accent-ember',
+                                    };
+                                @endphp
+                                <x-ui.card wire:key="wh-model-{{ $model->id }}" variant="solid" class="space-y-3 {{ $whAccent }} surface-interactive">
                                     <div class="flex items-start justify-between gap-2">
                                         <div class="min-w-0">
                                             <div class="text-body font-bold text-slate-50 num truncate">{{ $model->codigo_interno }}</div>
@@ -126,8 +140,8 @@
 
                                     <div class="flex flex-wrap gap-2 pt-2 border-t border-white/10">
                                         @if ($canManageWarehouse)
+                                            <x-ui.btn size="sm" variant="secondary" icon="nav.logistics" wire:click="openMovement({{ $model->id }})">Mover</x-ui.btn>
                                             <x-ui.btn size="sm" variant="ghost" icon="action.edit" wire:click="editModel({{ $model->id }})">Editar</x-ui.btn>
-                                            <x-ui.btn size="sm" variant="ghost" icon="nav.logistics" wire:click="openMovement({{ $model->id }})">Mover</x-ui.btn>
                                         @endif
                                         <x-ui.btn size="sm" variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.model-receipt', $model)">PDF Resguardo</x-ui.btn>
                                     </div>
