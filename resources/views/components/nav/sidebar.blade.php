@@ -3,6 +3,27 @@
 
     $sections = [
         [
+            'title' => 'Tableros',
+            'items' => array_values(array_filter([
+                [
+                    'label' => 'Dashboard ejecutivo',
+                    'route' => 'dashboard.executive',
+                    'href' => route('dashboard.executive'),
+                    'active' => request()->routeIs('dashboard.executive'),
+                    'icon' => 'view.executive',
+                    'visible' => $user?->canViewExecutive() ?? false,
+                ],
+                [
+                    'label' => 'Producción hoy',
+                    'route' => 'dashboard.operations',
+                    'href' => route('dashboard.operations'),
+                    'active' => request()->routeIs('dashboard.operations'),
+                    'icon' => 'view.operations',
+                    'visible' => true,
+                ],
+            ], fn (array $item): bool => $item['visible'])),
+        ],
+        [
             'title' => 'Planeación',
             'items' => array_values(array_filter([
                 [

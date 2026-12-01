@@ -1,3 +1,4 @@
+@props(['title' => null])
 @php
     $user = auth()->user();
 @endphp
@@ -14,7 +15,9 @@
 
         <div class="min-w-0">
             <div class="text-sm font-semibold text-slate-100 truncate">
-                @hasSection('topbar_title')
+                @if ($title)
+                    {{ $title }}
+                @elseif (View::hasSection('topbar_title'))
                     @yield('topbar_title')
                 @else
                     Control de producción

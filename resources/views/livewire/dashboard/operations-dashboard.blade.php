@@ -1,0 +1,149 @@
+@php
+    use App\Support\Format;
+
+    $counters = $data['counters'];
+    $canOperate = auth()->user()?->canOperate() ?? false;
+@endphp
+
+<div wire:poll.visible.30s>
+    <x-ui.page>
+        <x-ui.page-header
+            title="Producción hoy"
+            eyebrow="Operación en piso"
+            icon="view.operations"
+            subtitle="Hornos en vivo, fusiones del día y alertas accionables"
+        >
+            <x-ui.btn variant="ghost" icon="nav.furnaces" :href="route('process')">
+                Proceso de fundición
+            </x-ui.btn>
+            @if ($canOperate)
+                <x-ui.btn variant="primary" icon="view.work_order_new" :href="route('work-orders.create')">
+                    Alta de OT
+                </x-ui.btn>
+            @endif
+        </x-ui.page-header>
+
+        {{-- Filtro por empresa --}}
+        <x-ui.card variant="flat">
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 items-end">
+                <x-ui.field
+                    name="companyId"
+                    label="Filtrar por empresa"
+                    :options="$companiesOptions"
+                    wire:model.live="companyId"
+                />
+                @if ($hasFilters)
+                    <div class="flex items-center">
+                        <x-ui.btn variant="ghost" icon="action.filter_clear" wire:click="resetFilters">
+                            Limpiar filtro
+                        </x-ui.btn>
+                    </div>
+                @endif
+            </div>
+        </x-ui.card>
+
+        {{-- Indicadores operativos del día --}}
+        <section class="grid grid-cols-2 xl:grid-cols-4 gap-4" wire:loading.class="opacity-70">
+            <x-ui.kpi
+                label="Hornos activos"
+                icon="kpi.furnaces"
+                :value="Format::number($counters['furnaces_active']) . ' / ' . Format::number($counters['furnaces_total'])"
+                :hint="Format::number($counters['furnaces_available']) . ' disponibles'"
+            />
+            <x-ui.kpi
+                label="OTs en proceso"
+                icon="kpi.in_progress"
+                :value="Format::number($counters['active_wos'])"
+                hint="En tablero operativo"
+            />
+            <x-ui.kpi
+                label="Fusiones hoy"
+                icon="nav.melting_planner"
+                :value="Format::number($counters['today_melts'])"
+                hint="Programadas en agenda"
+            />
+            <x-ui.kpi
+                label="Alertas abiertas"
+                icon="kpi.at_risk"
+                :value="Format::number($counters['open_alerts'])"
+                :hint="Format::number($counters['missing_models_count']) . ' sin modelo · ' . Format::number($counters['delayed_wos_count']) . ' con retraso'"
+            />
+        </section>
+
+        {{-- Hornos en vivo --}}
+        @include('livewire.dashboard.partials.furnaces-grid', ['furnaces' => $data['furnaces']])
+
+        {{-- Fusiones programadas del día --}}
+        <x-ui.card title="Fusiones programadas hoy" icon="nav.melting_planner" variant="raised" class="space-y-4">
+            @if ($data['today_melts']->isEmpty())
+                <x-ui.empty
+                    icon="nav.melting_planner"
+                    title="Sin fusiones programadas hoy"
+                    hint="Las fusiones creadas para la fecha actual aparecerán aquí con su franja horaria."
+                />
+            @else
+                <div class="grid gap-3 md:grid-cols-2">
+                    @foreach ($data['today_melts'] as $melt)
+                        @php
+                            $cap = (float) $melt->capacidad_total_kg;
+                            $load = (float) $melt->peso_asignado_kg;
+                            $pct = $cap > 0 ? (int) min(100, round(($load / $cap) * 100)) : 0;
+                        @endphp
+                        <div wire:key="melt-{{ $melt->id }}" class="rounded-xl bg-white/3 border border-white/10 p-4 space-y-3">
+                            <div class="flex flex-wrap items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="text-body font-semibold text-slate-100 num">{{ $melt->codigo }}</div>
+                                    <div class="text-meta num flex items-center gap-1.5">
+                                        <x-ui.icon name="field.time_slot" size="sm" />
+                                        <span>{{ $melt->hora_inicio }} – {{ $melt->hora_fin }}</span>
+                                        <span>·</span>
+                                        <span>{{ $melt->material?->nombre ?? Format::EMPTY }}</span>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <x-ui.badge group="melt_slot" :value="$melt->franja" />
+                                    <x-ui.badge group="melt_status" :value="$melt->estado" />
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-meta">
+                                <span class="truncate">
+                                    Hornos: {{ $melt->furnaces->pluck('nombre')->implode(' + ') ?: Format::EMPTY }}
+                                </span>
+                                <span class="num font-semibold text-slate-200">
+                                    {{ Format::kg($load, 0) }} / {{ Format::kg($cap, 0) }}
+                                </span>
+                            </div>
+
+                            <x-ui.progress :value="$pct" :label="'Carga de fusión ' . $melt->codigo" />
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </x-ui.card>
+
+        {{-- Resumen de OTs por fase --}}
+        <x-ui.card title="OTs activas por fase" icon="nav.board" variant="flat" class="space-y-3">
+            @if ($data['phase_summary'] === [])
+                <p class="text-meta">No hay órdenes de trabajo activas en este momento.</p>
+            @else
+                <div class="flex flex-wrap gap-2">
+                    @foreach ($data['phase_summary'] as $phase)
+                        <div wire:key="phase-{{ md5($phase['fase']) }}" class="inline-flex items-center gap-2 rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-sm">
+                            <span class="text-slate-200 font-medium">{{ $phase['fase'] }}</span>
+                            <x-ui.badge variant="info">{{ Format::number($phase['total']) }}</x-ui.badge>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </x-ui.card>
+
+        {{-- Colas accionables --}}
+        @include('livewire.dashboard.partials.actionable-queues', [
+            'unscheduledOrders' => $data['unscheduled_orders'],
+            'missingModelOrders' => $data['missing_model_orders'],
+            'delayedWos' => $data['delayed_wos'],
+        ])
+    </x-ui.page>
+</div>
+

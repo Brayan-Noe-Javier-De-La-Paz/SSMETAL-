@@ -9,6 +9,8 @@ use App\Http\Controllers\UiShowcaseController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorkOrderController;
 use App\Http\Middleware\ActiveUser;
+use App\Livewire\Dashboard\ExecutiveDashboard;
+use App\Livewire\Dashboard\OperationsDashboard;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -18,6 +20,8 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::redirect('/', '/backlog');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/dashboard/ejecutivo', ExecutiveDashboard::class)->name('dashboard.executive');
+    Route::get('/dashboard/produccion', OperationsDashboard::class)->name('dashboard.operations');
     Route::get('/backlog', [BacklogController::class, 'index'])->name('backlog');
     Route::get('/pedidos/nuevo', [BacklogController::class, 'create'])->name('orders.create');
     Route::post('/pedidos', [BacklogController::class, 'store'])->name('orders.store');

@@ -28,7 +28,7 @@
 
     <div class="flex-1 min-w-0 flex flex-col min-h-dvh">
         @auth
-            <x-nav.topbar />
+            <x-nav.topbar :title="$title ?? null" />
         @endauth
 
         <main class="flex-1 min-w-0 max-w-480 w-full mx-auto p-4 sm:p-6 space-y-5">
