@@ -35,6 +35,14 @@
                     'visible' => true,
                 ],
                 [
+                    'label' => 'Ventas / Alta pedido',
+                    'route' => 'sales.intake',
+                    'href' => route('sales.intake'),
+                    'active' => request()->routeIs('sales.*'),
+                    'icon' => 'view.order_new',
+                    'visible' => $user?->canManage() ?? false,
+                ],
+                [
                     'label' => 'Alta de OT',
                     'route' => 'work-orders.create',
                     'href' => route('work-orders.create'),

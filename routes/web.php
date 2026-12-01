@@ -13,6 +13,8 @@ use App\Http\Middleware\ActiveUser;
 use App\Livewire\Dashboard\ExecutiveDashboard;
 use App\Livewire\Dashboard\OperationsDashboard;
 use App\Livewire\Engineering\TechnicalValidation;
+use App\Livewire\Planning\BacklogBoard;
+use App\Livewire\Planning\SalesOrderIntake;
 use App\Livewire\Production\FloorBoard;
 use App\Livewire\Production\MachiningQueue;
 use App\Livewire\Production\MeltingPlanner;
@@ -37,7 +39,8 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/calidad', QualityCenter::class)->name('quality.center');
     Route::get('/adjuntos/{attachment}/descargar', [AttachmentController::class, 'download'])
         ->name('attachments.download');
-    Route::get('/backlog', [BacklogController::class, 'index'])->name('backlog');
+    Route::get('/backlog', BacklogBoard::class)->name('backlog');
+    Route::get('/comercial/alta', SalesOrderIntake::class)->name('sales.intake');
     Route::get('/pedidos/nuevo', [BacklogController::class, 'create'])->name('orders.create');
     Route::post('/pedidos', [BacklogController::class, 'store'])->name('orders.store');
     Route::get('/pedidos/{order}/editar', [BacklogController::class, 'edit'])->name('orders.edit');

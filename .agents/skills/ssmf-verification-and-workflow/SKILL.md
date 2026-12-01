@@ -64,8 +64,8 @@ La verificación **visual** (se ve bien, responsive, glass) la valida el usuario
 
 - Trabaja en rama (no en `main`/`master`). El rediseño va en `rediseno-glass` (ramas por fase si crece).
 - **Commit solo si el usuario lo pide.** Nunca `push --force`, nunca `reset --hard` ni `clean -fd` sin autorización.
-- Mensaje: `TIPO: descripción en español, imperativo` — tipos `FEAT`, `FIX`, `REFACTOR`, `STYLE`, `DOCS`, `TEST`, `CHORE`, `PERF`.
-  Ejemplo: `FEAT: agrega componentes x-ui y utilidades Format/Labels/Presets`.
+- Mensaje: `TIPO/JAER: English description in imperative` — tipos `FEAT`, `FIX`, `REFACTOR`, `STYLE`, `DOCS`, `TEST`, `CHORE`, `PERF` (siempre en inglés).
+  Ejemplo: `FEAT/JAER: add model warehouse, engineering PDF/DWG uploads and quality double gate`.
 - Un commit = un cambio lógico y verificable. No mezcles refactor con funcionalidad.
 - `public/build/` (assets compilados) **sí** se versiona; `node_modules/` y `.env` no.
 
