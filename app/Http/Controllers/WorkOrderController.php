@@ -7,7 +7,6 @@ use App\Models\Order;
 use App\Models\WorkOrder;
 use App\Services\WorkOrderFlow;
 use App\Support\Format;
-use App\Support\Labels;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -27,7 +26,6 @@ class WorkOrderController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        $hornos = Furnace::all();
         $selected = $r->integer('pedido') ?: $r->integer('order');
 
         $pedidosMeta = $pedidos->map(fn (Order $o): array => [
@@ -44,20 +42,10 @@ class WorkOrderController extends Controller
             'compromiso' => Format::date($o->purchaseOrder?->fecha_compromiso),
         ])->keyBy('id')->all();
 
-        $hornosMeta = $hornos->map(fn (Furnace $f): array => [
-            'id' => $f->id,
-            'nombre' => $f->nombre,
-            'capacidad_kg' => (float) $f->capacidad_kg,
-            'estado' => $f->estado,
-            'estado_label' => Labels::get('furnace_status', $f->estado),
-        ])->keyBy('id')->all();
-
         return view('work-orders.create', [
             'pedidos' => $pedidos,
-            'hornos' => $hornos,
             'selected' => $selected,
             'pedidosMeta' => $pedidosMeta,
-            'hornosMeta' => $hornosMeta,
         ]);
     }
 

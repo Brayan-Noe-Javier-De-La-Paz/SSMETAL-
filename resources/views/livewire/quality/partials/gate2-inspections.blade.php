@@ -79,12 +79,12 @@
 
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                         @if ($wo->order)
-                            <x-ui.btn size="sm" variant="ghost" icon="misc.rules" wire:click="openChecklist({{ $wo->pedido_id }})">
-                                Checklist (13)
+                            <x-ui.btn size="sm" variant="ghost" icon="misc.rules" x-on:click="$dispatch('open-order-360', { orderId: {{ $wo->pedido_id }} })">
+                                Ver ficha 360°
                             </x-ui.btn>
                         @endif
                         @if ($canInspect)
-                            <x-ui.btn size="sm" variant="ghost" icon="action.inspect" wire:click="openInspection({{ $wo->id }})">
+                            <x-ui.btn size="sm" variant="secondary" icon="action.inspect" wire:click="openInspection({{ $wo->id }})">
                                 {{ $latest ? 'Nueva inspección' : 'Inspeccionar' }}
                             </x-ui.btn>
                         @endif

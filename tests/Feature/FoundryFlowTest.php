@@ -298,4 +298,22 @@ class FoundryFlowTest extends TestCase
         $b = Order::where('clave_origen', 'B47-18')->first();
         $this->assertNotSame($a->producto_id, $b->producto_id);
     }
+
+    public function test_casting_work_order_can_be_created_without_furnace_assignment(): void
+    {
+        $this->actingAs($this->user());
+        $order = $this->order();
+
+        $this->post('/ots', $this->payload($order, ['horno_id' => null, 'peso_kg' => 600]))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect('/proceso');
+
+        $ot = WorkOrder::sole();
+        $this->assertNull($ot->horno_id);
+        $this->assertEquals(600, $ot->peso_kg);
+
+        $this->put('/ots/'.$ot->id.'/avance', ['avance' => 100])->assertSessionHasNoErrors();
+        $this->assertSame('terminado', $ot->fresh()->estado);
+        $this->assertEquals(1400, $order->fresh()->peso_por_fundir_kg);
+    }
 }

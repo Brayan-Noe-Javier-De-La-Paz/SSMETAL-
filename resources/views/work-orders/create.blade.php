@@ -7,14 +7,17 @@
         <x-ui.page-header
             eyebrow="01 · Planeación"
             title="Alta de orden de trabajo"
-            subtitle="Sigue los 3 pasos para generar una OTI o OTE con folio automático sin errores de capacidad."
+            subtitle="Genera la OTI o OTE con folio automático. Los hornos y días de vaciado se programan en el Armador de fusiones."
             icon="view.work_order_new"
             :help-steps="[
-                'Paso 1: Elige el pedido pendiente que vas a trabajar (puedes filtrarlo por cliente, folio o pieza).',
-                'Paso 2: Define si la OT es interna (OTI) o externa (OTE) y selecciona un horno disponible si es fundición.',
-                'Paso 3: Ajusta el peso o piezas con los botones rápidos, revisa la vista previa a la derecha y guarda.',
+                'Paso 1: Elige el pedido pendiente que vas a trabajar (puedes filtrarlo por folio, cliente o pieza).',
+                'Paso 2: Define si la OT es interna (OTI) o externa (OTE). El horno se asigna después en el Armador de fusiones.',
+                'Paso 3: Indica los kilos o piezas y el tiempo estimado; revisa la vista previa y guarda.',
             ]"
         >
+            <x-ui.btn variant="ghost" icon="nav.melting_planner" :href="route('melts.planner')">
+                Armador de fusiones
+            </x-ui.btn>
             <x-ui.btn variant="ghost" icon="action.back" :href="route('process')">
                 Volver a proceso
             </x-ui.btn>
@@ -24,10 +27,8 @@
             class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0"
             x-data="{
                 orders: @js($pedidosMeta),
-                furnaces: @js($hornosMeta),
                 selectedOrderId: '{{ old('pedido_id', $selected ?: '') }}',
                 kind: '{{ old('tipo', '') }}',
-                furnaceId: '{{ old('horno_id', '') }}',
                 weight: '{{ old('peso_kg', '') }}',
                 quantity: '{{ old('cantidad', '') }}',
                 minutes: '{{ old('minutos_estimados', '') }}',
@@ -41,9 +42,6 @@
                 get missingModel() {
                     return this.selectedOrder && !this.isModel && !this.selectedOrder.modelo_recibido;
                 },
-                get selectedFurnace() {
-                    return this.furnaces[this.furnaceId] || null;
-                },
                 get weightValue() {
                     const n = parseFloat(this.weight);
                     return Number.isFinite(n) ? Math.max(0, n) : 0;
@@ -51,13 +49,6 @@
                 get qtyValue() {
                     const n = parseInt(this.quantity, 10);
                     return Number.isFinite(n) ? Math.max(0, n) : 0;
-                },
-                get utilizationPct() {
-                    if (!this.selectedFurnace || !this.selectedFurnace.capacidad_kg) return 0;
-                    return (this.weightValue / this.selectedFurnace.capacidad_kg) * 100;
-                },
-                get overCapacity() {
-                    return !this.isModel && this.selectedFurnace && this.weightValue > this.selectedFurnace.capacidad_kg;
                 },
                 get remainingAfter() {
                     if (!this.selectedOrder) return 0;
@@ -73,7 +64,6 @@
                     const o = this.selectedOrder;
                     if (!o) return;
                     if (o.tipo_pedido === 'modelo') {
-                        this.furnaceId = '';
                         if (!this.quantity) this.quantity = String(o.cantidad_pendiente);
                     } else {
                         this.weight = String(o.peso_por_fundir_kg);
@@ -82,10 +72,6 @@
                 setFullLoad() {
                     if (!this.selectedOrder) return;
                     this.weight = String(this.selectedOrder.peso_por_fundir_kg);
-                },
-                setFurnaceLoad() {
-                    if (!this.selectedOrder || !this.selectedFurnace) return;
-                    this.weight = String(Math.min(this.selectedOrder.peso_por_fundir_kg, this.selectedFurnace.capacidad_kg));
                 },
                 setHalfLoad() {
                     if (!this.selectedOrder) return;
@@ -167,8 +153,8 @@
                     </template>
                 </x-ui.card>
 
-                {{-- PASO 2: Tipo de OT y Horno --}}
-                <x-ui.card variant="raised" title="2. Tipo de OT y horno" icon="kpi.furnaces" class="space-y-4">
+                {{-- PASO 2: Tipo de OT --}}
+                <x-ui.card variant="raised" title="2. Tipo de orden de trabajo" icon="view.work_order_new" class="space-y-4">
                     <div>
                         <span class="{{ \App\Support\Ui\Presets::get('field.label') }}">Tipo de orden de trabajo <span class="text-ember-400">*</span></span>
                         <input type="hidden" name="tipo" :value="kind">
@@ -203,43 +189,9 @@
                         @enderror
                     </div>
 
-                    <div x-show="!isModel" class="space-y-2.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <label for="furnace-picker" class="{{ \App\Support\Ui\Presets::get('field.label') }} mb-0">
-                                Elige un horno disponible <span class="text-ember-400">*</span>
-                            </label>
-                            <span class="text-meta">Solo se pueden asignar hornos en estado «Disponible»</span>
-                        </div>
-                        <select name="horno_id" id="furnace-picker" x-model="furnaceId" :disabled="isModel" class="sr-only" tabindex="-1" aria-hidden="true">
-                            <option value="">Sin horno</option>
-                            @foreach ($hornos as $f)
-                                <option value="{{ $f->id }}" @disabled($f->estado !== 'disponible')>{{ $f->nombre }}</option>
-                            @endforeach
-                        </select>
-                        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                            @foreach ($hornos as $f)
-                                @php $available = $f->estado === 'disponible'; @endphp
-                                <button
-                                    type="button"
-                                    @if ($available) @click="furnaceId = '{{ $f->id }}'" @else disabled @endif
-                                    class="text-left rounded-xl border p-3.5 transition {{ $available ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed' }}"
-                                    :class="furnaceId === '{{ $f->id }}' ? 'border-ember-500 bg-ember-500/15 shadow-glow' : 'border-white/10 bg-white/3 hover:bg-white/6'"
-                                >
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="font-semibold text-slate-100 truncate">{{ $f->nombre }}</span>
-                                        <x-ui.badge group="furnace_status" :value="$f->estado" />
-                                    </div>
-                                    <div class="text-meta num mt-1">Capacidad: <strong class="text-slate-200">{{ \App\Support\Format::kg($f->capacidad_kg, 0) }}</strong></div>
-                                </button>
-                            @endforeach
-                        </div>
-                    </div>
-
-                    <div x-show="isModel" x-cloak>
-                        <x-ui.alert variant="info" title="Pedido de modelo (sin horno)">
-                            Los pedidos de tipo modelo se miden por piezas y no ocupan horno de fundición.
-                        </x-ui.alert>
-                    </div>
+                    <x-ui.alert variant="info" title="Horno y horario se asignan en Agenda semanal" actionLabel="Ir a Armador de fusiones" :actionHref="route('melts.planner')">
+                        Aquí solo generas la OT del pedido; el acomodo por día, franja y horno(s) se realiza en el <strong>Armador de fusiones</strong>.
+                    </x-ui.alert>
                 </x-ui.card>
 
                 {{-- PASO 3: Carga y tiempo --}}
@@ -256,13 +208,13 @@
                                 x-model="weight"
                                 step="0.001"
                                 min="0"
+                                placeholder="Ej. 450"
                                 :disabled="isModel"
                                 :required="Boolean(selectedOrder) && !isModel"
                                 class="{{ \App\Support\Ui\Presets::get('field.control') }} num"
                             >
                             <div class="flex flex-wrap gap-1.5" x-show="selectedOrder">
                                 <button type="button" @click="setFullLoad()" class="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-200 hover:border-ember-400/40 cursor-pointer">Todo el pendiente</button>
-                                <button type="button" x-show="selectedFurnace" @click="setFurnaceLoad()" class="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-200 hover:border-ember-400/40 cursor-pointer">Tope del horno</button>
                                 <button type="button" @click="setHalfLoad()" class="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-200 hover:border-ember-400/40 cursor-pointer">50 %</button>
                             </div>
                             @error('peso_kg')
@@ -318,9 +270,19 @@
                         placeholder="Instrucciones claras para el operador o turno…"
                     />
 
+                    @if ($errors->any())
+                        <x-ui.alert variant="bad" title="Revisa los datos de la OT" data-validation-alert>
+                            <ul class="list-disc list-inside space-y-0.5">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </x-ui.alert>
+                    @endif
+
                     <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
                         <p class="text-meta">
-                            Si el pedido supera la capacidad del horno, registra una colada parcial; el resto sigue visible en el backlog.
+                            Si divides el pedido en partes, el peso o piezas restantes siguen visibles en el backlog.
                         </p>
                         <x-ui.btn type="submit" variant="primary" icon="action.create_work_order">
                             Generar orden de trabajo

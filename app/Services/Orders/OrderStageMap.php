@@ -181,7 +181,7 @@ class OrderStageMap
             ],
             12 => [
                 'type' => 'go_quality_tab',
-                'label' => 'Registrar inspección final (Calidad G2)',
+                'label' => 'Registrar inspección final',
                 'destination' => 'Envío',
                 'can_execute' => $user->canInspect(),
                 'disabled_reason' => $user->canInspect() ? null : 'Solo el área de Calidad puede realizar la inspección final.',

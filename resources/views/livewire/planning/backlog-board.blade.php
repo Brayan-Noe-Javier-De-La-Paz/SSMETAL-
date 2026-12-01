@@ -22,7 +22,7 @@
             @endif
             @if ($canManage)
                 <x-ui.btn variant="primary" icon="action.add" :href="route('sales.intake')">
-                    Nuevo pedido (Ventas)
+                    Nuevo pedido
                 </x-ui.btn>
             @endif
         </x-ui.page-header>

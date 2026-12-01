@@ -8,11 +8,10 @@
             title="Ingeniería · Validación técnica y Planos"
             eyebrow="02 · Almacén e Ingeniería"
             icon="view.engineering"
-            subtitle="Adjunta planos PDF/DWG y valida alimentación, camisa y simulación antes de pasar a Calidad"
+            subtitle="Solo 2 pasos: sube planos PDF/DWG (Paso A) y aprueba la validación técnica para pasar a Calidad G1 (Paso B)"
             :help-steps="[
-                'Filtra con un clic entre Pendientes, Validadas o Todas.',
-                'Adjunta planos PDF o archivos DWG directamente en la tarjeta del pedido.',
-                'Marca la validación técnica (Etapa 4) para habilitar la Compuerta 1 de Calidad.',
+                'Paso A (Dibujo · Etapa 2): adjunta archivos PDF/DWG del pedido o simulación y cierra Dibujo si aplica.',
+                'Paso B (Validación técnica · Etapa 4): revisa alimentación, camisa y modelo vinculado, anota observaciones y presiona «Validar y pasar a Calidad G1».',
             ]"
         >
             <x-ui.btn variant="ghost" icon="nav.warehouse" :href="route('warehouse.models')">

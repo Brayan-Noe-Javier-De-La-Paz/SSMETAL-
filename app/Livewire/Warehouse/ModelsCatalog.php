@@ -2,14 +2,10 @@
 
 namespace App\Livewire\Warehouse;
 
-use App\Models\Client;
-use App\Models\Order;
-use App\Models\Product;
 use App\Models\User;
 use App\Models\WarehouseModel;
-use App\Services\Floor\ChecklistService;
+use App\Services\Warehouse\ModelWarehouseQuery;
 use App\Services\Warehouse\ModelWarehouseService;
-use App\Support\Labels;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -70,10 +66,15 @@ class ModelsCatalog extends Component
 
     public ?int $checklistOrderId = null;
 
+    public bool $showModelForm = false;
+
+    /** @var array<int, string> */
+    public array $selectedModelByOrder = [];
+
     public function mount(): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        if (! in_array($this->tab, ['modelos', 'embarques'], true)) {
+        if (! in_array($this->tab, ['pendientes', 'modelos', 'embarques'], true)) {
             $this->tab = 'modelos';
         }
     }
@@ -81,9 +82,21 @@ class ModelsCatalog extends Component
     public function setTab(string $tab): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        if (in_array($tab, ['modelos', 'embarques'], true)) {
+        if (in_array($tab, ['pendientes', 'modelos', 'embarques'], true)) {
             $this->tab = $tab;
         }
+    }
+
+    public function toggleModelForm(): void
+    {
+        abort_unless($this->currentUser()?->canManageWarehouse(), 403);
+        if ($this->showModelForm) {
+            $this->resetModelForm();
+            $this->showModelForm = false;
+
+            return;
+        }
+        $this->showModelForm = true;
     }
 
     public function editModel(int $modelId): void
@@ -92,6 +105,7 @@ class ModelsCatalog extends Component
 
         $model = WarehouseModel::query()->findOrFail($modelId);
         $this->editingId = $model->id;
+        $this->showModelForm = true;
         $this->codigo_interno = $model->codigo_interno;
         $this->nombre = $model->nombre;
         $this->cliente_id = (string) ($model->cliente_id ?? '');
@@ -142,6 +156,7 @@ class ModelsCatalog extends Component
         }
 
         $this->resetModelForm();
+        $this->showModelForm = false;
         $this->dispatch('toast', type: 'success', message: "Modelo {$model->codigo_interno} guardado.");
     }
 
@@ -185,12 +200,32 @@ class ModelsCatalog extends Component
         $this->dispatch('toast', type: 'success', message: 'Movimiento de modelo registrado.');
     }
 
+    public function linkModelToOrder(int $orderId, ModelWarehouseService $service): void
+    {
+        $user = $this->currentUser();
+        abort_unless($user && $user->canManageWarehouse(), 403);
+        $this->resetErrorBag("orderModel.{$orderId}");
+
+        $modelId = $this->selectedModelByOrder[$orderId] ?? '';
+        if (! is_numeric($modelId)) {
+            $this->addError("orderModel.{$orderId}", 'Elige un modelo físico del catálogo antes de confirmar.');
+
+            return;
+        }
+
+        $order = $service->assignModelToOrder($orderId, (int) $modelId, $user);
+        unset($this->selectedModelByOrder[$orderId]);
+        $this->dispatch('order-360-updated');
+        $this->dispatch('toast', type: 'success', message: "Modelo vinculado a {$order->codigo}. Listo para Ingeniería.");
+    }
+
     public function completeShipping(int $orderId, ModelWarehouseService $service): void
     {
         $user = $this->currentUser();
         abort_unless($user && $user->canManageWarehouse(), 403);
 
         $service->completeShipping($orderId, $user);
+        $this->dispatch('order-360-updated');
         $this->dispatch('toast', type: 'success', message: 'Embarque registrado y pedido terminado.');
     }
 
@@ -207,58 +242,25 @@ class ModelsCatalog extends Component
     }
 
     #[On('checklist-updated')]
+    #[On('order-360-updated')]
     public function refreshCatalog(): void {}
 
-    public function render(ChecklistService $checklist): View
+    public function render(ModelWarehouseQuery $query): View
     {
         $user = $this->currentUser();
         abort_unless($user && $user->activo, 403);
 
-        $like = trim($this->search) !== '' ? '%'.trim($this->search).'%' : null;
+        $data = $query->build($this->search, $this->statusFilter, $user);
 
-        $models = WarehouseModel::query()
-            ->with([
-                'client:id,nombre',
-                'product:id,nombre',
-                'movements' => fn ($q) => $q->latest('creado_en')->limit(2),
-            ])
-            ->when($this->statusFilter !== '', fn ($q) => $q->where('estado', $this->statusFilter))
-            ->when($like, function ($q) use ($like): void {
-                $q->where(function ($sub) use ($like): void {
-                    $sub->where('codigo_interno', 'like', $like)
-                        ->orWhere('nombre', 'like', $like)
-                        ->orWhere('zona', 'like', $like)
-                        ->orWhere('estante', 'like', $like);
-                });
-            })
-            ->orderBy('codigo_interno')
-            ->limit(60)
-            ->get();
-
-        $shippingOrders = Order::query()
-            ->with(['purchaseOrder.company:id,codigo', 'purchaseOrder.client:id,nombre', 'product:id,nombre', 'warehouseModel:id,codigo_interno,zona,estante,repisa', 'checklistSteps'])
-            ->whereHas('checklistSteps', fn ($q) => $q->where('numero', 12)->where('estado', 'completado'))
-            ->orderByDesc('actualizado_en')
-            ->limit(30)
-            ->get();
-
-        foreach ($shippingOrders as $order) {
-            /** @var Order $order */
-            if ($order->checklistSteps->count() < 13) {
-                $checklist->ensureForOrder($order);
+        foreach ($data['defaultSelectedModels'] as $orderId => $modelId) {
+            if (! isset($this->selectedModelByOrder[$orderId])) {
+                $this->selectedModelByOrder[$orderId] = $modelId;
             }
         }
 
-        return view('livewire.warehouse.models-catalog', [
-            'models' => $models,
-            'shippingOrders' => $shippingOrders,
-            'clients' => Client::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
-            'products' => Product::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
-            'statusOptions' => Labels::options('model_status'),
-            'ownershipOptions' => Labels::options('model_ownership'),
-            'movementOptions' => Labels::options('model_movement'),
-            'canManageWarehouse' => $user->canManageWarehouse(),
-        ]);
+        unset($data['defaultSelectedModels']);
+
+        return view('livewire.warehouse.models-catalog', $data);
     }
 
     private function currentUser(): ?User

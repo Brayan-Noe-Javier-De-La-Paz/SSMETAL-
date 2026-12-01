@@ -12,7 +12,6 @@ use App\Models\User;
 use App\Models\WarehouseModel;
 use App\Models\WorkOrder;
 use App\Services\Floor\ChecklistService;
-use App\Support\Labels;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -36,7 +35,6 @@ class OrderDrawerQuery
         $order = $this->loadOrder($orderId);
         $steps = $this->checklist->ensureForOrder($order);
         $ots = $this->loadOts($order, $loadedTabs);
-        $quality = $this->loadQuality($order, $loadedTabs);
 
         return array_merge([
             'order' => $order,
@@ -46,14 +44,12 @@ class OrderDrawerQuery
             'attachments' => $this->loadPlans($order, $loadedTabs),
             'workOrders' => $ots['workOrders'],
             'meltItems' => $ots['meltItems'],
-            'inspections' => $quality['inspections'],
-            'completedWorkOrders' => $quality['completedWorkOrders'],
+            'inspections' => $this->loadInspections($order, $loadedTabs),
             'lastStepActivity' => $this->lastStepActivity($steps),
             'lastAudit' => $this->lastAudit($order),
             'canUpdateByStep' => $this->stepPermissions($steps, $user),
             'areaLabels' => ChecklistService::AREA_LABELS,
             'presetBlockReasons' => OrderBlockService::PRESET_REASONS,
-            'categoryOptions' => Labels::options('attachment_category'),
         ], $this->userCapabilities($user));
     }
 
@@ -128,26 +124,19 @@ class OrderDrawerQuery
 
     /**
      * @param  array<string, bool>  $loadedTabs
-     * @return array{inspections: Collection<int, QualityInspection>, completedWorkOrders: Collection<int, WorkOrder>}
+     * @return Collection<int, QualityInspection>
      */
-    private function loadQuality(Order $order, array $loadedTabs): array
+    private function loadInspections(Order $order, array $loadedTabs): Collection
     {
         if (empty($loadedTabs['calidad'])) {
-            return ['inspections' => collect(), 'completedWorkOrders' => collect()];
+            return collect();
         }
 
-        return [
-            'inspections' => QualityInspection::query()
-                ->with(['workOrder:id,pedido_id,codigo', 'user:id,nombre'])
-                ->whereHas('workOrder', fn ($q) => $q->where('pedido_id', $order->id))
-                ->orderByDesc('id')
-                ->get(),
-            'completedWorkOrders' => WorkOrder::query()
-                ->where('pedido_id', $order->id)
-                ->where('estado', 'terminado')
-                ->orderByDesc('id')
-                ->get(['id', 'codigo']),
-        ];
+        return QualityInspection::query()
+            ->with(['workOrder:id,pedido_id,codigo', 'user:id,nombre'])
+            ->whereHas('workOrder', fn ($q) => $q->where('pedido_id', $order->id))
+            ->orderByDesc('id')
+            ->get();
     }
 
     /** @param Collection<int, ProcessChecklistStep> $steps */
@@ -192,9 +181,6 @@ class OrderDrawerQuery
             'canManage' => $user->canManage(),
             'canOperate' => $user->canOperate(),
             'canDecideMachining' => $user->canOperate() || $user->canMachine() || $user->canManage(),
-            'canUploadDocs' => $user->canValidateEngineering() || $user->canManageWarehouse() || $user->canInspect(),
-            'canManageWarehouse' => $user->canManageWarehouse(),
-            'canInspect' => $user->canInspect(),
         ];
     }
 }

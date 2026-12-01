@@ -109,7 +109,11 @@ class TechnicalValidation extends Component
         abort_unless($user && $user->canValidateEngineering(), 403);
 
         $checklist->updateStep($orderId, $stepNumber, $status, $user, $this->notesByOrder[$orderId] ?? null);
-        $this->dispatch('toast', type: 'success', message: "Etapa {$stepNumber} actualizada.");
+        $this->dispatch('order-360-updated');
+        $message = $stepNumber === 4 && $status === 'completado'
+            ? 'Validación técnica aprobada. El pedido pasó a Calidad (Compuerta 1).'
+            : "Dibujo (Etapa {$stepNumber}) actualizado.";
+        $this->dispatch('toast', type: 'success', message: $message);
     }
 
     public function openChecklist(int $orderId): void
@@ -125,6 +129,7 @@ class TechnicalValidation extends Component
     }
 
     #[On('checklist-updated')]
+    #[On('order-360-updated')]
     public function refreshList(): void {}
 
     public function render(ChecklistService $checklist): View

@@ -133,7 +133,7 @@
             'title' => 'Calidad y Reportes',
             'items' => [
                 [
-                    'label' => 'Calidad (Compuertas)',
+                    'label' => 'Calidad',
                     'route' => 'quality.center',
                     'href' => route('quality.center'),
                     'active' => request()->routeIs('quality.center'),

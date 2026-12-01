@@ -83,7 +83,9 @@
                                 <strong class="font-mono text-base text-slate-50">{{ $ot->codigo }}</strong>
                                 <x-ui.badge group="work_order_kind" :value="$ot->tipo" />
                             </div>
-                            <span class="text-meta">{{ $ot->furnace?->nombre ?? 'Modelo · sin horno' }}</span>
+                            <span class="text-meta">
+                                {{ $ot->furnace?->nombre ?? ($ot->order->tipo_pedido === 'modelo' ? 'Modelo · sin horno' : 'Horno por programar en Fusiones') }}
+                            </span>
                         </div>
 
                         <div class="space-y-1">

@@ -11,7 +11,7 @@
             subtitle="Registra pedidos nuevos eligiendo si el cliente ya entregó modelo o si requiere desarrollarlo"
             :help-steps="[
                 'Si aún no existe la Orden de Compra (OC), créala primero en la pestaña «Nueva Orden de Compra».',
-                'Elige «Con modelo» cuando el cliente ya lo entrega y registra su estante/repisa de una vez.',
+                'Elige «Con modelo» cuando el cliente ya lo entrega; su recepción y ubicación física se gestionan en Almacén.',
                 'Elige «Sin modelo» cuando hay que cotizarlo o fabricarlo (puede generar su pedido PM gemelo automático).',
             ]"
         >
@@ -30,7 +30,7 @@
                     class="{{ Presets::get('tabs.tab') }} {{ $tab === 'pedido' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
                 >
                     <x-ui.icon name="view.order_new" size="sm" />
-                    <span>Alta de pedido (Con / Sin modelo)</span>
+                    <span>Alta de pedido</span>
                 </button>
                 <button
                     type="button"
@@ -89,8 +89,7 @@
                     <x-ui.field name="cantidad" label="Cantidad (piezas)" type="number" min="1" wire:model.live="cantidad" placeholder="Ej. 10" required />
                     <x-ui.field name="peso_unitario_kg" label="Peso unitario (kg)" type="number" step="0.001" wire:model.live="peso_unitario_kg" placeholder="Ej. 25.5" required />
                     <x-ui.field name="nivel_fundicion_id" label="Nivel de fundición (opcional)" :options="$levels" wire:model.live="nivel_fundicion_id" />
-                    <x-ui.field name="fecha_semana" label="Cualquier día de la semana ISO (opcional)" type="date" wire:model.blur="fecha_semana" />
-                    <div class="flex items-end">
+                    <div class="flex items-end md:col-span-2">
                         <label class="inline-flex items-center gap-2.5 text-sm text-slate-200 cursor-pointer min-h-11">
                             <input type="checkbox" wire:model.live="requiere_maquinado" class="h-4 w-4 rounded border-white/20 bg-ink-900">
                             <span>Requiere maquinado posterior</span>
@@ -101,17 +100,10 @@
                 @if ($flujo_entrada === 'con_modelo')
                     <div class="rounded-xl bg-white/5 border border-white/10 p-4 space-y-3">
                         <div class="text-label text-ember-400">Modelo físico del cliente en Almacén</div>
-                        <x-ui.field name="modelo_almacen_id" label="Seleccionar modelo existente (opcional si das de alta uno nuevo abajo)" :options="$models" wire:model.live="modelo_almacen_id" />
-
-                        @if ($modelo_almacen_id === '')
-                            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 pt-2 border-t border-white/10">
-                                <x-ui.field name="nuevo_modelo_codigo" label="Código nuevo modelo" wire:model.blur="nuevo_modelo_codigo" placeholder="Ej. MOD-CLI-01" />
-                                <x-ui.field name="nuevo_modelo_nombre" label="Nombre modelo" wire:model.blur="nuevo_modelo_nombre" placeholder="Ej. Carcasa bomba" />
-                                <x-ui.field name="nuevo_modelo_zona" label="Zona" wire:model.blur="nuevo_modelo_zona" placeholder="Almacén" />
-                                <x-ui.field name="nuevo_modelo_estante" label="Estante" wire:model.blur="nuevo_modelo_estante" placeholder="E-04" />
-                                <x-ui.field name="nuevo_modelo_repisa" label="Repisa" wire:model.blur="nuevo_modelo_repisa" placeholder="R-03" />
-                            </div>
-                        @endif
+                        <x-ui.field name="modelo_almacen_id" label="Vincular modelo ya registrado (opcional)" :options="$models" wire:model.live="modelo_almacen_id" />
+                        <p class="text-meta">
+                            Si el modelo aún no está en catálogo, deja este campo vacío; <strong>Almacén de modelos</strong> registrará su código y ubicación física (estante/repisa).
+                        </p>
                     </div>
                 @elseif ($flujo_entrada === 'sin_modelo')
                     <div class="rounded-xl bg-white/5 border border-ember-500/25 p-4 space-y-3">

@@ -143,6 +143,42 @@ class ModelWarehouseService
         }, 3);
     }
 
+    public function assignModelToOrder(int $orderId, int $warehouseModelId, User $user, ?string $notes = null): Order
+    {
+        abort_unless($user->canManageWarehouse(), 403);
+
+        return DB::transaction(function () use ($orderId, $warehouseModelId, $user, $notes): Order {
+            $order = Order::query()->lockForUpdate()->findOrFail($orderId);
+            $model = WarehouseModel::query()->findOrFail($warehouseModelId);
+
+            $order->update([
+                'modelo_almacen_id' => $model->id,
+                'modelo_recibido' => true,
+            ]);
+
+            $location = $this->formatLocation($model->zona, $model->estante, $model->repisa);
+            $stepNote = trim((string) $notes) !== ''
+                ? trim((string) $notes)
+                : "Modelo {$model->codigo_interno}".($location !== '' ? " ({$location})" : '').' recibido en Almacén';
+
+            $this->checklist->updateStep($order->id, 3, 'completado', $user, $stepNote);
+
+            AuditLog::create([
+                'usuario_id' => $user->id,
+                'accion' => 'almacen.modelo_vinculado',
+                'entidad' => 'pedidos',
+                'entidad_id' => $order->id,
+                'detalles' => [
+                    'pedido' => $order->codigo,
+                    'modelo' => $model->codigo_interno,
+                    'ubicacion' => $location,
+                ],
+            ]);
+
+            return $order->refresh();
+        }, 3);
+    }
+
     public function completeShipping(int $orderId, User $user, ?string $notes = null): Order
     {
         abort_unless($user->canManageWarehouse(), 403);

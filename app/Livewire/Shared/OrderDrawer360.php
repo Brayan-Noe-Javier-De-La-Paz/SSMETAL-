@@ -5,7 +5,6 @@ namespace App\Livewire\Shared;
 use App\Models\Order;
 use App\Models\ProcessChecklistStep;
 use App\Models\User;
-use App\Services\Engineering\AttachmentService;
 use App\Services\Floor\ChecklistService;
 use App\Services\Orders\OrderBlockService;
 use App\Services\Orders\OrderDrawerQuery;
@@ -13,17 +12,13 @@ use App\Services\Orders\OrderStageMap;
 use App\Services\Quality\QualityGateService;
 use App\Services\Warehouse\ModelWarehouseService;
 use Illuminate\Contracts\View\View;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\On;
 use Livewire\Component;
-use Livewire\WithFileUploads;
 
 class OrderDrawer360 extends Component
 {
-    use WithFileUploads;
-
     public bool $open = false;
 
     public ?int $orderId = null;
@@ -40,36 +35,13 @@ class OrderDrawer360 extends Component
     /** @var array<int, string> */
     public array $notesByStep = [];
 
-    /** @var UploadedFile|null */
-    public mixed $archivo = null;
-
-    public string $categoria = 'plano';
-
-    public string $archivoNotas = '';
-
-    public string $modelZone = '';
-
-    public string $modelRack = '';
-
-    public string $modelShelf = '';
-
-    public string $g1Notes = '';
-
-    public string $inspectWoId = '';
-
-    public string $inspectVerdict = 'aprobado';
-
-    public string $inspectNotes = '';
-
-    public bool $inspectPorosity = false;
-
     #[On('open-order-360')]
     public function open(int $orderId, string $tab = 'resumen', ?ChecklistService $checklist = null): void
     {
         $user = $this->currentUser();
         abort_unless($user && $user->activo, 403);
 
-        $order = Order::query()->with('warehouseModel')->findOrFail($orderId);
+        $order = Order::query()->findOrFail($orderId);
         $steps = ($checklist ?? app(ChecklistService::class))->ensureForOrder($order);
 
         $this->resetErrorBag();
@@ -83,9 +55,6 @@ class OrderDrawer360 extends Component
 
         $this->showBlockForm = false;
         $this->blockReason = '';
-        $this->reset(['archivo', 'archivoNotas', 'g1Notes', 'inspectWoId', 'inspectNotes', 'inspectPorosity']);
-        $this->categoria = 'plano';
-        $this->inspectVerdict = 'aprobado';
 
         $this->notesByStep = [];
         foreach ($steps as $step) {
@@ -94,10 +63,6 @@ class OrderDrawer360 extends Component
                 $this->notesByStep[$step->numero] = $step->notas;
             }
         }
-
-        $this->modelZone = (string) ($order->warehouseModel?->zona ?? '');
-        $this->modelRack = (string) ($order->warehouseModel?->estante ?? '');
-        $this->modelShelf = (string) ($order->warehouseModel?->repisa ?? '');
     }
 
     public function close(): void
@@ -217,110 +182,6 @@ class OrderDrawer360 extends Component
             : "Maquinado omitido para {$order->codigo}.");
     }
 
-    public function uploadAttachment(AttachmentService $attachments): void
-    {
-        $user = $this->currentUser();
-        abort_unless($user && $this->orderId !== null, 403);
-        $this->resetErrorBag('archivo');
-
-        if (! $this->archivo instanceof UploadedFile) {
-            $this->addError('archivo', 'Selecciona un archivo PDF o DWG antes de subir.');
-
-            return;
-        }
-
-        try {
-            $attachments->store($this->archivo, Order::class, $this->orderId, $this->categoria, $user, $this->archivoNotas);
-        } catch (ValidationException $e) {
-            $this->setErrorBag($e->validator->errors());
-
-            return;
-        }
-
-        $this->reset(['archivo', 'archivoNotas']);
-        $this->loadedTabs['planos'] = true;
-        $this->dispatch('order-360-updated');
-        $this->dispatch('toast', type: 'success', message: 'Plano o documento guardado correctamente.');
-    }
-
-    public function updateModelLocation(ModelWarehouseService $warehouse): void
-    {
-        $user = $this->currentUser();
-        abort_unless($user && $user->canManageWarehouse() && $this->orderId !== null, 403);
-
-        $order = Order::query()->findOrFail($this->orderId);
-        if (! $order->modelo_almacen_id) {
-            return;
-        }
-
-        $warehouse->registerMovement($order->modelo_almacen_id, [
-            'tipo' => 'traslado',
-            'zona' => $this->modelZone,
-            'estante' => $this->modelRack,
-            'repisa' => $this->modelShelf,
-            'notas' => 'Ubicación actualizada desde Ficha 360°',
-        ], $user);
-
-        $this->loadedTabs['planos'] = true;
-        $this->dispatch('order-360-updated');
-        $this->dispatch('toast', type: 'success', message: 'Ubicación del modelo actualizada en Almacén.');
-    }
-
-    public function approveQualityG1(bool $approved, QualityGateService $quality): void
-    {
-        $user = $this->currentUser();
-        abort_unless($user && $this->orderId !== null, 403);
-        $this->resetErrorBag('g1Notes');
-
-        try {
-            $order = $quality->releaseModel($this->orderId, $approved, $user, $this->g1Notes);
-        } catch (ValidationException $e) {
-            $this->addError('g1Notes', $e->validator->errors()->first());
-
-            return;
-        }
-
-        $this->g1Notes = '';
-        $this->loadedTabs['calidad'] = true;
-        $this->dispatch('order-360-updated');
-        $this->dispatch('toast', type: $approved ? 'success' : 'warn', message: $approved
-            ? "Listo. El pedido {$order->codigo} aprobó Calidad G1 y pasó a Fundición."
-            : "Modelo rechazado en Calidad G1. Ingeniería y Almacén verán la observación.");
-    }
-
-    public function registerInspection(QualityGateService $quality): void
-    {
-        $user = $this->currentUser();
-        abort_unless($user && $this->orderId !== null, 403);
-        $this->resetErrorBag(['inspectWoId', 'inspeccion']);
-
-        if (! is_numeric($this->inspectWoId)) {
-            $this->addError('inspectWoId', 'Elige una orden de trabajo terminada para inspeccionar.');
-
-            return;
-        }
-
-        try {
-            $quality->inspectAndRelease((int) $this->inspectWoId, [
-                'dictamen' => $this->inspectVerdict,
-                'porosidad' => $this->inspectPorosity,
-                'observaciones' => $this->inspectNotes,
-            ], $user, $this->inspectVerdict === 'aprobado');
-        } catch (ValidationException $e) {
-            $this->setErrorBag($e->validator->errors());
-
-            return;
-        }
-
-        $approved = $this->inspectVerdict === 'aprobado';
-        $this->reset(['inspectNotes', 'inspectPorosity']);
-        $this->loadedTabs['calidad'] = true;
-        $this->dispatch('order-360-updated');
-        $this->dispatch('toast', type: $approved ? 'success' : 'warn', message: $approved
-            ? 'Inspección aprobada. El pedido avanzó a Envío.'
-            : 'Inspección registrada como rechazada para corrección.');
-    }
-
     public function render(OrderDrawerQuery $query): View
     {
         $user = $this->currentUser();
@@ -328,13 +189,7 @@ class OrderDrawer360 extends Component
             return view('livewire.shared.order-drawer-360', ['order' => null]);
         }
 
-        $data = $query->build($this->orderId, $this->loadedTabs, $user);
-
-        if ($this->inspectWoId === '' && $data['completedWorkOrders']->isNotEmpty()) {
-            $this->inspectWoId = (string) $data['completedWorkOrders']->first()->id;
-        }
-
-        return view('livewire.shared.order-drawer-360', $data);
+        return view('livewire.shared.order-drawer-360', $query->build($this->orderId, $this->loadedTabs, $user));
     }
 
     private function currentUser(): ?User

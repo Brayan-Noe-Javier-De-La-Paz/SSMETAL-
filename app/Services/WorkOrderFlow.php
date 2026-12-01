@@ -37,18 +37,17 @@ class WorkOrderFlow
             }
             $furnace = null;
             if ($order->tipo_pedido === 'fundicion') {
-                if (empty($data['horno_id'])) {
-                    $this->fail('Selecciona un horno para el pedido de fundición.');
-                }
                 if (! $order->modelo_recibido) {
                     $this->fail('El modelo no está disponible; actualiza el pedido antes de fundir.');
                 }
-                $furnace = Furnace::lockForUpdate()->findOrFail($data['horno_id']);
-                if ($furnace->estado !== 'disponible' || $furnace->activeWorkOrder()->exists()) {
-                    $this->fail('El horno está ocupado o en mantenimiento.');
-                }
-                if ($weight > (float) $furnace->capacidad_kg) {
-                    $this->fail('El peso supera la capacidad del horno. Divide el pedido en coladas.');
+                if (! empty($data['horno_id'])) {
+                    $furnace = Furnace::lockForUpdate()->findOrFail($data['horno_id']);
+                    if ($furnace->estado !== 'disponible' || $furnace->activeWorkOrder()->exists()) {
+                        $this->fail('El horno está ocupado o en mantenimiento.');
+                    }
+                    if ($weight > (float) $furnace->capacidad_kg) {
+                        $this->fail('El peso supera la capacidad del horno. Divide el pedido en coladas.');
+                    }
                 }
             }
             $ot = WorkOrder::create([

@@ -1,6 +1,5 @@
 @php
     use App\Support\Format;
-    use App\Support\Labels;
     use App\Support\Ui\Presets;
 
     $order = $row['order'];
@@ -8,12 +7,20 @@
     $techStep = $row['techStep'];
     $attachments = $row['attachments'];
     $isUploadingHere = $uploadOrderId === $order->id;
+    $techDone = ($techStep?->estado ?? 'pendiente') === 'completado';
 @endphp
 
-<x-ui.card wire:key="eng-order-{{ $order->id }}" variant="solid" class="space-y-4">
+<x-ui.card wire:key="eng-order-{{ $order->id }}" variant="solid" class="space-y-4 {{ $techDone ? 'row-accent-ok' : 'row-accent-ember' }} surface-interactive">
     <div class="flex flex-wrap items-start justify-between gap-2">
         <div class="min-w-0">
-            <div class="text-body font-bold text-slate-50 num">{{ $order->codigo }}</div>
+            <button
+                type="button"
+                title="Ver ficha 360°"
+                x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })"
+                class="text-body font-bold text-slate-50 hover:text-ember-400 num cursor-pointer underline-offset-2 hover:underline text-left"
+            >
+                {{ $order->codigo }}
+            </button>
             <div class="text-meta truncate">
                 {{ $order->purchaseOrder?->company?->codigo ?? Format::EMPTY }} · {{ $order->purchaseOrder?->client?->nombre ?? Format::EMPTY }}
             </div>
@@ -21,13 +28,32 @@
                 {{ $order->product?->nombre ?? Format::EMPTY }} · {{ $order->material?->nombre ?? Format::EMPTY }}
             </div>
         </div>
-        <div class="flex flex-wrap gap-1.5">
+
+        @if ($order->warehouseModel)
+            <x-ui.badge variant="ok" icon="nav.warehouse">
+                {{ $order->warehouseModel->codigo_interno }}
+                @if ($order->warehouseModel->estante || $order->warehouseModel->repisa)
+                    · {{ collect([$order->warehouseModel->estante, $order->warehouseModel->repisa])->filter()->implode('/') }}
+                @endif
+            </x-ui.badge>
+        @else
+            <x-ui.badge variant="warn" icon="state.model_pending">Modelo pendiente en Almacén</x-ui.badge>
+        @endif
+    </div>
+
+    {{-- Estado claro de los 2 pasos de Ingeniería --}}
+    <div class="grid gap-2 sm:grid-cols-2 text-xs">
+        <div class="rounded-xl border border-white/10 bg-white/3 px-3 py-2 flex items-center justify-between gap-2">
+            <span class="text-slate-300 font-medium">Paso A · Dibujo (2)</span>
             <x-ui.badge group="checklist_status" :value="$drawingStep?->estado ?? 'pendiente'" icon="phase.drawing" />
+        </div>
+        <div class="rounded-xl border border-white/10 bg-white/3 px-3 py-2 flex items-center justify-between gap-2">
+            <span class="text-slate-300 font-medium">Paso B · Validación (4)</span>
             <x-ui.badge group="checklist_status" :value="$techStep?->estado ?? 'pendiente'" icon="view.engineering" />
         </div>
     </div>
 
-    {{-- Adjuntos PDF / DWG --}}
+    {{-- Paso A: Adjuntos PDF / DWG --}}
     <div class="rounded-xl bg-white/3 border border-white/10 p-3 space-y-2">
         <div class="flex items-center justify-between gap-2">
             <span class="text-label">Planos y documentación ({{ $attachments->count() }})</span>
@@ -90,7 +116,7 @@
         @endif
     </div>
 
-    {{-- Validación técnica (alimentación, camisa, simulación) --}}
+    {{-- Paso B: Validación técnica --}}
     @if ($canValidate)
         <div class="space-y-2 pt-1 border-t border-white/10">
             <input
@@ -100,18 +126,18 @@
                 class="{{ Presets::cls('field.control') }} text-sm"
             />
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <x-ui.btn size="sm" variant="ghost" icon="misc.rules" wire:click="openChecklist({{ $order->id }})">
-                    Checklist (13)
+                <x-ui.btn size="sm" variant="ghost" icon="misc.rules" x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })">
+                    Ver ficha 360°
                 </x-ui.btn>
                 <div class="flex flex-wrap gap-1.5">
-                    @if ($drawingStep?->estado !== 'completado')
+                    @if (! in_array($drawingStep?->estado, ['completado', 'omitido'], true))
                         <x-ui.btn size="sm" variant="ghost" icon="phase.drawing" wire:click="markStep({{ $order->id }}, 2, 'completado')">
-                            Cerrar Dibujo (2)
+                            Cerrar dibujo
                         </x-ui.btn>
                     @endif
-                    @if ($techStep?->estado !== 'completado')
-                        <x-ui.btn size="sm" variant="ghost" icon="action.check_off" wire:click="markStep({{ $order->id }}, 4, 'completado')">
-                            Validar Ingeniería (4)
+                    @if (! $techDone)
+                        <x-ui.btn size="sm" variant="secondary" icon="action.check_off" wire:click="markStep({{ $order->id }}, 4, 'completado')">
+                            Validar y pasar a Calidad G1
                         </x-ui.btn>
                     @endif
                 </div>
@@ -119,10 +145,9 @@
         </div>
     @else
         <div class="flex justify-end pt-1 border-t border-white/10">
-            <x-ui.btn size="sm" variant="ghost" icon="misc.rules" wire:click="openChecklist({{ $order->id }})">
-                Ver checklist
+            <x-ui.btn size="sm" variant="ghost" icon="misc.rules" x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })">
+                Ver ficha 360°
             </x-ui.btn>
         </div>
     @endif
 </x-ui.card>
-

@@ -23,7 +23,18 @@
     <div class="flex flex-wrap items-start justify-between gap-2">
         <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-                <span class="text-body font-bold text-slate-50 num">{{ $order?->codigo ?? Format::EMPTY }}</span>
+                @if ($order)
+                    <button
+                        type="button"
+                        title="Ver ficha 360°"
+                        x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })"
+                        class="text-body font-bold text-slate-50 hover:text-ember-400 num cursor-pointer underline-offset-2 hover:underline text-left"
+                    >
+                        {{ $order->codigo }}
+                    </button>
+                @else
+                    <span class="text-body font-bold text-slate-50 num">{{ Format::EMPTY }}</span>
+                @endif
                 <x-ui.badge group="melt_slot" :value="$melt->franja" />
             </div>
             <p class="text-meta truncate mt-0.5" title="{{ $order?->product?->nombre }}">
@@ -66,8 +77,8 @@
     @endif
 
     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
-        <x-ui.btn size="sm" variant="ghost" icon="misc.rules" wire:click="openChecklist({{ $item->pedido_id }})">
-            Checklist ({{ $checklistDone }}/13)
+        <x-ui.btn size="sm" variant="ghost" icon="misc.rules" x-on:click="$dispatch('open-order-360', { orderId: {{ $item->pedido_id }} })">
+            Ficha 360° ({{ $checklistDone }}/13)
         </x-ui.btn>
 
         @if ($canOperate)

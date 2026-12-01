@@ -13,7 +13,9 @@ use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\User;
 use App\Models\WorkOrder;
+use App\Services\Engineering\AttachmentService;
 use App\Services\Floor\ChecklistService;
+use App\Services\Quality\QualityGateService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -105,11 +107,13 @@ class OrderDrawer360Test extends TestCase
             ->call('selectTab', 'planos')
             ->assertSet('loadedTabs.planos', true)
             ->assertSee('Aún no hay planos cargados para este pedido')
+            ->assertSee('Ir a Ingeniería')
             ->call('selectTab', 'ots')
             ->assertSet('loadedTabs.ots', true)
             ->assertSee('Este pedido todavía no tiene órdenes de trabajo')
             ->call('selectTab', 'calidad')
             ->assertSet('loadedTabs.calidad', true)
+            ->assertSee('Ir a Calidad')
             ->set('blockReason', 'Esperando material')
             ->call('applyBlock')
             ->assertHasNoErrors()
@@ -131,7 +135,7 @@ class OrderDrawer360Test extends TestCase
         $this->assertSame('completado', $order->checklistSteps()->where('numero', 1)->value('estado'));
     }
 
-    public function test_drawer_supports_pdf_upload_quality_inspection_and_triggers_on_main_views(): void
+    public function test_drawer_shows_engineering_and_quality_records_read_only_and_triggers_on_views(): void
     {
         Storage::fake('local');
         $eng = $this->user('ingenieria');
@@ -154,28 +158,39 @@ class OrderDrawer360Test extends TestCase
             'terminado_en' => now(),
         ]);
 
-        app(ChecklistService::class)->ensureForOrder($order);
+        $checklist = app(ChecklistService::class);
+        $checklist->ensureForOrder($order);
+        $checklist->updateStep($order->id, 1, 'completado', $master);
+        $checklist->updateStep($order->id, 2, 'completado', $eng);
+        $checklist->updateStep($order->id, 3, 'completado', $master);
+        $checklist->updateStep($order->id, 4, 'completado', $eng);
 
-        $this->actingAs($eng);
-        Livewire::test(OrderDrawer360::class)
-            ->call('open', $order->id, 'planos')
-            ->set('archivo', UploadedFile::fake()->create('plano_360.pdf', 120, 'application/pdf'))
-            ->call('uploadAttachment')
-            ->assertHasNoErrors()
-            ->assertSee('plano_360.pdf');
+        app(AttachmentService::class)->store(
+            UploadedFile::fake()->create('plano_360.pdf', 120, 'application/pdf'),
+            Order::class,
+            $order->id,
+            'plano',
+            $eng,
+        );
+
+        app(QualityGateService::class)->inspectAndRelease(
+            $wo->id,
+            ['dictamen' => 'aprobado', 'observaciones' => 'Lote aprobado 360'],
+            $quality,
+            true,
+        );
 
         $this->actingAs($quality);
         Livewire::test(OrderDrawer360::class)
-            ->call('open', $order->id, 'calidad')
-            ->call('approveQualityG1', true)
-            ->set('inspectWoId', (string) $wo->id)
-            ->set('inspectVerdict', 'aprobado')
-            ->set('inspectNotes', 'Lote aprobado 360')
-            ->call('registerInspection')
+            ->call('open', $order->id, 'planos')
+            ->assertSee('plano_360.pdf')
+            ->call('selectTab', 'calidad')
+            ->assertSee('SSMF-OTI-2026-00966')
+            ->assertSee('Lote aprobado 360')
+            ->call('executeNextAction')
             ->assertHasNoErrors();
 
         $this->assertSame('completado', $order->checklistSteps()->where('numero', 5)->value('estado'));
-        $this->assertSame('completado', $order->checklistSteps()->where('numero', 12)->value('estado'));
 
         // Verificar disparadores en Backlog, Producción hoy y Reportes
         $this->actingAs($master);
@@ -184,4 +199,3 @@ class OrderDrawer360Test extends TestCase
         $this->get(route('reports.index'))->assertOk()->assertSee('Ver ficha 360°');
     }
 }
-

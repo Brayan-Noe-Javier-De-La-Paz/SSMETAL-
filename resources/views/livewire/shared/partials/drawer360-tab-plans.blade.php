@@ -1,7 +1,5 @@
 @php
-    use App\Support\Format;
     use App\Support\Labels;
-    use App\Support\Ui\Presets;
 
     $model = $order->warehouseModel;
 @endphp
@@ -19,72 +17,39 @@
                         <span>{{ collect([$model->zona, $model->estante, $model->repisa])->filter()->implode(' / ') ?: 'Sin ubicación asignada' }}</span>
                     </div>
                 @else
-                    <p class="text-sm text-slate-300 mt-1">Este pedido aún no tiene un modelo físico vinculado en Almacén.</p>
+                    <p class="text-sm text-slate-300 mt-1">Este pedido aún no tiene un modelo físico asignado en Almacén.</p>
                 @endif
             </div>
-            @if ($model)
-                <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                @if ($model)
                     <x-ui.badge group="model_status" :value="$model->estado" />
                     <x-ui.btn size="sm" variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.model-receipt', $model)">PDF</x-ui.btn>
-                </div>
-            @else
-                <x-ui.btn size="sm" variant="secondary" icon="nav.warehouse" :href="route('warehouse.models')">Ir a Almacén</x-ui.btn>
-            @endif
-        </div>
-
-        @if ($model && $canManageWarehouse)
-            <div class="grid gap-2 sm:grid-cols-4 items-end pt-2 border-t border-white/10">
-                <x-ui.field name="modelZone" label="Zona" wire:model.blur="modelZone" placeholder="Nave A" />
-                <x-ui.field name="modelRack" label="Estante" wire:model.blur="modelRack" placeholder="E-04" />
-                <x-ui.field name="modelShelf" label="Repisa" wire:model.blur="modelShelf" placeholder="R-02" />
-                <x-ui.btn size="sm" variant="secondary" icon="action.save" wire:click="updateModelLocation">Actualizar ubicación</x-ui.btn>
+                @endif
+                <x-ui.btn size="sm" variant="secondary" icon="nav.warehouse" :href="route('warehouse.models', ['vista' => $model ? 'modelos' : 'pendientes'])">
+                    Ir a Almacén →
+                </x-ui.btn>
             </div>
-        @endif
+        </div>
     </div>
 
     {{-- Planos PDF / DWG --}}
-    <div class="rounded-xl border border-white/10 bg-white/4 p-4 space-y-3" x-data="{ showUpload: false }">
+    <div class="rounded-xl border border-white/10 bg-white/4 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="text-label">Planos y archivos técnicos ({{ $attachments->count() }})</div>
-            @if ($canUploadDocs)
-                <x-ui.btn size="sm" variant="secondary" icon="action.upload_file" x-on:click="showUpload = !showUpload">
-                    Subir plano PDF/DWG
-                </x-ui.btn>
-            @endif
+            <x-ui.btn size="sm" variant="secondary" icon="nav.engineering" :href="route('engineering.index', ['q' => $order->codigo])">
+                Ir a Ingeniería →
+            </x-ui.btn>
         </div>
-
-        @if ($canUploadDocs)
-            <div x-show="showUpload" x-cloak x-transition class="rounded-xl border border-ember-500/30 bg-white/4 p-3 space-y-3">
-                <div class="grid gap-3 sm:grid-cols-2">
-                    <div>
-                        <label class="{{ Presets::get('field.label') }}">Archivo (.pdf o .dwg)</label>
-                        <input type="file" accept=".pdf,.dwg" wire:model="archivo" class="{{ Presets::cls('field.control') }} py-2 text-xs" />
-                        @error('archivo')
-                            <p class="{{ Presets::get('field.error') }}" role="alert">{{ $message }}</p>
-                        @enderror
-                    </div>
-                    <x-ui.field name="categoria" label="Categoría" :options="$categoryOptions" wire:model="categoria" />
-                </div>
-                <div class="flex flex-col sm:flex-row gap-2 items-end">
-                    <div class="flex-1 w-full">
-                        <x-ui.field name="archivoNotas" label="Nota del plano (opcional)" wire:model="archivoNotas" placeholder="Ej. Revisión B con tolerancias…" />
-                    </div>
-                    <x-ui.btn size="sm" variant="primary" icon="action.save" wire:click="uploadAttachment">Guardar archivo</x-ui.btn>
-                </div>
-            </div>
-        @endif
 
         @if ($attachments->isEmpty())
             <x-ui.empty
                 icon="field.attachment"
                 title="Aún no hay planos cargados para este pedido"
-                hint="Cuando Ingeniería o Almacén suban planos PDF o DWG aparecerán aquí listos para descargar."
+                hint="Los planos PDF o DWG y su validación técnica se gestionan directamente en Ingeniería."
             >
-                @if ($canUploadDocs)
-                    <x-ui.btn size="sm" variant="secondary" icon="action.upload_file" x-on:click="showUpload = true">
-                        Subir primer plano
-                    </x-ui.btn>
-                @endif
+                <x-ui.btn size="sm" variant="secondary" icon="nav.engineering" :href="route('engineering.index', ['q' => $order->codigo])">
+                    Abrir en Ingeniería
+                </x-ui.btn>
             </x-ui.empty>
         @else
             <ul class="space-y-2">
@@ -106,4 +71,3 @@
         @endif
     </div>
 </div>
-

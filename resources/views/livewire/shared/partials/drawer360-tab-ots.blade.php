@@ -37,7 +37,7 @@
                         </div>
                         <span class="text-meta num">
                             {{ $order->tipo_pedido === 'modelo' ? Format::pieces($wo->cantidad) : Format::kg($wo->peso_kg, 0) }}
-                            · {{ $wo->furnace?->nombre ?? 'Sin horno' }}
+                            · {{ $wo->furnace?->nombre ?? ($order->tipo_pedido === 'modelo' ? 'Sin horno' : 'Horno por programar en Fusiones') }}
                         </span>
                     </div>
                     <x-ui.progress :value="$wo->avance" :label="'Avance de ' . $wo->codigo" />

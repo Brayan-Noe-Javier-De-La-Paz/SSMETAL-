@@ -155,6 +155,26 @@ class WarehouseEngineeringQualityTest extends TestCase
 
         $this->assertSame('completado', $order->checklistSteps()->where('numero', 13)->value('estado'));
         $this->assertSame('terminado', $order->fresh()->processStatus->codigo);
+
+        // Pedido pendiente sin modelo: Almacén lo vincula desde la bandeja 'pendientes'
+        $pendingOrder = $this->makeOrder();
+        $this->assertFalse($pendingOrder->modelo_recibido);
+
+        Livewire::test(ModelsCatalog::class, ['tab' => 'pendientes'])
+            ->assertSee($pendingOrder->codigo)
+            ->set("selectedModelByOrder.{$pendingOrder->id}", (string) $model->id)
+            ->call('linkModelToOrder', $pendingOrder->id)
+            ->assertHasNoErrors()
+            ->assertDispatched('order-360-updated');
+
+        $pendingOrder->refresh();
+        $this->assertTrue($pendingOrder->modelo_recibido);
+        $this->assertSame($model->id, $pendingOrder->modelo_almacen_id);
+        $this->assertSame('completado', $pendingOrder->checklistSteps()->where('numero', 3)->value('estado'));
+        $this->assertDatabaseHas('bitacora_sistema', [
+            'accion' => 'almacen.modelo_vinculado',
+            'entidad_id' => $pendingOrder->id,
+        ]);
     }
 
     public function test_engineering_uploads_pdf_and_dwg_rejects_invalid_extensions_and_validates_steps(): void
