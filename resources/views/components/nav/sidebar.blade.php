@@ -186,14 +186,14 @@
     x-show="mobileMenu"
     x-cloak
     x-on:keydown.escape.window="mobileMenu = false"
-    class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] glass-modal border-r border-white/10 flex flex-col lg:hidden no-print"
+    class="fixed inset-y-0 left-0 z-50 w-80 max-w-[85vw] glass-modal border-r border-white/10 flex flex-col lg:hidden no-print"
     aria-label="Navegación principal móvil"
 >
     <div class="flex items-center justify-between gap-3 px-4 h-16 border-b border-white/10 shrink-0">
-        <a href="{{ route('backlog') }}" class="flex items-center gap-3 min-w-0">
-            <img src="{{ asset('Imagenes/Logo.png') }}" alt="SS Metal Foundry" class="h-9 w-auto object-contain shrink-0">
+        <a href="{{ route('backlog') }}" class="flex items-center gap-3 min-w-0" title="SS Metal Foundry / Steel Fused Solutions">
+            <img src="{{ asset('Imagenes/Logo.png') }}" alt="SS Metal Foundry" class="h-8 w-auto object-contain shrink-0">
             <div class="min-w-0">
-                <div class="text-sm font-bold tracking-wide text-slate-50 truncate">SSMF <span class="text-fire-500">/</span> SFS</div>
+                <div class="text-sm font-bold tracking-wide text-slate-50 whitespace-nowrap">SSMF <span class="text-fire-500">/</span> SFS</div>
                 <div class="text-meta truncate">Control de producción</div>
             </div>
         </a>
@@ -207,10 +207,10 @@
         </button>
     </div>
 
-    <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+    <nav class="flex-1 overflow-y-auto px-3.5 py-5 space-y-6">
         @foreach ($sections as $section)
-            <div class="space-y-1">
-                <div class="px-3 text-label">{{ $section['title'] }}</div>
+            <div class="space-y-1.5">
+                <div class="px-3 pb-1 text-label">{{ $section['title'] }}</div>
                 @foreach ($section['items'] as $item)
                     <a
                         href="{{ $item['href'] }}"
@@ -228,15 +228,18 @@
 
 {{-- Sidebar escritorio (lg+) --}}
 <aside
-    :class="collapsed ? 'w-20' : 'w-64'"
+    :class="collapsed ? 'w-20' : 'w-72 xl:w-80'"
     class="hidden lg:flex flex-col sticky top-0 h-dvh glass-3 border-r border-white/10 shrink-0 transition-[width] duration-200 z-30 no-print"
     aria-label="Navegación principal"
 >
-    <div class="flex items-center justify-between gap-2 px-3 h-16 border-b border-white/10 shrink-0">
-        <a href="{{ route('backlog') }}" class="flex items-center gap-3 min-w-0">
-            <img src="{{ asset('Imagenes/Logo.png') }}" alt="SS Metal Foundry" class="h-9 w-auto object-contain shrink-0">
-            <div x-show="!collapsed" class="min-w-0">
-                <div class="text-sm font-bold tracking-wide text-slate-50 truncate">SSMF <span class="text-fire-500">/</span> SFS</div>
+    <div
+        class="flex items-center gap-2 h-16 border-b border-white/10 shrink-0"
+        :class="collapsed ? 'justify-center px-2' : 'justify-between px-4'"
+    >
+        <a x-show="!collapsed" href="{{ route('backlog') }}" class="flex items-center gap-2.5 xl:gap-3 min-w-0" title="SS Metal Foundry / Steel Fused Solutions">
+            <img src="{{ asset('Imagenes/Logo.png') }}" alt="SS Metal Foundry" class="h-7 xl:h-8 w-auto object-contain shrink-0">
+            <div class="min-w-0">
+                <div class="text-sm font-bold tracking-wide text-slate-50 whitespace-nowrap">SSMF <span class="text-fire-500">/</span> SFS</div>
                 <div class="text-meta truncate">Control de producción</div>
             </div>
         </a>
@@ -252,10 +255,10 @@
         </button>
     </div>
 
-    <nav class="flex-1 overflow-y-auto px-2.5 py-4 space-y-5">
+    <nav class="flex-1 overflow-y-auto px-3 py-5 space-y-6">
         @foreach ($sections as $section)
-            <div class="space-y-1">
-                <div x-show="!collapsed" class="px-3 text-label">{{ $section['title'] }}</div>
+            <div class="space-y-1.5">
+                <div x-show="!collapsed" class="px-3 pb-1 text-label">{{ $section['title'] }}</div>
                 @foreach ($section['items'] as $item)
                     <a
                         href="{{ $item['href'] }}"

@@ -105,7 +105,14 @@ class DashboardTest extends TestCase
             ->get(route('dashboard.operations'))
             ->assertOk()
             ->assertSee('Dashboard ejecutivo')
-            ->assertSee('Producción hoy');
+            ->assertSee('Producción hoy')
+            ->assertSee('w-72 xl:w-80', false);
+
+        $this->actingAs($this->user('direccion'))
+            ->get(route('dashboard.executive'))
+            ->assertOk()
+            ->assertSee('Dashboard ejecutivo')
+            ->assertSee('<svg', false);
 
         $this->actingAs($this->user('operador'))
             ->get(route('dashboard.operations'))
