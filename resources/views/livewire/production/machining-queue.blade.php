@@ -1,0 +1,125 @@
+@php
+    use App\Support\Format;
+    use App\Support\Ui\Presets;
+@endphp
+
+<div class="space-y-5">
+    <x-ui.page>
+        <x-ui.page-header
+            title="Bandeja de Maquinados"
+            eyebrow="Etapa 11 opcional"
+            icon="view.machining"
+            subtitle="Piezas marcadas para maquinado previo a inspección final de Calidad"
+        >
+            <x-ui.btn variant="ghost" icon="nav.molding" :href="route('floor.board')">
+                Ir a Piso
+            </x-ui.btn>
+        </x-ui.page-header>
+
+        <section class="grid grid-cols-2 gap-4 max-w-xl">
+            <x-ui.kpi
+                label="Pendientes / En curso"
+                icon="phase.machining"
+                :value="Format::number($openCount)"
+                hint="Requieren maquinado"
+            />
+            <x-ui.kpi
+                label="Maquinados cerrados"
+                icon="state.done"
+                :value="Format::number($doneCount)"
+                hint="Enviados a Calidad"
+            />
+        </section>
+
+        <x-ui.card variant="flat">
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div class="min-w-0">
+                    <label for="f-machining-status" class="{{ Presets::get('field.label') }}">Estado en bandeja</label>
+                    <select id="f-machining-status" wire:model.live="statusFilter" class="{{ Presets::cls('field.control') }}">
+                        <option value="open">Pendientes y en curso</option>
+                        <option value="done">Completados</option>
+                        <option value="all">Todos</option>
+                    </select>
+                </div>
+                <x-ui.field
+                    name="search"
+                    label="Buscar folio, cliente o producto"
+                    wire:model.live.debounce.300ms="search"
+                    placeholder="Ej. SSMF-PF…"
+                />
+            </div>
+        </x-ui.card>
+
+        @if ($rows === [])
+            <x-ui.empty
+                icon="view.machining"
+                title="Sin pedidos en bandeja de Maquinados"
+                hint="Los pedidos confirmados con maquinado en el checklist de 13 etapas aparecerán aquí."
+            />
+        @else
+            <div class="grid gap-4 md:grid-cols-2">
+                @foreach ($rows as $row)
+                    @php
+                        $order = $row['order'];
+                        $status = $row['status'];
+                    @endphp
+                    <x-ui.card wire:key="machining-row-{{ $order->id }}" variant="solid" class="space-y-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-body font-bold text-slate-50 num">{{ $order->codigo }}</div>
+                                <div class="text-meta truncate">
+                                    {{ $order->purchaseOrder?->company?->codigo ?? Format::EMPTY }} · {{ $order->purchaseOrder?->client?->nombre ?? Format::EMPTY }}
+                                </div>
+                                <div class="text-sm text-slate-300 truncate">{{ $order->product?->nombre ?? Format::EMPTY }}</div>
+                            </div>
+                            <x-ui.badge group="checklist_status" :value="$status" />
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-meta border-t border-white/10 pt-2">
+                            <span>Material: <strong class="text-slate-200">{{ $order->material?->nombre ?? Format::EMPTY }}</strong></span>
+                            <span class="num">Cantidad: <strong class="text-slate-100">{{ Format::pieces($order->cantidad) }}</strong></span>
+                        </div>
+
+                        @if ($canMachine && $status !== 'completado')
+                            <div class="space-y-2 pt-1">
+                                <input
+                                    type="text"
+                                    wire:model.blur="notesByOrder.{{ $order->id }}"
+                                    placeholder="Observación técnica o medidas de maquinado…"
+                                    class="{{ Presets::cls('field.control') }} text-sm"
+                                />
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <x-ui.btn size="sm" variant="ghost" icon="misc.rules" wire:click="openChecklist({{ $order->id }})">
+                                        Checklist (13)
+                                    </x-ui.btn>
+                                    <div class="flex flex-wrap gap-1.5">
+                                        @if ($status !== 'en_curso')
+                                            <x-ui.btn size="sm" variant="ghost" wire:click="startMachining({{ $order->id }})">
+                                                Iniciar
+                                            </x-ui.btn>
+                                        @endif
+                                        <x-ui.btn size="sm" variant="ghost" icon="action.check_off" wire:click="completeMachining({{ $order->id }})">
+                                            Cerrar maquinado
+                                        </x-ui.btn>
+                                    </div>
+                                </div>
+                            </div>
+                        @else
+                            <div class="flex items-center justify-between gap-2 pt-1">
+                                <span class="text-meta truncate">{{ $row['step']?->notas ?: 'Sin observaciones' }}</span>
+                                <x-ui.btn size="sm" variant="ghost" icon="misc.rules" wire:click="openChecklist({{ $order->id }})">
+                                    Ver checklist
+                                </x-ui.btn>
+                            </div>
+                        @endif
+                    </x-ui.card>
+                @endforeach
+            </div>
+        @endif
+    </x-ui.page>
+
+    @if ($checklistOrderId)
+        <livewire:production.order-checklist-drawer :order-id="$checklistOrderId" :key="'chk-mach-' . $checklistOrderId" />
+    @endif
+</div>
+

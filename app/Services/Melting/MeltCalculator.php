@@ -87,4 +87,3 @@ class MeltCalculator
         return max(0, ($endH * 60 + $endM) - ($startH * 60 + $startM));
     }
 }
-

@@ -11,6 +11,8 @@ use App\Http\Controllers\WorkOrderController;
 use App\Http\Middleware\ActiveUser;
 use App\Livewire\Dashboard\ExecutiveDashboard;
 use App\Livewire\Dashboard\OperationsDashboard;
+use App\Livewire\Production\FloorBoard;
+use App\Livewire\Production\MachiningQueue;
 use App\Livewire\Production\MeltingPlanner;
 use Illuminate\Support\Facades\Route;
 
@@ -24,6 +26,8 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/dashboard/ejecutivo', ExecutiveDashboard::class)->name('dashboard.executive');
     Route::get('/dashboard/produccion', OperationsDashboard::class)->name('dashboard.operations');
     Route::get('/fusiones', MeltingPlanner::class)->name('melts.planner');
+    Route::get('/piso', FloorBoard::class)->name('floor.board');
+    Route::get('/maquinados', MachiningQueue::class)->name('machining.queue');
     Route::get('/backlog', [BacklogController::class, 'index'])->name('backlog');
     Route::get('/pedidos/nuevo', [BacklogController::class, 'create'])->name('orders.create');
     Route::post('/pedidos', [BacklogController::class, 'store'])->name('orders.store');

@@ -55,6 +55,20 @@
                     'icon' => 'nav.melting_planner',
                 ],
                 [
+                    'label' => 'Moldeo y Vaciado',
+                    'route' => 'floor.board',
+                    'href' => route('floor.board'),
+                    'active' => request()->routeIs('floor.*'),
+                    'icon' => 'nav.molding',
+                ],
+                [
+                    'label' => 'Maquinados',
+                    'route' => 'machining.queue',
+                    'href' => route('machining.queue'),
+                    'active' => request()->routeIs('machining.*'),
+                    'icon' => 'nav.machining',
+                ],
+                [
                     'label' => 'Proceso de fundición',
                     'route' => 'process',
                     'href' => route('process'),

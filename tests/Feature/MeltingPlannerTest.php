@@ -35,8 +35,8 @@ class MeltingPlannerTest extends TestCase
     private function user(string $perfil): User
     {
         return User::create([
-            'nombre' => 'Usuario ' . ucfirst($perfil),
-            'usuario' => 'fus_' . $perfil . '_' . uniqid(),
+            'nombre' => 'Usuario '.ucfirst($perfil),
+            'usuario' => 'fus_'.$perfil.'_'.uniqid(),
             'correo' => null,
             'contrasena' => 'Clave-segura-2026',
             'perfil' => $perfil,
@@ -49,7 +49,7 @@ class MeltingPlannerTest extends TestCase
         $client = Client::create(['nombre' => uniqid('Cliente ')]);
         $product = Product::create([
             'codigo_interno' => uniqid('PROD-'),
-            'nombre' => 'Pieza ' . uniqid(),
+            'nombre' => 'Pieza '.uniqid(),
             'material_id' => $material->id,
             'peso_unitario_kg' => $unitWeightKg,
         ]);
@@ -262,4 +262,3 @@ class MeltingPlannerTest extends TestCase
         $this->assertGreaterThanOrEqual(2, AuditLog::where('entidad', 'fusiones')->count());
     }
 }
-

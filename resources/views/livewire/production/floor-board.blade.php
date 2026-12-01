@@ -1,0 +1,138 @@
+@php
+    use App\Support\Format;
+    use App\Support\Ui\Presets;
+@endphp
+
+<div class="space-y-5">
+    <x-ui.page>
+        <x-ui.page-header
+            title="Piso · Moldeo y Vaciado"
+            eyebrow="Operación táctil"
+            icon="nav.molding"
+            subtitle="Tachado independiente de piezas moldeadas y vaciadas por fusión programada"
+        >
+            <x-ui.btn variant="ghost" icon="nav.melting_planner" :href="route('melts.planner')">
+                Armador de fusiones
+            </x-ui.btn>
+            @if ($canOperate)
+                <x-ui.btn variant="primary" icon="view.work_order_new" :href="route('work-orders.create')">
+                    Alta de OT
+                </x-ui.btn>
+            @endif
+        </x-ui.page-header>
+
+        @if ($errors->any())
+            <div class="rounded-xl bg-bad/15 border border-bad/35 px-4 py-3 text-sm text-bad space-y-1" role="alert">
+                @foreach ($errors->all() as $error)
+                    <p>{{ $error }}</p>
+                @endforeach
+            </div>
+        @endif
+
+        {{-- KPIs del piso --}}
+        <section class="grid grid-cols-2 xl:grid-cols-4 gap-4">
+            <x-ui.kpi
+                label="Partidas en agenda"
+                icon="nav.orders"
+                :value="Format::number($kpis['active_items'])"
+                :hint="Format::number($kpis['programmed']) . ' pzas programadas'"
+            />
+            <x-ui.kpi
+                label="Piezas moldeadas"
+                icon="nav.molding"
+                :value="Format::number($kpis['molded'])"
+                :hint="'De ' . Format::number($kpis['programmed']) . ' pzas'"
+            />
+            <x-ui.kpi
+                label="Listas para vaciar"
+                icon="phase.prepared"
+                :value="Format::number($kpis['ready_to_pour'])"
+                hint="Moldeadas sin vaciar"
+            />
+            <x-ui.kpi
+                label="Piezas vaciadas"
+                icon="nav.pouring"
+                :value="Format::number($kpis['poured'])"
+                hint="Descontadas del backlog"
+            />
+        </section>
+
+        {{-- Selector Moldeo / Vaciado y filtros --}}
+        <x-ui.card variant="flat">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                <div class="{{ Presets::get('tabs.list') }}" role="tablist">
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected="{{ $tab === 'moldeo' ? 'true' : 'false' }}"
+                        wire:click="setTab('moldeo')"
+                        class="{{ Presets::get('tabs.tab') }} {{ $tab === 'moldeo' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
+                    >
+                        <x-ui.icon name="nav.molding" size="sm" />
+                        <span>Moldeo (tachado)</span>
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected="{{ $tab === 'vaciado' ? 'true' : 'false' }}"
+                        wire:click="setTab('vaciado')"
+                        class="{{ Presets::get('tabs.tab') }} {{ $tab === 'vaciado' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
+                    >
+                        <x-ui.icon name="nav.pouring" size="sm" />
+                        <span>Vaciado (tachado)</span>
+                    </button>
+                </div>
+
+                <div class="grid gap-3 sm:grid-cols-2 flex-1 lg:max-w-xl">
+                    <div class="min-w-0">
+                        <label for="f-scope" class="{{ Presets::get('field.label') }}">Periodo</label>
+                        <select id="f-scope" wire:model.live="scope" class="{{ Presets::cls('field.control') }}">
+                            <option value="today">Solo hoy</option>
+                            <option value="week">Esta semana</option>
+                            <option value="all">Todas las programadas</option>
+                        </select>
+                    </div>
+                    <x-ui.field
+                        name="search"
+                        label="Buscar pedido, fusión o pieza"
+                        wire:model.live.debounce.300ms="search"
+                        placeholder="Ej. FUS-2026 o impulsor…"
+                    />
+                </div>
+            </div>
+        </x-ui.card>
+
+        @if ($items->isEmpty())
+            <x-ui.empty
+                icon="nav.molding"
+                title="Sin partidas programadas en este rango"
+                hint="Programa fusiones en el Armador de fusiones o amplía el periodo de filtro."
+            />
+        @else
+            <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                @foreach ($items as $item)
+                    @include('livewire.production.partials.floor-item-card', [
+                        'item' => $item,
+                        'tab' => $tab,
+                        'canOperate' => $canOperate,
+                    ])
+                @endforeach
+            </div>
+        @endif
+    </x-ui.page>
+
+    <div x-on:confirmed-same-day-molding-warning.window="$wire.confirmSameDayMolding($event.detail.reason)">
+        <x-ui.confirm-warning
+            name="same-day-molding-warning"
+            title="Regla de moldeo: mismo día"
+            message="No moldear hoy lo que se vacía hoy. Esta partida está programada para vaciarse el día de hoy; confirma únicamente si existe una urgencia operativa."
+            confirmLabel="Autorizar moldeo hoy"
+            reasonPlaceholder="Ej. Urgencia autorizada por Producción; molde listo antes de colada…"
+        />
+    </div>
+
+    @if ($checklistOrderId)
+        <livewire:production.order-checklist-drawer :order-id="$checklistOrderId" :key="'chk-floor-' . $checklistOrderId" />
+    @endif
+</div>
+

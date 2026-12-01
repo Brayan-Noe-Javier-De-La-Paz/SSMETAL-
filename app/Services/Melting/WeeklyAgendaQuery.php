@@ -36,7 +36,7 @@ class WeeklyAgendaQuery
                 'items.order.product:id,nombre',
             ])
             ->whereBetween('fecha', [$start->toDateString(), $end->toDateString()])
-            ->when($materialId, fn($q) => $q->where('material_id', $materialId))
+            ->when($materialId, fn ($q) => $q->where('material_id', $materialId))
             ->orderBy('fecha')
             ->orderBy('hora_inicio')
             ->get();
@@ -47,7 +47,7 @@ class WeeklyAgendaQuery
             $meltsByDate[$melt->fecha->toDateString()][] = $melt;
         }
 
-        $hasSundayMelts = !empty($meltsByDate[$end->toDateString()]);
+        $hasSundayMelts = ! empty($meltsByDate[$end->toDateString()]);
         $dayCount = $hasSundayMelts ? 7 : 6;
         $workdaySlots = config('foundry.workday_slots', []);
         $todayStr = today()->toDateString();
@@ -64,7 +64,7 @@ class WeeklyAgendaQuery
             $dateStr = $day->toDateString();
             $dayMelts = array_values(array_filter(
                 $meltsByDate[$dateStr] ?? [],
-                fn(Melt $m): bool => $m->estado !== 'cancelada',
+                fn (Melt $m): bool => $m->estado !== 'cancelada',
             ));
 
             $dayKg = 0.0;
@@ -81,7 +81,7 @@ class WeeklyAgendaQuery
 
             $freeSlots = [];
             foreach ($workdaySlots as $slot) {
-                if (!$this->overlapsDayMelts($dayMelts, $slot['start'], $slot['end'])) {
+                if (! $this->overlapsDayMelts($dayMelts, $slot['start'], $slot['end'])) {
                     $freeSlots[] = $slot;
                     $freeSlotsCount++;
                 }
@@ -90,7 +90,7 @@ class WeeklyAgendaQuery
             $days[] = [
                 'date' => $dateStr,
                 'day_name' => self::DAY_NAMES[(int) $day->isoWeekday()],
-                'day_label' => $day->format('d') . ' ' . self::MONTHS[(int) $day->format('n') - 1],
+                'day_label' => $day->format('d').' '.self::MONTHS[(int) $day->format('n') - 1],
                 'is_today' => $dateStr === $todayStr,
                 'melts' => $dayMelts,
                 'free_slots' => $freeSlots,
@@ -114,7 +114,7 @@ class WeeklyAgendaQuery
     /** @return array<int, array<string, mixed>> */
     public function pendingCandidates(?int $materialId = null, string $search = ''): array
     {
-        $like = trim($search) !== '' ? '%' . trim($search) . '%' : null;
+        $like = trim($search) !== '' ? '%'.trim($search).'%' : null;
 
         $orders = Order::query()
             ->with([
@@ -126,12 +126,12 @@ class WeeklyAgendaQuery
             ->where('tipo_pedido', 'fundicion')
             ->where('peso_por_fundir_kg', '>', 0)
             ->where('cantidad_pendiente', '>', 0)
-            ->when($materialId, fn($q) => $q->where('material_id', $materialId))
+            ->when($materialId, fn ($q) => $q->where('material_id', $materialId))
             ->when($like, function ($q) use ($like): void {
                 $q->where(function ($sub) use ($like): void {
                     $sub->where('codigo', 'like', $like)
-                        ->orWhereHas('product', fn($p) => $p->where('nombre', 'like', $like))
-                        ->orWhereHas('purchaseOrder.client', fn($c) => $c->where('nombre', 'like', $like));
+                        ->orWhereHas('product', fn ($p) => $p->where('nombre', 'like', $like))
+                        ->orWhereHas('purchaseOrder.client', fn ($c) => $c->where('nombre', 'like', $like));
                 });
             })
             ->orderBy('creado_en')
@@ -165,11 +165,11 @@ class WeeklyAgendaQuery
             $candidates[] = [
                 'order_id' => $order->id,
                 'codigo' => $order->codigo,
-                'company_code' => $order->purchaseOrder?->company?->codigo ?? Format::EMPTY ,
-                'client_name' => $order->purchaseOrder?->client?->nombre ?? Format::EMPTY ,
-                'product_name' => $order->product?->nombre ?? Format::EMPTY ,
+                'company_code' => $order->purchaseOrder?->company?->codigo ?? Format::EMPTY,
+                'client_name' => $order->purchaseOrder?->client?->nombre ?? Format::EMPTY,
+                'product_name' => $order->product?->nombre ?? Format::EMPTY,
                 'material_id' => (int) $order->material_id,
-                'material_name' => $order->material?->nombre ?? Format::EMPTY ,
+                'material_name' => $order->material?->nombre ?? Format::EMPTY,
                 'pending_pieces' => (int) $order->cantidad_pendiente,
                 'committed_pieces' => $committed,
                 'available_pieces' => $availablePieces,

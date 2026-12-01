@@ -309,4 +309,3 @@ class MeltingPlanner extends Component
         return $user;
     }
 }
-

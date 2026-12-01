@@ -17,9 +17,7 @@ use Illuminate\Validation\ValidationException;
 
 class MeltPlannerService
 {
-    public function __construct(private readonly MeltCalculator $calculator)
-    {
-    }
+    public function __construct(private readonly MeltCalculator $calculator) {}
 
     /** @param array<string, mixed> $payload */
     public function schedule(array $payload, User $user): Melt
@@ -92,7 +90,7 @@ class MeltPlannerService
                 $order = $orders[(int) $row['pedido_id']];
                 $pieces = (int) $row['piezas_programadas'];
                 $unitKg = (float) $order->peso_unitario_kg;
-                $moldingDate = !empty($row['fecha_moldeo']) ? (string) $row['fecha_moldeo'] : null;
+                $moldingDate = ! empty($row['fecha_moldeo']) ? (string) $row['fecha_moldeo'] : null;
                 $sameDay = $moldingDate !== null && $moldingDate === $data['fecha'];
                 $activeWoId = WorkOrder::query()
                     ->where('pedido_id', $order->id)
@@ -164,7 +162,7 @@ class MeltPlannerService
             $updates = ['estado' => $status];
             if ($reason !== null && trim($reason) !== '') {
                 $note = trim((string) $melt->notas);
-                $updates['notas'] = $note !== '' ? $note . ' | ' . trim($reason) : trim($reason);
+                $updates['notas'] = $note !== '' ? $note.' | '.trim($reason) : trim($reason);
             }
 
             $melt->update($updates);
@@ -231,7 +229,7 @@ class MeltPlannerService
             ->where('estado', '!=', 'cancelada')
             ->where('hora_inicio', '<', $end)
             ->where('hora_fin', '>', $start)
-            ->whereHas('furnaces', fn($q) => $q->whereIn('hornos.id', $ids))
+            ->whereHas('furnaces', fn ($q) => $q->whereIn('hornos.id', $ids))
             ->first();
 
         if ($overlap) {
@@ -249,7 +247,7 @@ class MeltPlannerService
      */
     private function lockAndValidateOrders(array $items, ?int $expectedMaterialId): array
     {
-        $orderIds = array_map(fn(array $row): int => (int) $row['pedido_id'], $items);
+        $orderIds = array_map(fn (array $row): int => (int) $row['pedido_id'], $items);
         $rows = Order::query()->whereIn('id', $orderIds)->lockForUpdate()->get();
 
         $orders = [];
@@ -305,7 +303,7 @@ class MeltPlannerService
         $prefix = "FUS-{$year}-";
 
         $lastCode = Melt::query()
-            ->where('codigo', 'like', $prefix . '%')
+            ->where('codigo', 'like', $prefix.'%')
             ->lockForUpdate()
             ->orderByDesc('codigo')
             ->value('codigo');

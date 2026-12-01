@@ -84,4 +84,3 @@ class MeltCalculatorTest extends TestCase
         $this->assertSame('roja', $calc->suggestSlot('07:00', '09:00', 1200));
     }
 }
-
