@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BacklogController;
 use App\Http\Controllers\CatalogController;
@@ -11,9 +12,12 @@ use App\Http\Controllers\WorkOrderController;
 use App\Http\Middleware\ActiveUser;
 use App\Livewire\Dashboard\ExecutiveDashboard;
 use App\Livewire\Dashboard\OperationsDashboard;
+use App\Livewire\Engineering\TechnicalValidation;
 use App\Livewire\Production\FloorBoard;
 use App\Livewire\Production\MachiningQueue;
 use App\Livewire\Production\MeltingPlanner;
+use App\Livewire\Quality\QualityCenter;
+use App\Livewire\Warehouse\ModelsCatalog;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -28,6 +32,11 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/fusiones', MeltingPlanner::class)->name('melts.planner');
     Route::get('/piso', FloorBoard::class)->name('floor.board');
     Route::get('/maquinados', MachiningQueue::class)->name('machining.queue');
+    Route::get('/almacen/modelos', ModelsCatalog::class)->name('warehouse.models');
+    Route::get('/ingenieria', TechnicalValidation::class)->name('engineering.index');
+    Route::get('/calidad', QualityCenter::class)->name('quality.center');
+    Route::get('/adjuntos/{attachment}/descargar', [AttachmentController::class, 'download'])
+        ->name('attachments.download');
     Route::get('/backlog', [BacklogController::class, 'index'])->name('backlog');
     Route::get('/pedidos/nuevo', [BacklogController::class, 'create'])->name('orders.create');
     Route::post('/pedidos', [BacklogController::class, 'store'])->name('orders.store');

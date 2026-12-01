@@ -2,8 +2,43 @@
 
 namespace App\Models;
 
+use DateTimeInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @property int $id
+ * @property string $codigo
+ * @property int $orden_compra_id
+ * @property int $producto_id
+ * @property int $material_id
+ * @property int|null $nivel_fundicion_id
+ * @property int $estado_proceso_id
+ * @property int|null $modelo_almacen_id
+ * @property string $flujo_entrada
+ * @property string $tipo_pedido
+ * @property int $cantidad
+ * @property int $cantidad_pendiente
+ * @property string|float $peso_unitario_kg
+ * @property string|float $peso_por_fundir_kg
+ * @property bool $requiere_maquinado
+ * @property bool|null $maquinado_confirmado
+ * @property bool $modelo_recibido
+ * @property int|null $anio_programacion
+ * @property int|null $semana_programacion
+ * @property DateTimeInterface|null $inicio_programacion
+ * @property DateTimeInterface|null $fin_programacion
+ * @property string|null $observaciones
+ * @property-read PurchaseOrder|null $purchaseOrder
+ * @property-read Product|null $product
+ * @property-read Material|null $material
+ * @property-read CastingLevel|null $castingLevel
+ * @property-read ProcessStatus|null $processStatus
+ * @property-read WarehouseModel|null $warehouseModel
+ * @property-read Collection<int, WorkOrder> $workOrders
+ * @property-read Collection<int, ProcessChecklistStep> $checklistSteps
+ * @property-read Collection<int, MeltItem> $meltItems
+ */
 class Order extends Model
 {
     public const CREATED_AT = 'creado_en';

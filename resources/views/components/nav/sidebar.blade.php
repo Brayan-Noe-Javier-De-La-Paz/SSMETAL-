@@ -85,8 +85,34 @@
             ],
         ],
         [
+            'title' => 'Almacén e Ingeniería',
+            'items' => [
+                [
+                    'label' => 'Almacén de modelos',
+                    'route' => 'warehouse.models',
+                    'href' => route('warehouse.models'),
+                    'active' => request()->routeIs('warehouse.*'),
+                    'icon' => 'nav.warehouse',
+                ],
+                [
+                    'label' => 'Ingeniería · PDF/DWG',
+                    'route' => 'engineering.index',
+                    'href' => route('engineering.index'),
+                    'active' => request()->routeIs('engineering.*'),
+                    'icon' => 'nav.engineering',
+                ],
+            ],
+        ],
+        [
             'title' => 'Calidad y Reportes',
             'items' => [
+                [
+                    'label' => 'Calidad (Compuertas)',
+                    'route' => 'quality.center',
+                    'href' => route('quality.center'),
+                    'active' => request()->routeIs('quality.center'),
+                    'icon' => 'nav.quality',
+                ],
                 [
                     'label' => 'Reportes',
                     'route' => 'reports.index',

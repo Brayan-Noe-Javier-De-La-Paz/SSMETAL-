@@ -244,4 +244,3 @@ class FloorAndChecklistTest extends TestCase
         $this->assertSame('calidad', $order->fresh()->processStatus->codigo);
     }
 }
-

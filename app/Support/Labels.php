@@ -78,6 +78,26 @@ final class Labels
             'con_modelo' => 'Con modelo',
             'sin_modelo' => 'Sin modelo',
         ],
+        'model_ownership' => [
+            'cliente' => 'Propiedad del cliente',
+            'interno' => 'Propiedad interna',
+        ],
+        'model_movement' => [
+            'ingreso' => 'Ingreso a almacén',
+            'traslado' => 'Traslado de ubicación',
+            'prestamo_ingenieria' => 'Préstamo a Ingeniería',
+            'prestamo_produccion' => 'Préstamo a Producción',
+            'devolucion' => 'Devolución a resguardo',
+            'entrega_cliente' => 'Entrega al cliente',
+            'baja' => 'Baja de modelo',
+        ],
+        'attachment_category' => [
+            'plano' => 'Plano (PDF / DWG)',
+            'programa' => 'Programa de manufactura',
+            'simulacion' => 'Simulación',
+            'certificado' => 'Certificado / dictamen',
+            'otro' => 'Otro documento',
+        ],
     ];
 
     /** Variante de <x-ui.badge>: ok | warn | ember | bad | info | neutral. Lo no listado es neutral. */

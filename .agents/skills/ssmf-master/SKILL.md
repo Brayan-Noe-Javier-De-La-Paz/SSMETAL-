@@ -104,7 +104,7 @@ El Plan v3 tiene 10 fases (0–10). **Actualiza esta tabla** al terminar cada fa
 | 4 | Dashboards (CEO ejecutivo y Producción del día) | Hecha (`ExecutiveMetrics`, `ProductionSummary`, `ExecutiveDashboard`, `OperationsDashboard` y pruebas) |
 | 5 | Armador de Fusiones multi-horno/multi-OT y Agenda Verde/Naranja/Roja | Hecha (`MeltCalculator`, `MeltPlannerService`, `WeeklyAgendaQuery`, `MeltingPlanner` en `/fusiones` y pruebas) |
 | 6 | Piso: Moldeo, Vaciado (tachado) y Checklist de 13 etapas + Maquinados | Hecha (`ChecklistService`, `FloorCheckoffService`, `FloorBoard` `/piso`, `OrderChecklistDrawer`, `MachiningQueue` `/maquinados` y pruebas) |
-| 7 | Almacén de modelos (estante/repisa, logística/embarque), Ingeniería (PDF/DWG) y Calidad (doble compuerta) | Pendiente |
+| 7 | Almacén de modelos (estante/repisa, logística/embarque), Ingeniería (PDF/DWG) y Calidad (doble compuerta) | Hecha (`ModelWarehouseService`, `AttachmentService`, `QualityGateService`, `/almacen/modelos`, `/ingenieria`, `/calidad`) |
 | 8 | Backlog general (multi-semana) y Ventas/Compras (con/sin modelo) | Pendiente |
 | 9 | Reportes PDF / Excel `.xlsx` y Administración (Catálogos, Usuarios, Bitácora) | Pendiente |
 | 10 | Pulido, auditoría responsive, cierre y retiro de `foundry.css` | Pendiente |
