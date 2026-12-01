@@ -63,8 +63,12 @@ class BacklogBoard extends Component
         abort_unless($this->currentUser()?->activo, 403);
     }
 
-    public function updated(): void
+    public function updated(string $property): void
     {
+        if (str_starts_with($property, 'weekDateByOrder')) {
+            return;
+        }
+
         $this->resetPage();
     }
 
@@ -128,6 +132,10 @@ class BacklogBoard extends Component
             ->orderBy('inicio_programacion')
             ->orderByDesc('id')
             ->paginate(25);
+
+        foreach ($orders as $order) {
+            $this->weekDateByOrder[$order->id] ??= $order->inicio_programacion?->format('Y-m-d') ?? '';
+        }
 
         $orderIds = $orders->getCollection()->pluck('id')->all();
         $meltProgressByOrder = $this->meltProgressForOrders($orderIds);

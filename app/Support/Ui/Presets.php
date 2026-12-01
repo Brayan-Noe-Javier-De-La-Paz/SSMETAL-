@@ -67,15 +67,17 @@ final class Presets
         // El contenedor estiliza <thead>, <th>, <td> y filas: en las vistas se escribe HTML plano.
         // Marcadores: class="num" (cifra a la derecha) · class="sticky-col" (primera columna fija).
         'table' => [
-            'wrapper' => 'w-full max-w-full min-w-0 overflow-x-auto rounded-glass border border-white/10 bg-ink-800/80 '
+            'wrapper' => '@container/table w-full max-w-full min-w-0 overflow-x-auto rounded-glass border border-white/10 bg-ink-800 '
                 .'[&_table]:w-full [&_table]:border-collapse [&_table]:text-left [&_table]:text-sm [&_table]:leading-[1.5] [&_table]:text-slate-100 '
                 .'[&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:bg-ink-900 [&_thead]:text-xs [&_thead]:font-semibold [&_thead]:leading-[1.2] [&_thead]:uppercase [&_thead]:tracking-[0.05em] [&_thead]:text-slate-400 '
-                .'[&_th]:whitespace-nowrap [&_th]:px-4 [&_th]:py-3 [&_th]:font-semibold '
-                .'[&_td]:px-4 [&_td]:py-3 [&_td]:align-middle '
+                .'[&_th]:whitespace-nowrap [&_th]:font-semibold '
+                .'[&_td]:align-middle '
                 .'[&_tbody]:divide-y [&_tbody]:divide-white/5 '
                 .'[&_tbody_tr]:transition-colors [&_tbody_tr]:hover:bg-white/5 '
                 .'[&_.num]:whitespace-nowrap [&_.num]:text-right [&_.num]:tabular-nums '
-                .'[&_.sticky-col]:sticky [&_.sticky-col]:left-0 [&_.sticky-col]:bg-ink-800',
+                .'[&_.sticky-col]:sticky [&_.sticky-col]:left-0 [&_thead_.sticky-col]:z-20 [&_thead_.sticky-col]:bg-ink-900 [&_tbody_.sticky-col]:z-10 [&_tbody_.sticky-col]:bg-ink-800 [&_tbody_tr:hover_.sticky-col]:bg-ink-700',
+            'padded' => '[&_th]:px-4 [&_th]:py-3 [&_td]:px-4 [&_td]:py-3',
+            'compact' => '[&_th]:px-2.5 [&_th]:py-2.5 [&_td]:px-2.5 [&_td]:py-2.5 @[1200px]/table:[&_th]:px-3.5 @[1200px]/table:[&_td]:px-3.5 @[1200px]/table:[&_td]:py-3',
             'cards' => 'grid gap-4',
         ],
         'kpi' => [

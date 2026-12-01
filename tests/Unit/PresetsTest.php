@@ -70,4 +70,11 @@ class PresetsTest extends TestCase
         $this->assertStringContainsString('ember-400', Presets::get('pagination.active'));
         $this->assertStringContainsString('min-h-11', Presets::get('pagination.disabled'));
     }
+
+    public function test_table_presets_include_container_and_compact_variants(): void
+    {
+        $this->assertStringContainsString('@container/table', Presets::get('table.wrapper'));
+        $this->assertStringContainsString('px-4', Presets::get('table.padded'));
+        $this->assertStringContainsString('px-2.5', Presets::get('table.compact'));
+    }
 }

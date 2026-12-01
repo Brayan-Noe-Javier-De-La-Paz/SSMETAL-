@@ -39,12 +39,17 @@ class UiComponentsTest extends TestCase
     {
         $plain = Blade::render('<x-ui.table><table></table></x-ui.table>');
         $withCards = Blade::render('<x-ui.table><table></table><x-slot:cards><div>tarjeta</div></x-slot:cards></x-ui.table>');
+        $compact = Blade::render('<x-ui.table compact><table></table></x-ui.table>');
 
         $this->assertStringNotContainsString('hidden md:block', $plain);
         $this->assertStringContainsString('overflow-x-auto', $plain);
+        $this->assertStringContainsString('[&_th]:px-4', $plain);
+        $this->assertStringNotContainsString('[&_th]:px-2.5', $plain);
         $this->assertStringContainsString('hidden md:block', $withCards);
         $this->assertStringContainsString('md:hidden', $withCards);
         $this->assertStringContainsString('tarjeta', $withCards);
+        $this->assertStringContainsString('[&_th]:px-2.5', $compact);
+        $this->assertStringNotContainsString('[&_th]:px-4', $compact);
     }
 
     public function test_kpi_card_and_page_header(): void

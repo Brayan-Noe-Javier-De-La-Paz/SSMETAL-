@@ -201,6 +201,9 @@ class BacklogAndSalesIntakeTest extends TestCase
 
         $this->actingAs($planner);
         Livewire::test(BacklogBoard::class)
+            ->assertSee('@container/table', false)
+            ->assertSee('Programación')
+            ->assertSee('Comp.')
             ->assertSee('SSMF-PF-2026-00950')
             ->assertSee('14 pzas libres')
             ->assertSee('6 en fusión (1)')
