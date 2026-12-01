@@ -4,12 +4,14 @@ use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BacklogController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\ExportController;
 use App\Http\Controllers\PreferenceController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UiShowcaseController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorkOrderController;
 use App\Http\Middleware\ActiveUser;
+use App\Livewire\Admin\AuditLogViewer;
 use App\Livewire\Dashboard\ExecutiveDashboard;
 use App\Livewire\Dashboard\OperationsDashboard;
 use App\Livewire\Engineering\TechnicalValidation;
@@ -19,6 +21,7 @@ use App\Livewire\Production\FloorBoard;
 use App\Livewire\Production\MachiningQueue;
 use App\Livewire\Production\MeltingPlanner;
 use App\Livewire\Quality\QualityCenter;
+use App\Livewire\Reports\ReportsCenter;
 use App\Livewire\Warehouse\ModelsCatalog;
 use Illuminate\Support\Facades\Route;
 
@@ -59,10 +62,20 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/usuarios/{id?}', [UserController::class, 'save'])
         ->whereNumber('id')
         ->name('users.save');
-    Route::get('/reportes', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('/reportes', ReportsCenter::class)->name('reports.index');
     Route::get('/reportes/csv', [ReportController::class, 'csv'])->name('reports.csv');
     Route::get('/reportes/imprimir', [ReportController::class, 'print'])->name('reports.print');
     Route::post('/ots/{workOrder}/calidad', [ReportController::class, 'inspect'])->name('quality.store');
+    Route::get('/admin/bitacora', AuditLogViewer::class)->name('admin.audit');
+
+    Route::get('/exportar/excel/backlog', [ExportController::class, 'backlogExcel'])->name('exports.excel.backlog');
+    Route::get('/exportar/excel/fusiones', [ExportController::class, 'weeklyMeltsExcel'])->name('exports.excel.melts');
+    Route::get('/exportar/excel/kilos-semanales', [ExportController::class, 'weeklyKilosExcel'])->name('exports.excel.weekly-kilos');
+    Route::get('/exportar/pdf/checklist/{order}', [ExportController::class, 'orderChecklistPdf'])->name('exports.pdf.checklist');
+    Route::get('/exportar/pdf/fusiones', [ExportController::class, 'weeklyMeltsPdf'])->name('exports.pdf.weekly-melts');
+    Route::get('/exportar/pdf/modelo/{model}', [ExportController::class, 'modelReceiptPdf'])->name('exports.pdf.model-receipt');
+    Route::get('/exportar/pdf/calidad/{workOrder}', [ExportController::class, 'qualityInspectionPdf'])->name('exports.pdf.quality');
+
     Route::post('/preferencias/modo-piso', [PreferenceController::class, 'toggleFloorMode'])
         ->name('preferences.floor-mode');
 });

@@ -124,12 +124,13 @@
                                         @endif
                                     </div>
 
-                                    @if ($canManageWarehouse)
-                                        <div class="flex flex-wrap gap-2 pt-2 border-t border-white/10">
+                                    <div class="flex flex-wrap gap-2 pt-2 border-t border-white/10">
+                                        @if ($canManageWarehouse)
                                             <x-ui.btn size="sm" variant="ghost" icon="action.edit" wire:click="editModel({{ $model->id }})">Editar</x-ui.btn>
                                             <x-ui.btn size="sm" variant="ghost" icon="nav.logistics" wire:click="openMovement({{ $model->id }})">Mover</x-ui.btn>
-                                        </div>
-                                    @endif
+                                        @endif
+                                        <x-ui.btn size="sm" variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.model-receipt', $model)">PDF Resguardo</x-ui.btn>
+                                    </div>
                                 </x-ui.card>
                             @endforeach
                         </div>

@@ -9,6 +9,8 @@
     <x-ui.page>
         <x-ui.page-header title="Armador de fusiones" eyebrow="Producción y Agenda semanal" icon="view.melting_planner"
             subtitle="Combina hornos y partidas del mismo material sobre franjas Verde, Naranja y Roja">
+            <x-ui.btn variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.weekly-melts', ['semana' => $weekStart])">PDF Semana</x-ui.btn>
+            <x-ui.btn variant="ghost" icon="action.download_excel" :href="route('exports.excel.melts', ['semana' => $weekStart])">Excel Semana</x-ui.btn>
             <x-ui.btn variant="ghost" icon="action.prev" wire:click="previousWeek">Anterior</x-ui.btn>
             <x-ui.btn variant="ghost" icon="field.week" wire:click="currentWeek">Hoy</x-ui.btn>
             <x-ui.btn variant="ghost" icon="action.next" wire:click="nextWeek">Siguiente</x-ui.btn>

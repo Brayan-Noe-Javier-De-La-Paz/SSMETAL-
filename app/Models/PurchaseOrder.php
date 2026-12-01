@@ -2,8 +2,22 @@
 
 namespace App\Models;
 
+use DateTimeInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @property int $id
+ * @property int $empresa_id
+ * @property int $cliente_id
+ * @property string|null $numero_interno
+ * @property string|null $numero_externo
+ * @property DateTimeInterface|null $fecha_compra
+ * @property DateTimeInterface|null $fecha_compromiso
+ * @property-read Company|null $company
+ * @property-read Client|null $client
+ * @property-read Collection<int, Order> $orders
+ */
 class PurchaseOrder extends Model
 {
     public const CREATED_AT = 'creado_en';

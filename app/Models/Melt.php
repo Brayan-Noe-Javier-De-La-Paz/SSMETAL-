@@ -2,8 +2,30 @@
 
 namespace App\Models;
 
+use DateTimeInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @property int $id
+ * @property string $codigo
+ * @property int $material_id
+ * @property int $creado_por
+ * @property DateTimeInterface $fecha
+ * @property string $hora_inicio
+ * @property string $hora_fin
+ * @property string $franja
+ * @property string $estado
+ * @property string|float $capacidad_total_kg
+ * @property string|float $peso_asignado_kg
+ * @property bool $alerta_subcarga
+ * @property string|null $motivo_excepcion
+ * @property string|null $notas
+ * @property-read Material|null $material
+ * @property-read User|null $creator
+ * @property-read Collection<int, Furnace> $furnaces
+ * @property-read Collection<int, MeltItem> $items
+ */
 class Melt extends Model
 {
     public const CREATED_AT = 'creado_en';

@@ -150,6 +150,14 @@
                     'visible' => $user?->canManageUsers() ?? false,
                 ],
                 [
+                    'label' => 'Bitácora',
+                    'route' => 'admin.audit',
+                    'href' => route('admin.audit'),
+                    'active' => request()->routeIs('admin.audit'),
+                    'icon' => 'nav.audit',
+                    'visible' => $user?->canManageUsers() ?? false,
+                ],
+                [
                     'label' => 'Sistema UI',
                     'route' => 'ui.showcase',
                     'href' => \Illuminate\Support\Facades\Route::has('ui.showcase') ? route('ui.showcase') : '#',

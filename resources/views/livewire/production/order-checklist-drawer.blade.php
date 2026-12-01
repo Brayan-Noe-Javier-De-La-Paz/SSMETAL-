@@ -133,7 +133,10 @@
             </ol>
         </div>
 
-        <footer class="{{ Presets::get('drawer.footer') }}">
+        <footer class="{{ Presets::get('drawer.footer') }} justify-between">
+            <x-ui.btn variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.checklist', $order)">
+                PDF Checklist
+            </x-ui.btn>
             <x-ui.btn variant="ghost" wire:click="close">Cerrar</x-ui.btn>
         </footer>
     </aside>
