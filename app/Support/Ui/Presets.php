@@ -15,12 +15,12 @@ final class Presets
 {
     private const MAP = [
         'page' => [
-            'container' => 'mx-auto w-full max-w-480 min-w-0 px-4 pb-24 sm:px-6 lg:px-8',
-            'header' => 'flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between',
+            'container' => '@container/page w-full min-w-0 space-y-6 px-4 pb-24 sm:px-6 lg:space-y-7 lg:px-8',
+            'header' => 'flex flex-col gap-4 py-2 sm:flex-row sm:items-center sm:justify-between',
             'eyebrow' => 'text-label text-ember-400',
             'title' => 'truncate text-h1',
             'subtitle' => 'text-body text-slate-300',
-            'actions' => 'flex flex-wrap items-center gap-2',
+            'actions' => 'flex flex-wrap items-center gap-3',
         ],
         'card' => [
             'base' => 'relative min-w-0 text-slate-100',
@@ -29,8 +29,8 @@ final class Presets
             'modal' => 'glass-modal',
             'accent' => 'glass-2 border-ember-500/40 shadow-glow',
             'solid' => 'glass-solid rounded-glass',
-            'pad' => 'p-4 sm:p-5 lg:p-6',
-            'title' => 'mb-3 flex min-w-0 items-center gap-2 text-h3',
+            'pad' => 'p-5 sm:p-6',
+            'title' => 'mb-4 flex min-w-0 items-center gap-2.5 text-h3',
         ],
         'btn' => [
             'base' => 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl font-medium whitespace-nowrap select-none transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none floor:min-h-12',
@@ -67,7 +67,7 @@ final class Presets
         // El contenedor estiliza <thead>, <th>, <td> y filas: en las vistas se escribe HTML plano.
         // Marcadores: class="num" (cifra a la derecha) · class="sticky-col" (primera columna fija).
         'table' => [
-            'wrapper' => 'w-full max-w-full overflow-x-auto rounded-glass border border-white/10 bg-ink-800/80 '
+            'wrapper' => 'w-full max-w-full min-w-0 overflow-x-auto rounded-glass border border-white/10 bg-ink-800/80 '
                 .'[&_table]:w-full [&_table]:border-collapse [&_table]:text-left [&_table]:text-sm [&_table]:leading-[1.5] [&_table]:text-slate-100 '
                 .'[&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:bg-ink-900 [&_thead]:text-xs [&_thead]:font-semibold [&_thead]:leading-[1.2] [&_thead]:uppercase [&_thead]:tracking-[0.05em] [&_thead]:text-slate-400 '
                 .'[&_th]:whitespace-nowrap [&_th]:px-4 [&_th]:py-3 [&_th]:font-semibold '
@@ -76,10 +76,10 @@ final class Presets
                 .'[&_tbody_tr]:transition-colors [&_tbody_tr]:hover:bg-white/5 '
                 .'[&_.num]:whitespace-nowrap [&_.num]:text-right [&_.num]:tabular-nums '
                 .'[&_.sticky-col]:sticky [&_.sticky-col]:left-0 [&_.sticky-col]:bg-ink-800',
-            'cards' => 'grid gap-3',
+            'cards' => 'grid gap-4',
         ],
         'kpi' => [
-            'wrapper' => 'glass-2 flex min-w-0 flex-col gap-2 p-4 sm:p-5',
+            'wrapper' => 'glass-2 flex min-w-0 flex-col gap-2.5 p-5 sm:p-6',
             'label' => 'flex min-w-0 items-center gap-2 text-label',
             'value' => 'text-kpi',
             'hint' => 'text-meta',
@@ -130,6 +130,15 @@ final class Presets
         'toast' => [
             'container' => 'pointer-events-none fixed top-4 right-4 z-50 flex w-[min(100%-2rem,24rem)] flex-col gap-2',
             'item' => 'glass-modal pointer-events-auto flex items-start gap-3 p-4 text-body shadow-glass',
+        ],
+        'pagination' => [
+            'nav' => 'glass-1 flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between',
+            'summary' => 'text-meta text-slate-300',
+            'list' => 'flex flex-wrap items-center gap-1.5',
+            'btn' => 'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 text-sm font-medium text-slate-200 transition hover:border-white/20 hover:bg-white/10 hover:text-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400 cursor-pointer num floor:min-h-12 floor:min-w-12',
+            'active' => 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-ember-400/50 bg-ember-500/20 px-3 text-sm font-semibold text-ember-400 num floor:min-h-12 floor:min-w-12',
+            'disabled' => 'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-white/5 bg-white/3 px-3 text-sm font-medium text-slate-500 cursor-not-allowed num floor:min-h-12 floor:min-w-12',
+            'dots' => 'inline-flex min-h-11 min-w-8 items-center justify-center px-1 text-sm text-slate-400 select-none',
         ],
     ];
 

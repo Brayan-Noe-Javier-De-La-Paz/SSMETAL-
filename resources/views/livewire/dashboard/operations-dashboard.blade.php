@@ -5,7 +5,7 @@
     $canOperate = auth()->user()?->canOperate() ?? false;
 @endphp
 
-<div wire:poll.visible.30s>
+<div wire:poll.visible.30s class="min-w-0 w-full">
     <x-ui.page>
         <x-ui.page-header
             title="Producción hoy"
@@ -25,7 +25,7 @@
 
         {{-- Filtro por empresa --}}
         <x-ui.card variant="flat">
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 items-end">
+            <div class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-end">
                 <x-ui.field
                     name="companyId"
                     label="Filtrar por empresa"
@@ -43,7 +43,7 @@
         </x-ui.card>
 
         {{-- Indicadores operativos del día --}}
-        <section class="grid grid-cols-2 xl:grid-cols-4 gap-4" wire:loading.class="opacity-70">
+        <section class="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]" wire:loading.class="opacity-70">
             <x-ui.kpi
                 label="Hornos activos"
                 icon="kpi.furnaces"
@@ -82,7 +82,7 @@
                     hint="Las fusiones creadas para la fecha actual aparecerán aquí con su franja horaria."
                 />
             @else
-                <div class="grid gap-3 md:grid-cols-2">
+                <div class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))]">
                     @foreach ($data['today_melts'] as $melt)
                         @php
                             $cap = (float) $melt->capacidad_total_kg;

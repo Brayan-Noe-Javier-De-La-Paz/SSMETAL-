@@ -3,7 +3,7 @@
     use App\Support\Ui\Presets;
 @endphp
 
-<div class="space-y-4">
+<div class="space-y-4 min-w-0 w-full">
     @if ($orders->isEmpty())
         <x-ui.empty
             icon="nav.orders"
@@ -47,10 +47,10 @@
                                 </div>
                             </td>
                             <td>
-                                <div class="font-medium text-slate-100 truncate max-w-60" title="{{ $order->purchaseOrder?->client?->nombre }}">
+                                <div class="font-medium text-slate-100 truncate max-w-52 lg:max-w-xs 2xl:max-w-md" title="{{ $order->purchaseOrder?->client?->nombre }}">
                                     {{ $order->purchaseOrder?->client?->nombre ?? Format::EMPTY }}
                                 </div>
-                                <div class="text-meta truncate max-w-60" title="{{ $order->product?->nombre }}">
+                                <div class="text-meta truncate max-w-52 lg:max-w-xs 2xl:max-w-md" title="{{ $order->product?->nombre }}">
                                     {{ $order->product?->nombre ?? Format::EMPTY }} · {{ $order->material?->nombre ?? '' }}
                                 </div>
                             </td>
@@ -75,11 +75,11 @@
                                     <x-ui.badge variant="warn" icon="state.unassigned">Sin asignar</x-ui.badge>
                                 @endif
                                 @if ($canManage)
-                                    <div class="flex items-center gap-1 mt-1">
+                                    <div class="flex flex-wrap items-center gap-1.5 mt-1">
                                         <input
                                             type="date"
                                             wire:model.blur="weekDateByOrder.{{ $order->id }}"
-                                            class="rounded-lg bg-ink-900/90 border border-white/10 px-2 py-1 text-xs text-slate-200"
+                                            class="rounded-lg bg-ink-900/90 border border-white/10 px-2 py-1 text-base md:text-xs text-slate-200"
                                             aria-label="Asignar semana a {{ $order->codigo }}"
                                         />
                                         <x-ui.btn size="sm" variant="ghost" wire:click="assignOrderWeek({{ $order->id }})">Fijar</x-ui.btn>

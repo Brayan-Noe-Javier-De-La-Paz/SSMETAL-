@@ -53,4 +53,21 @@ class PresetsTest extends TestCase
         $this->assertStringContainsString('min-h-11', Presets::get('field.control'));
         $this->assertStringContainsString('text-base', Presets::get('field.control'));
     }
+
+    public function test_page_container_defines_vertical_section_spacing(): void
+    {
+        $container = Presets::get('page.container');
+
+        $this->assertStringContainsString('space-y-', $container);
+        $this->assertStringContainsString('@container/page', $container);
+        $this->assertStringNotContainsString('max-w-480', $container);
+    }
+
+    public function test_pagination_presets_exist_and_meet_touch_targets(): void
+    {
+        $this->assertStringContainsString('glass-1', Presets::get('pagination.nav'));
+        $this->assertStringContainsString('min-h-11', Presets::get('pagination.btn'));
+        $this->assertStringContainsString('ember-400', Presets::get('pagination.active'));
+        $this->assertStringContainsString('min-h-11', Presets::get('pagination.disabled'));
+    }
 }

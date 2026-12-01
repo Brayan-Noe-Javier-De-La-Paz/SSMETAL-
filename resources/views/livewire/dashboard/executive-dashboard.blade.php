@@ -6,7 +6,7 @@
     $today = today();
 @endphp
 
-<div wire:poll.visible.60s>
+<div wire:poll.visible.60s class="min-w-0 w-full">
     <x-ui.page>
         <x-ui.page-header
             title="Dashboard ejecutivo"
@@ -24,7 +24,7 @@
 
         {{-- Filtros globales --}}
         <x-ui.card variant="flat" class="no-print">
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
+            <div class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-end">
                 <x-ui.field
                     name="companyId"
                     label="Empresa"
@@ -52,7 +52,7 @@
         </x-ui.card>
 
         {{-- Fila de 4 KPIs principales --}}
-        <section class="grid grid-cols-2 xl:grid-cols-4 gap-4" wire:loading.class="opacity-70">
+        <section class="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]" wire:loading.class="opacity-70">
             <x-ui.kpi
                 label="Kg pendientes por fundir"
                 icon="kpi.pending_kg"
@@ -82,30 +82,30 @@
         </section>
 
         {{-- Comparativo SSMF vs SFS --}}
-        <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <section class="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,28rem),1fr))]">
             @foreach ($data['companies'] as $co)
-                <x-ui.card wire:key="cmp-{{ $co['id'] }}" :title="$co['nombre']" icon="kpi.company" variant="raised" class="space-y-3">
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div class="rounded-xl bg-white/3 border border-white/5 p-3">
+                <x-ui.card wire:key="cmp-{{ $co['id'] }}" :title="$co['nombre']" icon="kpi.company" variant="raised" class="space-y-4">
+                    <div class="grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))]">
+                        <div class="rounded-xl bg-white/3 border border-white/5 p-3.5 space-y-1">
                             <div class="text-label">Pendiente</div>
-                            <div class="text-h3 num mt-1">{{ Format::kg($co['pending_kg'], 0) }}</div>
+                            <div class="text-h3 num">{{ Format::kg($co['pending_kg'], 0) }}</div>
                             <div class="text-meta num">{{ Format::number($co['pending_orders']) }} partidas</div>
                         </div>
-                        <div class="rounded-xl bg-white/3 border border-white/5 p-3">
+                        <div class="rounded-xl bg-white/3 border border-white/5 p-3.5 space-y-1">
                             <div class="text-label">OTs activas</div>
-                            <div class="text-h3 num mt-1">{{ Format::number($co['active_wos']) }}</div>
+                            <div class="text-h3 num">{{ Format::number($co['active_wos']) }}</div>
                             <div class="text-meta">En piso</div>
                         </div>
-                        <div class="rounded-xl bg-white/3 border border-white/5 p-3">
+                        <div class="rounded-xl bg-white/3 border border-white/5 p-3.5 space-y-1">
                             <div class="text-label">Cumplimiento</div>
-                            <div class="text-h3 num mt-1">
+                            <div class="text-h3 num">
                                 {{ $co['on_time_rate'] !== null ? Format::percent($co['on_time_rate'], 1) : Format::EMPTY }}
                             </div>
                             <div class="text-meta num">{{ Format::number($co['completed_count']) }} cerradas</div>
                         </div>
-                        <div class="rounded-xl bg-white/3 border border-white/5 p-3">
+                        <div class="rounded-xl bg-white/3 border border-white/5 p-3.5 space-y-1">
                             <div class="text-label">En riesgo</div>
-                            <div class="text-h3 num mt-1 {{ $co['at_risk_count'] > 0 ? 'text-warn' : '' }}">
+                            <div class="text-h3 num {{ $co['at_risk_count'] > 0 ? 'text-warn' : '' }}">
                                 {{ Format::number($co['at_risk_count']) }}
                             </div>
                             <div class="text-meta">≤ 7 días</div>
@@ -122,7 +122,7 @@
         @include('livewire.dashboard.partials.furnaces-grid', ['furnaces' => $data['furnaces']])
 
         {{-- Compromisos en riesgo --}}
-        <x-ui.card title="Compromisos próximos y vencidos" icon="state.late" variant="solid" class="space-y-3">
+        <x-ui.card title="Compromisos próximos y vencidos" icon="state.late" variant="solid" class="space-y-4">
             @if ($data['risk_orders']->isEmpty())
                 <x-ui.empty
                     icon="state.done"

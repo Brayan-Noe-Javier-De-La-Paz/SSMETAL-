@@ -2,7 +2,7 @@
     use App\Support\Format;
 @endphp
 
-<div class="space-y-5">
+<div class="space-y-5 min-w-0 w-full">
     <x-ui.page>
         <x-ui.page-header
             title="Backlog general"
@@ -23,7 +23,7 @@
         </x-ui.page-header>
 
         {{-- KPIs del backlog filtrado --}}
-        <section class="grid grid-cols-2 xl:grid-cols-4 gap-4" wire:loading.class="opacity-70">
+        <section class="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]" wire:loading.class="opacity-70">
             <x-ui.kpi
                 label="Partidas en filtro"
                 icon="nav.orders"

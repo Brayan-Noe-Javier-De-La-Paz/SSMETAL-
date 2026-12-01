@@ -2,7 +2,7 @@
     use App\Support\Format;
 @endphp
 
-<div class="space-y-5">
+<div class="space-y-5 min-w-0 w-full">
     <x-ui.page>
         <x-ui.page-header
             title="Reportes y Exportaciones"
@@ -23,7 +23,7 @@
 
         {{-- Filtros de OTs terminadas --}}
         <x-ui.card variant="flat" class="space-y-3">
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
+            <div class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] items-end">
                 <x-ui.field
                     name="search"
                     label="Buscar OT, pedido, cliente o pieza"

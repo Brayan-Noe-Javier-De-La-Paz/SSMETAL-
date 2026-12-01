@@ -20,27 +20,27 @@
             localStorage.setItem('ssmf_sidebar_collapsed', this.collapsed ? '1' : '0');
         }
     }"
-    class="bg-transparent text-slate-100 font-sans m-0 min-h-dvh flex flex-row"
+    class="bg-transparent text-slate-100 font-sans m-0 min-h-dvh w-full max-w-full overflow-x-clip flex flex-row"
 >
     @auth
         <x-nav.sidebar />
     @endauth
 
-    <div class="flex-1 min-w-0 flex flex-col min-h-dvh">
+    <div class="flex-1 min-w-0 w-full flex flex-col min-h-dvh">
         @auth
             <x-nav.topbar :title="$title ?? null" />
         @endauth
 
-        <main class="flex-1 min-w-0 max-w-480 w-full mx-auto p-4 sm:p-6 space-y-5">
+        <main class="flex-1 min-w-0 w-full py-4 sm:py-6 space-y-6">
             @if (session('success'))
-                <div class="glass-1 border-ok/35 px-4 py-3 text-sm text-ok flex items-center gap-2.5" role="status">
+                <div class="mx-4 sm:mx-6 lg:mx-8 glass-1 border-ok/35 px-4 py-3 text-sm text-ok flex items-center gap-2.5" role="status">
                     <x-ui.icon name="state.success" size="md" />
                     <span class="min-w-0">{{ session('success') }}</span>
                 </div>
             @endif
 
             @if ($errors->any())
-                <div class="glass-1 border-bad/35 px-4 py-3 text-sm text-bad space-y-1" role="alert">
+                <div class="mx-4 sm:mx-6 lg:mx-8 glass-1 border-bad/35 px-4 py-3 text-sm text-bad space-y-1" role="alert">
                     <div class="font-semibold flex items-center gap-2">
                         <x-ui.icon name="state.error" size="md" />
                         <span>Revisa lo siguiente:</span>

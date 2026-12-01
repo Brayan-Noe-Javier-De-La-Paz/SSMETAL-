@@ -3,7 +3,7 @@
 @endphp
 
 <x-ui.card variant="flat" class="space-y-3">
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
         <x-ui.field
             name="search"
             label="Buscar folio, producto, cliente u OC"
@@ -36,7 +36,7 @@
             <span>Filtros avanzados (material, proceso, semana)</span>
         </summary>
 
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 mt-3 items-end">
+        <div class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] mt-3 items-end">
             <x-ui.field name="materialId" label="Material" :options="$materials" wire:model.live="materialId" />
             <x-ui.field name="statusId" label="Proceso" :options="$statuses" wire:model.live="statusId" />
             <div class="min-w-0">

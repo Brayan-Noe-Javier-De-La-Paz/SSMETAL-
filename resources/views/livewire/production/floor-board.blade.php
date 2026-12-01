@@ -3,7 +3,7 @@
     use App\Support\Ui\Presets;
 @endphp
 
-<div class="space-y-5">
+<div class="space-y-5 min-w-0 w-full">
     <x-ui.page>
         <x-ui.page-header
             title="Piso · Moldeo y Vaciado"
@@ -30,7 +30,7 @@
         @endif
 
         {{-- KPIs del piso --}}
-        <section class="grid grid-cols-2 xl:grid-cols-4 gap-4">
+        <section class="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
             <x-ui.kpi
                 label="Partidas en agenda"
                 icon="nav.orders"
