@@ -215,4 +215,55 @@ class BacklogAndSalesIntakeTest extends TestCase
         $this->assertSame('2026-11-30', $order->fresh()->inicio_programacion->format('Y-m-d'));
         $this->assertSame('2026-12-06', $order->fresh()->fin_programacion->format('Y-m-d'));
     }
+
+    public function test_backlog_renders_spanish_glass_pagination_and_container_adaptive_topbar(): void
+    {
+        $planner = $this->user('master');
+        $company = Company::where('codigo', 'SSMF')->firstOrFail();
+        $client = Client::create(['nombre' => 'Cliente Paginación SA']);
+        $material = Material::firstOrFail();
+        $product = Product::create([
+            'codigo_interno' => 'P-PAG-01',
+            'nombre' => 'Pieza Paginada',
+            'material_id' => $material->id,
+            'peso_unitario_kg' => 25,
+        ]);
+        $po = PurchaseOrder::create([
+            'empresa_id' => $company->id,
+            'cliente_id' => $client->id,
+            'numero_interno' => 'OCI-PAG-01',
+            'fecha_compra' => today(),
+            'fecha_compromiso' => today()->addDays(20),
+        ]);
+        $statusId = ProcessStatus::where('codigo', 'pendiente')->value('id');
+
+        for ($i = 1; $i <= 28; $i++) {
+            Order::create([
+                'codigo' => sprintf('SSMF-PF-2026-%05d', 900 + $i),
+                'orden_compra_id' => $po->id,
+                'producto_id' => $product->id,
+                'material_id' => $material->id,
+                'estado_proceso_id' => $statusId,
+                'flujo_entrada' => 'con_modelo',
+                'tipo_pedido' => 'fundicion',
+                'cantidad' => 2,
+                'cantidad_pendiente' => 2,
+                'peso_unitario_kg' => 25,
+                'peso_por_fundir_kg' => 50,
+                'modelo_recibido' => true,
+            ]);
+        }
+
+        $this->actingAs($planner)
+            ->get(route('backlog'))
+            ->assertOk()
+            ->assertSee('@container/topbar', false)
+            ->assertSee('Mostrando')
+            ->assertSee('Anterior')
+            ->assertSee('Siguiente')
+            ->assertSee('resultados')
+            ->assertDontSee('pagination.previous')
+            ->assertDontSee('pagination.next')
+            ->assertDontSee('Showing');
+    }
 }

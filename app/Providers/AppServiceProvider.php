@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Database\RepositorioMigraciones;
 use Illuminate\Database\MigrationServiceProvider;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -25,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Paginator::defaultView('components.ui.pagination');
+        Paginator::defaultSimpleView('components.ui.pagination-simple');
     }
 }
