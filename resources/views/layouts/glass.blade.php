@@ -57,7 +57,7 @@
 
             @if ($errors->any())
                 <div class="mx-4 sm:mx-6 lg:mx-8">
-                    <x-ui.alert variant="bad" title="Revisa lo siguiente antes de continuar" dismissible>
+                    <x-ui.alert variant="bad" title="Revisa lo siguiente antes de continuar" dismissible data-validation-alert>
                         <ul class="list-disc list-inside space-y-0.5 text-slate-200">
                             @foreach ($errors->all() as $error)
                                 <li>{{ $error }}</li>
@@ -79,6 +79,7 @@
 
     @auth
         <livewire:shared.global-search />
+        <livewire:shared.order-drawer-360 />
     @endauth
     <x-ui.toast />
     @livewireScripts

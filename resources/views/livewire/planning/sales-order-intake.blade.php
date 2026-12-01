@@ -20,22 +20,6 @@
             </x-ui.btn>
         </x-ui.page-header>
 
-        @if ($createdOrderCode)
-            <x-ui.alert variant="ok" title="Pedido registrado con checklist de 13 etapas" :actionLabel="'Ver ' . $createdOrderCode . ' en Backlog'" :actionHref="route('backlog', ['q' => $createdOrderCode])" dismissible>
-                El pedido <strong class="num">{{ $createdOrderCode }}</strong> ya está visible para Planeación y Almacén.
-            </x-ui.alert>
-        @endif
-
-        @if ($errors->any())
-            <x-ui.alert variant="bad" title="Revisa los datos del pedido">
-                <ul class="list-disc list-inside space-y-0.5">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </x-ui.alert>
-        @endif
-
         <x-ui.card variant="flat">
             <div class="{{ Presets::get('tabs.list') }}" role="tablist">
                 <button
@@ -91,6 +75,9 @@
                         <p class="text-meta mt-1">Inicia en Desarrollo de pieza → Dibujo → Fabricación de modelo (puede generar pedido PM automático).</p>
                     </button>
                 </div>
+                @error('flujo_entrada')
+                    <p class="{{ Presets::get('field.error') }}" role="alert">{{ $message }}</p>
+                @enderror
 
                 <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                     <div class="md:col-span-2 xl:col-span-1">
@@ -99,8 +86,8 @@
                     <x-ui.field name="producto_id" label="Producto" :options="$products" wire:model.live="producto_id" required />
                     <x-ui.field name="material_id" label="Material requerido" :options="$materials" wire:model.live="material_id" required />
                     <x-ui.field name="tipo_pedido" label="Tipo de pedido" :options="$orderTypes" wire:model.live="tipo_pedido" required />
-                    <x-ui.field name="cantidad" label="Cantidad (piezas)" type="number" min="1" wire:model.live="cantidad" required />
-                    <x-ui.field name="peso_unitario_kg" label="Peso unitario (kg)" type="number" step="0.001" wire:model.live="peso_unitario_kg" required />
+                    <x-ui.field name="cantidad" label="Cantidad (piezas)" type="number" min="1" wire:model.live="cantidad" placeholder="Ej. 10" required />
+                    <x-ui.field name="peso_unitario_kg" label="Peso unitario (kg)" type="number" step="0.001" wire:model.live="peso_unitario_kg" placeholder="Ej. 25.5" required />
                     <x-ui.field name="nivel_fundicion_id" label="Nivel de fundición (opcional)" :options="$levels" wire:model.live="nivel_fundicion_id" />
                     <x-ui.field name="fecha_semana" label="Cualquier día de la semana ISO (opcional)" type="date" wire:model.blur="fecha_semana" />
                     <div class="flex items-end">
@@ -126,7 +113,7 @@
                             </div>
                         @endif
                     </div>
-                @else
+                @elseif ($flujo_entrada === 'sin_modelo')
                     <div class="rounded-xl bg-white/5 border border-ember-500/25 p-4 space-y-3">
                         <div class="text-label text-ember-400">Cotización y desarrollo de modelo</div>
                         <x-ui.field name="cotizacion_modelo" label="Detalle de cotización / alcance de modelo" wire:model.blur="cotizacion_modelo" placeholder="Ej. Modelo en madera con 2 corazones, entrega estimada 5 días" />
@@ -139,13 +126,29 @@
 
                 <x-ui.field name="observaciones" label="Observaciones del pedido" type="textarea" wire:model.blur="observaciones" />
 
+                @if ($createdOrderCode)
+                    <x-ui.alert variant="ok" title="Pedido registrado con checklist de 13 etapas" :actionLabel="'Ver ' . $createdOrderCode . ' en Backlog'" :actionHref="route('backlog', ['q' => $createdOrderCode])" dismissible>
+                        El pedido <strong class="num">{{ $createdOrderCode }}</strong> ya está visible para Planeación y Almacén.
+                    </x-ui.alert>
+                @endif
+
+                @if ($errors->any())
+                    <x-ui.alert variant="bad" title="Revisa los datos del pedido" data-validation-alert>
+                        <ul class="list-disc list-inside space-y-0.5">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </x-ui.alert>
+                @endif
+
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
                     @php
-                        $totalCalculatedKg = ((int) $cantidad) * ((float) $peso_unitario_kg);
+                        $totalCalculatedKg = ((int) ($cantidad ?: 0)) * ((float) ($peso_unitario_kg ?: 0));
                     @endphp
                     <div class="text-sm text-slate-300 num">
                         Peso total calculado: <strong class="text-ember-400">{{ \App\Support\Format::kg($totalCalculatedKg, 1) }}</strong>
-                        <span class="text-meta">({{ (int) $cantidad }} pzas)</span>
+                        <span class="text-meta">({{ (int) ($cantidad ?: 0) }} pzas)</span>
                     </div>
                     <x-ui.btn variant="primary" icon="action.save" wire:click="createOrder" wire:loading.attr="disabled">
                         Crear pedido

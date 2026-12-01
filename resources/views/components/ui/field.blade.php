@@ -16,7 +16,7 @@
         @endif
     </label>
     @if ($options !== null)
-        <select id="{{ $id }}" name="{{ $name }}" @required($required)
+        <select id="{{ $id }}" name="{{ $name }}" @required($required) @if ($errors->has($name)) aria-invalid="true" @endif
             {{ $attributes->twMerge($control) }}>
             <option value="">Seleccionar…</option>
             @foreach ($options as $key => $text)
@@ -24,10 +24,10 @@
             @endforeach
         </select>
     @elseif ($type === 'textarea')
-        <textarea id="{{ $id }}" name="{{ $name }}" rows="3" @required($required)
+        <textarea id="{{ $id }}" name="{{ $name }}" rows="3" @required($required) @if ($errors->has($name)) aria-invalid="true" @endif
             {{ $attributes->twMerge($control, \App\Support\Ui\Presets::get('field.textarea')) }}>{{ old($name, $value) }}</textarea>
     @else
-        <input id="{{ $id }}" type="{{ $type }}" name="{{ $name }}" @required($required)
+        <input id="{{ $id }}" type="{{ $type }}" name="{{ $name }}" @required($required) @if ($errors->has($name)) aria-invalid="true" @endif
             value="{{ $type === 'password' ? '' : old($name, $value) }}" {{ $attributes->twMerge($control) }}>
     @endif
     @if ($help)

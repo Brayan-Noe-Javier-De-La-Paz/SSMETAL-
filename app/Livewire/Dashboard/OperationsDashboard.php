@@ -8,6 +8,7 @@ use App\Services\Dashboard\ProductionSummary;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -29,6 +30,9 @@ class OperationsDashboard extends Component
         abort_unless($this->currentUser()?->activo, 403);
         $this->reset('companyId');
     }
+
+    #[On('order-360-updated')]
+    public function refreshDashboard(): void {}
 
     public function render(ProductionSummary $summary): View
     {

@@ -75,8 +75,8 @@ class OrderIntakeService
     {
         abort_unless($user->canManage(), 403);
 
-        $kind = (string) ($payload['tipo_pedido'] ?? 'fundicion');
-        $flow = (string) ($payload['flujo_entrada'] ?? 'con_modelo');
+        $kind = (string) ($payload['tipo_pedido'] ?? '');
+        $flow = (string) ($payload['flujo_entrada'] ?? '');
 
         $data = Validator::make($payload, [
             'orden_compra_id' => ['required', 'integer', 'exists:ordenes_compra,id'],

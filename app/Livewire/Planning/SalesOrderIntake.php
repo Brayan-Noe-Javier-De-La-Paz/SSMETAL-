@@ -41,7 +41,7 @@ class SalesOrderIntake extends Component
     public string $po_fecha_compromiso = '';
 
     // Pedido (con modelo / sin modelo)
-    public string $flujo_entrada = 'con_modelo';
+    public string $flujo_entrada = '';
 
     public string $orden_compra_id = '';
 
@@ -51,9 +51,9 @@ class SalesOrderIntake extends Component
 
     public string $nivel_fundicion_id = '';
 
-    public string $tipo_pedido = 'fundicion';
+    public string $tipo_pedido = '';
 
-    public int $cantidad = 1;
+    public string $cantidad = '';
 
     public string $peso_unitario_kg = '';
 
@@ -79,7 +79,7 @@ class SalesOrderIntake extends Component
     // Flujo sin modelo
     public string $cotizacion_modelo = '';
 
-    public bool $generar_pedido_modelo = true;
+    public bool $generar_pedido_modelo = false;
 
     public ?string $createdOrderCode = null;
 
@@ -159,8 +159,8 @@ class SalesOrderIntake extends Component
                 'nivel_fundicion_id' => is_numeric($this->nivel_fundicion_id) ? (int) $this->nivel_fundicion_id : null,
                 'flujo_entrada' => $this->flujo_entrada,
                 'tipo_pedido' => $this->tipo_pedido,
-                'cantidad' => $this->cantidad,
-                'peso_unitario_kg' => $this->peso_unitario_kg !== '' ? $this->peso_unitario_kg : 0,
+                'cantidad' => $this->cantidad !== '' ? (int) $this->cantidad : null,
+                'peso_unitario_kg' => $this->peso_unitario_kg !== '' ? $this->peso_unitario_kg : null,
                 'requiere_maquinado' => $this->requiere_maquinado,
                 'fecha_semana' => $this->fecha_semana ?: null,
                 'observaciones' => trim($this->observaciones) ?: null,
@@ -181,14 +181,14 @@ class SalesOrderIntake extends Component
 
         $this->createdOrderCode = $order->codigo;
         $this->reset([
+            'flujo_entrada', 'tipo_pedido', 'cantidad',
             'producto_id', 'material_id', 'nivel_fundicion_id', 'peso_unitario_kg',
             'fecha_semana', 'observaciones', 'modelo_almacen_id', 'nuevo_modelo_codigo',
             'nuevo_modelo_nombre', 'nuevo_modelo_zona', 'nuevo_modelo_estante',
             'nuevo_modelo_repisa', 'cotizacion_modelo',
         ]);
-        $this->cantidad = 1;
         $this->requiere_maquinado = false;
-        $this->generar_pedido_modelo = true;
+        $this->generar_pedido_modelo = false;
 
         $this->dispatch('toast', type: 'success', message: "Pedido {$order->codigo} dado de alta.");
     }

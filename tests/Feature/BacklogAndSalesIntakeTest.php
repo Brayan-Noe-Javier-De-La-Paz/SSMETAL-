@@ -88,10 +88,15 @@ class BacklogAndSalesIntakeTest extends TestCase
         $po = PurchaseOrder::where('numero_interno', 'OCI-2026-500')->firstOrFail();
 
         Livewire::test(SalesOrderIntake::class)
+            ->call('createOrder')
+            ->assertHasErrors(['flujo_entrada', 'orden_compra_id', 'producto_id', 'material_id', 'tipo_pedido', 'cantidad']);
+
+        Livewire::test(SalesOrderIntake::class)
             ->set('flujo_entrada', 'con_modelo')
+            ->set('tipo_pedido', 'fundicion')
             ->set('orden_compra_id', (string) $po->id)
             ->set('producto_id', (string) $product->id)
-            ->set('cantidad', 12)
+            ->set('cantidad', '12')
             ->set('nuevo_modelo_codigo', 'MOD-CLI-99')
             ->set('nuevo_modelo_nombre', 'Modelo Impulsor 12"')
             ->set('nuevo_modelo_zona', 'Nave A')
@@ -134,9 +139,10 @@ class BacklogAndSalesIntakeTest extends TestCase
         $this->actingAs($sales);
         Livewire::test(SalesOrderIntake::class)
             ->set('flujo_entrada', 'sin_modelo')
+            ->set('tipo_pedido', 'fundicion')
             ->set('orden_compra_id', (string) $po->id)
             ->set('producto_id', (string) $product->id)
-            ->set('cantidad', 10)
+            ->set('cantidad', '10')
             ->set('cotizacion_modelo', 'Modelo nuevo con caja de corazones')
             ->set('generar_pedido_modelo', true)
             ->call('createOrder')

@@ -119,6 +119,8 @@ return [
         'expand_down' => 'chevron-down',
         'arrow_right' => 'arrow-right',
         'quick' => 'zap',
+        'block' => 'octagon-alert',
+        'unblock' => 'lock-open',
     ],
 
     'state' => [

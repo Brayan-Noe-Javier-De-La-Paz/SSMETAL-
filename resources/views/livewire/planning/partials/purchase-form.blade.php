@@ -10,6 +10,16 @@
 
     <p class="text-meta">Captura al menos el número interno o el número externo del cliente.</p>
 
+    @if ($errors->any())
+        <x-ui.alert variant="bad" title="Revisa los datos de la orden de compra" data-validation-alert>
+            <ul class="list-disc list-inside space-y-0.5">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </x-ui.alert>
+    @endif
+
     <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-white/10">
         <x-ui.btn variant="ghost" wire:click="setTab('pedido')">Volver a pedido</x-ui.btn>
         <x-ui.btn variant="primary" icon="action.save" wire:click="createPurchase" wire:loading.attr="disabled">

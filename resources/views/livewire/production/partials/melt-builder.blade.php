@@ -21,16 +21,6 @@
 <section class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
     {{-- Columna izquierda: Configuración de fusión, hornos y partidas elegidas --}}
     <x-ui.card title="Armar fusión multi-horno / multi-OT" icon="nav.melting_planner" variant="raised" class="xl:col-span-7 space-y-5 animate-fade-up">
-        @if ($errors->any())
-            <x-ui.alert variant="bad" title="No se pudo programar la fusión">
-                <ul class="list-disc list-inside space-y-0.5">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </x-ui.alert>
-        @endif
-
         <div class="space-y-2">
             <div class="text-label">1. Cuándo y qué franja horaria</div>
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -174,6 +164,16 @@
         </div>
 
         <x-ui.field name="notes" label="Observaciones operativas" type="textarea" wire:model.blur="notes" placeholder="Instrucciones de carga, aleación o prioridad…" />
+
+        @if ($errors->any())
+            <x-ui.alert variant="bad" title="No se pudo programar la fusión" data-validation-alert>
+                <ul class="list-disc list-inside space-y-0.5">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </x-ui.alert>
+        @endif
 
         <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-white/10">
             <x-ui.btn

@@ -20,7 +20,7 @@
         </x-ui.page-header>
 
         @if ($errors->any())
-            <x-ui.alert variant="bad" title="No se pudo registrar la inspección">
+            <x-ui.alert variant="bad" title="No se pudo registrar la inspección" data-validation-alert>
                 <ul class="list-disc list-inside space-y-0.5">
                     @foreach ($errors->all() as $error)
                         <li>{{ $error }}</li>

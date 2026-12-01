@@ -53,7 +53,7 @@
                             $isSoon = $commitment && $commitment->lte($soon) && $pendingPieces > 0;
 
                             $rowAccent = match (true) {
-                                ($order->tipo_pedido === 'fundicion' && ! $order->modelo_recibido) || $isOverdue => 'row-accent-bad',
+                                (bool) $order->bloqueo_motivo || ($order->tipo_pedido === 'fundicion' && ! $order->modelo_recibido) || $isOverdue => 'row-accent-bad',
                                 ! $order->inicio_programacion || $isSoon => 'row-accent-warn',
                                 $hasActiveOt => 'row-accent-info',
                                 default => 'row-accent-ok',
@@ -61,11 +61,21 @@
                         @endphp
                         <tr wire:key="bl-row-{{ $order->id }}" class="{{ $rowAccent }}">
                             <td class="sticky-col">
-                                <div class="font-bold text-slate-50 text-xs sm:text-sm tabular-nums whitespace-nowrap">{{ $order->codigo }}</div>
-                                <div class="text-meta flex items-center gap-1.5 mt-0.5">
+                                <button
+                                    type="button"
+                                    title="Ver ficha 360°"
+                                    x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })"
+                                    class="font-bold text-slate-50 hover:text-ember-400 text-xs sm:text-sm tabular-nums whitespace-nowrap cursor-pointer underline-offset-2 hover:underline transition-colors text-left"
+                                >
+                                    {{ $order->codigo }}
+                                </button>
+                                <div class="text-meta flex flex-wrap items-center gap-1.5 mt-0.5">
                                     <x-ui.badge variant="neutral">{{ $order->purchaseOrder?->company?->codigo ?? Format::EMPTY }}</x-ui.badge>
                                     @if ($poNumber !== '')
                                         <span class="tabular-nums truncate max-w-24" title="{{ $poNumber }}">{{ $poNumber }}</span>
+                                    @endif
+                                    @if ($order->bloqueo_motivo)
+                                        <x-ui.badge variant="bad" icon="action.block">{{ $order->bloqueo_motivo }}</x-ui.badge>
                                     @endif
                                 </div>
                             </td>
@@ -202,9 +212,9 @@
                                             size="sm"
                                             variant="ghost"
                                             icon="misc.rules"
-                                            wire:click="openChecklist({{ $order->id }})"
+                                            x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })"
                                         >
-                                            Checklist
+                                            Ver ficha 360°
                                         </x-ui.btn>
                                     @endif
 
@@ -222,16 +232,15 @@
                                             x-show="menu"
                                             x-cloak
                                             x-transition.opacity.duration.150ms
-                                            class="absolute right-0 mt-1.5 w-48 rounded-xl glass-modal border border-white/15 p-1.5 shadow-glass z-30 text-left space-y-1"
+                                            class="absolute right-0 mt-1.5 w-52 rounded-xl glass-modal border border-white/15 p-1.5 shadow-glass z-30 text-left space-y-1"
                                         >
                                             <button
                                                 type="button"
-                                                wire:click="openChecklist({{ $order->id }})"
-                                                x-on:click="menu = false"
+                                                x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} }); menu = false"
                                                 class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
                                             >
                                                 <x-ui.icon name="misc.rules" size="sm" class="text-ember-400" />
-                                                <span>Checklist (13 etapas)</span>
+                                                <span>Ficha 360° y Checklist</span>
                                             </button>
                                             @if ($canManage)
                                                 <a
@@ -276,13 +285,23 @@
                     <x-ui.card wire:key="bl-card-{{ $order->id }}" variant="solid" class="space-y-2.5 {{ $cardAccent }}">
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
-                                <div class="font-bold text-slate-50 tabular-nums">{{ $order->codigo }}</div>
+                                <button
+                                    type="button"
+                                    title="Ver ficha 360°"
+                                    x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })"
+                                    class="font-bold text-slate-50 hover:text-ember-400 tabular-nums cursor-pointer underline-offset-2 hover:underline text-left"
+                                >
+                                    {{ $order->codigo }}
+                                </button>
                                 <div class="text-meta truncate">{{ $order->purchaseOrder?->client?->nombre ?? Format::EMPTY }}</div>
                             </div>
                             <x-ui.badge :variant="$order->modelo_recibido ? 'ok' : 'bad'">
                                 {{ $order->modelo_recibido ? 'Modelo listo' : 'Sin modelo' }}
                             </x-ui.badge>
                         </div>
+                        @if ($order->bloqueo_motivo)
+                            <x-ui.badge variant="bad" icon="action.block">{{ $order->bloqueo_motivo }}</x-ui.badge>
+                        @endif
                         <div class="text-sm text-slate-200 truncate">{{ $order->product?->nombre ?? Format::EMPTY }}</div>
                         <div class="flex flex-wrap items-center justify-between gap-2 text-meta tabular-nums">
                             <span>{{ $order->inicio_programacion ? $weekLabel : 'Sin asignar' }}</span>
@@ -298,7 +317,7 @@
                             @if ($canOperate && $readyForOt)
                                 <x-ui.btn size="sm" variant="secondary" icon="action.create_work_order" :href="route('work-orders.create', ['pedido' => $order->id])">Levantar OT</x-ui.btn>
                             @endif
-                            <x-ui.btn size="sm" variant="ghost" icon="misc.rules" wire:click="openChecklist({{ $order->id }})">Checklist</x-ui.btn>
+                            <x-ui.btn size="sm" variant="ghost" icon="misc.rules" x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })">Ficha 360°</x-ui.btn>
                             @if ($canManage)
                                 <x-ui.btn size="sm" variant="ghost" icon="action.edit" :href="route('orders.edit', $order)">Editar</x-ui.btn>
                             @endif

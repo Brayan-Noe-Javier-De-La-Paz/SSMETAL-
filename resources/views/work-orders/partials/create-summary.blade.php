@@ -19,7 +19,7 @@
                 <dl class="space-y-2 rounded-xl border border-white/10 bg-white/3 p-3">
                     <div class="flex items-center justify-between gap-2">
                         <dt class="text-meta">Tipo de OT</dt>
-                        <dd class="font-semibold text-slate-100" x-text="kind === 'interna' ? 'Interna (OTI)' : 'Externa (OTE)'"></dd>
+                        <dd class="font-semibold text-slate-100" x-text="kind === 'interna' ? 'Interna (OTI)' : (kind === 'externa' ? 'Externa (OTE)' : 'Sin elegir')"></dd>
                     </div>
                     <div class="flex items-center justify-between gap-2" x-show="!isModel">
                         <dt class="text-meta">Horno</dt>

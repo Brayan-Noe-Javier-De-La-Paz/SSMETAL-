@@ -26,11 +26,11 @@
                 orders: @js($pedidosMeta),
                 furnaces: @js($hornosMeta),
                 selectedOrderId: '{{ old('pedido_id', $selected ?: '') }}',
-                kind: '{{ old('tipo', 'interna') }}',
+                kind: '{{ old('tipo', '') }}',
                 furnaceId: '{{ old('horno_id', '') }}',
                 weight: '{{ old('peso_kg', '') }}',
                 quantity: '{{ old('cantidad', '') }}',
-                minutes: '{{ old('minutos_estimados', 180) }}',
+                minutes: '{{ old('minutos_estimados', '') }}',
                 orderFilter: '',
                 get selectedOrder() {
                     return this.orders[this.selectedOrderId] || null;
@@ -65,7 +65,7 @@
                     return Math.max(0, this.selectedOrder.peso_por_fundir_kg - this.weightValue);
                 },
                 get previewSeries() {
-                    if (!this.selectedOrder) return '';
+                    if (!this.selectedOrder || !this.kind) return 'Elige pedido y tipo de OT';
                     const prefix = this.kind === 'interna' ? 'OTI' : 'OTE';
                     return this.selectedOrder.empresa + '-' + prefix + '-{{ now()->year }}-XXXXX';
                 },
@@ -198,6 +198,9 @@
                                 <p class="text-meta mt-1">Para trabajos subcontratados fuera de planta.</p>
                             </button>
                         </div>
+                        @error('tipo')
+                            <p class="{{ \App\Support\Ui\Presets::get('field.error') }}" role="alert">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div x-show="!isModel" class="space-y-2.5">
@@ -296,6 +299,7 @@
                                 name="minutos_estimados"
                                 x-model="minutes"
                                 min="1"
+                                placeholder="Ej. 180"
                                 required
                                 class="{{ \App\Support\Ui\Presets::get('field.control') }} num"
                             >

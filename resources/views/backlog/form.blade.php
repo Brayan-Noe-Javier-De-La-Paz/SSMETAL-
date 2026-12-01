@@ -43,7 +43,7 @@
                 <x-ui.field
                     name="tipo_pedido"
                     label="Tipo de pedido"
-                    :value="$order->tipo_pedido ?? 'fundicion'"
+                    :value="$order->exists ? $order->tipo_pedido : null"
                     :options="\App\Support\Labels::options('order_type')"
                     :required="true"
                 />
@@ -77,7 +77,7 @@
                 <x-ui.field
                     name="estado_proceso_id"
                     label="Proceso / estatus"
-                    :value="$order->estado_proceso_id ?? $statuses->firstWhere('codigo', 'pendiente')?->id"
+                    :value="$order->exists ? $order->estado_proceso_id : null"
                     :options="$statuses->pluck('nombre', 'id')->all()"
                     :required="true"
                 />
@@ -86,7 +86,7 @@
                     label="Cantidad de piezas"
                     type="number"
                     min="1"
-                    :value="$order->cantidad ?? 1"
+                    :value="$order->exists ? $order->cantidad : null"
                     :required="true"
                 />
                 <x-ui.field
@@ -136,7 +136,7 @@
                         name="modelo_recibido"
                         value="1"
                         class="size-4 rounded border-white/25 bg-ink-950 text-ember-500 focus:ring-ember-400"
-                        @checked(old('modelo_recibido', $order->exists ? $order->modelo_recibido : true))
+                        @checked(old('modelo_recibido', $order->exists ? $order->modelo_recibido : false))
                     >
                     <span>Modelo recibido</span>
                 </label>

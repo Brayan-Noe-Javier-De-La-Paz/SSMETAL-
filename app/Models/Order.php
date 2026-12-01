@@ -29,6 +29,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property DateTimeInterface|null $inicio_programacion
  * @property DateTimeInterface|null $fin_programacion
  * @property string|null $observaciones
+ * @property string|null $bloqueo_motivo
+ * @property DateTimeInterface|null $bloqueo_desde
  * @property-read PurchaseOrder|null $purchaseOrder
  * @property-read Product|null $product
  * @property-read Material|null $material
@@ -99,6 +101,7 @@ class Order extends Model
         return [
             'inicio_programacion' => 'date',
             'fin_programacion' => 'date',
+            'bloqueo_desde' => 'datetime',
             'requiere_maquinado' => 'boolean',
             'maquinado_confirmado' => 'boolean',
             'modelo_recibido' => 'boolean',

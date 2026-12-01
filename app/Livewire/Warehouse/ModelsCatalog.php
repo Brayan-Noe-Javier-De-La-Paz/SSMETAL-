@@ -42,9 +42,9 @@ class ModelsCatalog extends Component
 
     public string $producto_id = '';
 
-    public string $propiedad = 'cliente';
+    public string $propiedad = '';
 
-    public string $estado = 'en_resguardo';
+    public string $estado = '';
 
     public string $zona = '';
 
@@ -110,10 +110,8 @@ class ModelsCatalog extends Component
     {
         $this->reset([
             'editingId', 'codigo_interno', 'nombre', 'cliente_id', 'producto_id',
-            'zona', 'estante', 'repisa', 'descripcion_ubicacion', 'notas',
+            'propiedad', 'estado', 'zona', 'estante', 'repisa', 'descripcion_ubicacion', 'notas',
         ]);
-        $this->propiedad = 'cliente';
-        $this->estado = 'en_resguardo';
         $this->resetErrorBag();
     }
 

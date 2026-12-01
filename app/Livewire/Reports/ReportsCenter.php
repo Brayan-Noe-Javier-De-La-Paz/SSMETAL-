@@ -10,6 +10,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -48,6 +49,9 @@ class ReportsCenter extends Component
         $this->reset(['search', 'companyId', 'from', 'to']);
         $this->resetPage();
     }
+
+    #[On('order-360-updated')]
+    public function refreshReports(): void {}
 
     public function render(): View
     {

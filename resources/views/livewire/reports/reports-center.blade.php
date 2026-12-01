@@ -74,7 +74,18 @@
                             <tr wire:key="rep-wo-{{ $wo->id }}">
                                 <td class="sticky-col">
                                     <div class="font-bold text-slate-50 num whitespace-nowrap">{{ $wo->codigo }}</div>
-                                    <div class="text-meta num">{{ $order?->codigo ?? Format::EMPTY }}</div>
+                                    @if ($order)
+                                        <button
+                                            type="button"
+                                            title="Ver ficha 360°"
+                                            x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })"
+                                            class="text-meta text-ember-400 hover:underline num cursor-pointer text-left"
+                                        >
+                                            {{ $order->codigo }}
+                                        </button>
+                                    @else
+                                        <div class="text-meta num">{{ Format::EMPTY }}</div>
+                                    @endif
                                 </td>
                                 <td>
                                     <div class="font-medium text-slate-100 truncate max-w-56">
@@ -133,6 +144,16 @@
                             <div class="flex items-start justify-between gap-2">
                                 <div>
                                     <div class="font-bold text-slate-50 num">{{ $wo->codigo }}</div>
+                                    @if ($wo->order)
+                                        <button
+                                            type="button"
+                                            title="Ver ficha 360°"
+                                            x-on:click="$dispatch('open-order-360', { orderId: {{ $wo->order->id }} })"
+                                            class="text-xs font-semibold text-ember-400 hover:underline num cursor-pointer text-left"
+                                        >
+                                            {{ $wo->order->codigo }}
+                                        </button>
+                                    @endif
                                     <div class="text-meta">{{ $wo->order?->purchaseOrder?->client?->nombre ?? Format::EMPTY }}</div>
                                 </div>
                                 @if ($latest)

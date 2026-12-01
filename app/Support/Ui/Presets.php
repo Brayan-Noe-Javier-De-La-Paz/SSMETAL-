@@ -75,7 +75,7 @@ final class Presets
             'label' => 'mb-1.5 block text-label',
             'control' => 'block min-h-11 w-full rounded-xl border border-white/15 bg-ink-950/70 px-3.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-ember-400 focus:outline-none focus:ring-2 focus:ring-ember-400/25 disabled:opacity-60 floor:min-h-13',
             'textarea' => 'min-h-28 resize-y py-2.5',
-            'invalid' => 'border-bad/60',
+            'invalid' => 'border-bad/80 ring-1 ring-bad/30',
             'error' => 'mt-1.5 flex items-center gap-1 text-xs font-medium text-bad',
             'help' => 'mt-1 text-meta',
         ],
@@ -145,8 +145,8 @@ final class Presets
             'step_num' => 'inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-ink-900 text-meta font-semibold tabular-nums text-slate-200',
         ],
         'toast' => [
-            'container' => 'pointer-events-none fixed top-4 right-4 z-50 flex w-[min(100%-2rem,24rem)] flex-col gap-2',
-            'item' => 'glass-modal pointer-events-auto flex items-start gap-3 p-4 text-body shadow-glass',
+            'container' => 'pointer-events-none fixed bottom-4 right-4 z-50 flex w-[min(100%-2rem,24rem)] flex-col gap-2',
+            'item' => 'ssmf-toast pointer-events-auto flex items-start gap-3 p-4 text-body font-semibold text-slate-50',
         ],
         'pagination' => [
             'nav' => 'glass-1 flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between',

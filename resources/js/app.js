@@ -11,34 +11,38 @@ if (csrf) {
 }
 
 const basePopupClass = 'glass-modal text-slate-100 border border-white/15 rounded-2xl';
-const toastIconColors = {
-    success: '#4ade80',
-    error: '#f87171',
-    warning: '#fbbf24',
-    info: '#60a5fa',
+const toastVariants = {
+    success: 'success',
+    error: 'error',
+    warning: 'warning',
+    warn: 'warning',
+    info: 'info',
 };
 
 window.Swal = Swal;
 
-/** Notificación toast rápida en esquina superior derecha con pausa al pasar el cursor. */
-window.ssmfToast = (title, icon = 'success', timer = 3800) =>
-    Swal.fire({
+/** Notificación toast abajo a la derecha con color por tipo y barra de tiempo oscura contrastada. */
+window.ssmfToast = (title, icon = 'success', timer = 3800) => {
+    const variant = toastVariants[icon] || 'info';
+    const swalIcon = variant;
+
+    return Swal.fire({
         toast: true,
-        position: 'top-end',
-        icon,
-        iconColor: toastIconColors[icon] || toastIconColors.info,
+        position: 'bottom-end',
+        icon: swalIcon,
+        iconColor: '#f8fafc',
         title,
         showConfirmButton: false,
         timer,
         timerProgressBar: true,
-        background: 'rgba(17, 20, 26, 0.94)',
-        color: '#f1f5f9',
-        customClass: { popup: basePopupClass },
+        color: '#f8fafc',
+        customClass: { popup: `ssmf-toast ssmf-toast-${variant}` },
         didOpen: (toastEl) => {
             toastEl.addEventListener('mouseenter', Swal.stopTimer);
             toastEl.addEventListener('mouseleave', Swal.resumeTimer);
         },
     });
+};
 
 /** Confirmación modal con estilo glass (usar para advertencias o acciones destructivas). */
 window.ssmfConfirm = ({
@@ -54,7 +58,7 @@ window.ssmfConfirm = ({
         title,
         text,
         icon,
-        iconColor: toastIconColors[icon] || toastIconColors.warning,
+        iconColor: icon === 'warning' ? '#fbbf24' : '#f87171',
         showCancelButton: true,
         confirmButtonText,
         cancelButtonText,
@@ -101,6 +105,33 @@ function startSsmfClock() {
     }
 }
 
+/** Enfoca el primer campo inválido visible, hace scroll hacia él y muestra un toast resumen. */
+function focusFirstValidationError(showToast = false, errorCount = 0, singleMessage = '') {
+    requestAnimationFrame(() => {
+        const invalidField = Array.from(document.querySelectorAll('[aria-invalid="true"]')).find(
+            (el) => el instanceof HTMLElement && el.offsetParent !== null,
+        );
+        const alertBox = Array.from(document.querySelectorAll('[data-validation-alert]')).find(
+            (el) => el instanceof HTMLElement && el.offsetParent !== null,
+        );
+        const target = invalidField || alertBox;
+        if (!target) return;
+
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (invalidField && typeof invalidField.focus === 'function') {
+            invalidField.focus({ preventScroll: true });
+        }
+
+        if (showToast && window.ssmfToast) {
+            const msg =
+                errorCount === 1 && singleMessage
+                    ? singleMessage
+                    : `Revisa ${errorCount > 1 ? `los ${errorCount} campos marcados en rojo` : 'los datos marcados en rojo'}.`;
+            window.ssmfToast(msg, 'error', 4200);
+        }
+    });
+}
+
 /** Barra de progreso superior discreta para navegaciones y peticiones Livewire lentas (> 180 ms). */
 function setupTopProgressBar() {
     if (window.__ssmfProgressBound) return;
@@ -133,12 +164,31 @@ function setupTopProgressBar() {
             respond(() => hide());
             fail(() => hide());
         });
+        window.Livewire.hook('commit', ({ succeed }) => {
+            succeed(({ snapshot }) => {
+                try {
+                    const parsed = typeof snapshot === 'string' ? JSON.parse(snapshot) : snapshot;
+                    const errors = parsed?.memo?.errors || {};
+                    const keys = Object.keys(errors);
+                    if (keys.length > 0) {
+                        const first = Array.isArray(errors[keys[0]]) ? errors[keys[0]][0] : '';
+                        focusFirstValidationError(true, keys.length, first);
+                    }
+                } catch (_) {
+                    // Ignora si el snapshot no tiene estructura estándar
+                }
+            });
+        });
     });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
     startSsmfClock();
     setupTopProgressBar();
+    if (document.querySelector('[aria-invalid="true"], [data-validation-alert]')) {
+        const count = document.querySelectorAll('[aria-invalid="true"]').length;
+        focusFirstValidationError(false, count);
+    }
 });
 document.addEventListener('livewire:navigated', startSsmfClock);
 

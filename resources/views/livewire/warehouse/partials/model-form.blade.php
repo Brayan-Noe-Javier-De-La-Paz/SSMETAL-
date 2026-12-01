@@ -23,21 +23,29 @@
         <x-ui.field name="producto_id" label="Producto catálogo (opcional)" :options="$products" wire:model.live="producto_id" />
 
         <div class="min-w-0">
-            <label for="wh-prop" class="{{ Presets::get('field.label') }}">Propiedad</label>
+            <label for="wh-prop" class="{{ Presets::get('field.label') }}">Propiedad <span class="text-ember-400">*</span></label>
             <select id="wh-prop" wire:model.live="propiedad" class="{{ Presets::cls('field.control') }}">
+                <option value="">Seleccionar…</option>
                 @foreach ($ownershipOptions as $k => $v)
                     <option wire:key="prop-{{ $k }}" value="{{ $k }}">{{ $v }}</option>
                 @endforeach
             </select>
+            @error('propiedad')
+                <p class="{{ Presets::get('field.error') }}" role="alert">{{ $message }}</p>
+            @enderror
         </div>
 
         <div class="min-w-0">
-            <label for="wh-status" class="{{ Presets::get('field.label') }}">Estado actual</label>
+            <label for="wh-status" class="{{ Presets::get('field.label') }}">Estado actual <span class="text-ember-400">*</span></label>
             <select id="wh-status" wire:model.live="estado" class="{{ Presets::cls('field.control') }}">
+                <option value="">Seleccionar…</option>
                 @foreach ($statusOptions as $k => $v)
                     <option wire:key="st-{{ $k }}" value="{{ $k }}">{{ $v }}</option>
                 @endforeach
             </select>
+            @error('estado')
+                <p class="{{ Presets::get('field.error') }}" role="alert">{{ $message }}</p>
+            @enderror
         </div>
 
         <x-ui.field name="zona" label="Zona / Nave" wire:model.blur="zona" placeholder="Ej. Almacén Norte" />

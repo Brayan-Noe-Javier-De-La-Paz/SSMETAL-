@@ -102,6 +102,7 @@ class BacklogBoard extends Component
     }
 
     #[On('checklist-updated')]
+    #[On('order-360-updated')]
     public function refreshBacklog(): void {}
 
     public function assignOrderWeek(int $orderId, OrderIntakeService $service): void
