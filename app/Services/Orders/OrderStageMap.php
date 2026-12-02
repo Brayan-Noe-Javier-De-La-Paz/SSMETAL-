@@ -17,11 +17,11 @@ class OrderStageMap
     /** @var array<int, array{key: string, number: int, label: string, stages: array<int, int>, sla_hours: int, area_label: string}> */
     public const BLOCKS = [
         ['key' => 'venta', 'number' => 1, 'label' => 'Venta', 'stages' => [1], 'sla_hours' => 48, 'area_label' => 'Ventas / Comercial'],
-        ['key' => 'almacen_ing', 'number' => 2, 'label' => 'Almacén / Ing', 'stages' => [2, 3, 4], 'sla_hours' => 72, 'area_label' => 'Almacén e Ingeniería'],
-        ['key' => 'calidad_g1', 'number' => 3, 'label' => 'Calidad G1', 'stages' => [5], 'sla_hours' => 24, 'area_label' => 'Calidad'],
-        ['key' => 'fundicion', 'number' => 4, 'label' => 'Fundición', 'stages' => [6, 7, 8, 9, 10, 11], 'sla_hours' => 120, 'area_label' => 'Producción / Piso'],
-        ['key' => 'calidad_g2', 'number' => 5, 'label' => 'Calidad G2', 'stages' => [12], 'sla_hours' => 24, 'area_label' => 'Calidad'],
-        ['key' => 'envio', 'number' => 6, 'label' => 'Envío', 'stages' => [13], 'sla_hours' => 48, 'area_label' => 'Almacén / Logística'],
+        ['key' => 'modelo', 'number' => 2, 'label' => 'Modelo', 'stages' => [2, 3], 'sla_hours' => 72, 'area_label' => 'Fabricación / Almacén'],
+        ['key' => 'calidad_g1', 'number' => 3, 'label' => 'Calidad G1', 'stages' => [4], 'sla_hours' => 24, 'area_label' => 'Calidad'],
+        ['key' => 'hoja_proceso', 'number' => 4, 'label' => 'Hoja proceso', 'stages' => [5], 'sla_hours' => 48, 'area_label' => 'Ingeniería'],
+        ['key' => 'fundicion', 'number' => 5, 'label' => 'Fundición', 'stages' => [6, 7, 8, 9, 10, 11], 'sla_hours' => 120, 'area_label' => 'Producción / Piso'],
+        ['key' => 'envio', 'number' => 6, 'label' => 'Envío', 'stages' => [12, 13], 'sla_hours' => 48, 'area_label' => 'Calidad y Logística'],
     ];
 
     public function __construct(private readonly ChecklistService $checklist) {}
@@ -36,9 +36,17 @@ class OrderStageMap
         /** @var ProcessChecklistStep|null $currentStep */
         $currentStep = $steps->first(fn (ProcessChecklistStep $s): bool => ! in_array($s->estado, ['completado', 'omitido'], true));
 
-        $autoBlock = ($order->tipo_pedido === 'fundicion' && ! $order->modelo_recibido)
-            ? 'Falta recibir el modelo físico en Almacén'
+        $openCar = $order->relationLoaded('carRequests')
+            ? $order->carRequests->firstWhere('estado', 'abierto')
+            : $order->carRequests()->where('estado', 'abierto')->latest('id')->first();
+
+        $carBlock = $openCar
+            ? "CAR abierto ({$openCar->codigo}): {$openCar->motivo}"
             : null;
+        $modelBlock = ($order->tipo_pedido === 'fundicion' && ! $order->modelo_recibido && ($currentStep?->numero ?? 0) >= 5)
+            ? 'Falta liberar el modelo en Calidad / Almacén'
+            : null;
+        $autoBlock = $carBlock ?? $modelBlock;
         $manualBlock = $order->bloqueo_motivo ? trim($order->bloqueo_motivo) : null;
         $hasBlock = $manualBlock !== null || $autoBlock !== null;
 
@@ -171,12 +179,29 @@ class OrderStageMap
         $destination = $this->nextDestinationName($stepNum, $stepsByNumber);
 
         $action = match ($stepNum) {
+            4 => $order->isModelOnlyRoute()
+                ? [
+                    'type' => 'release_model_g1',
+                    'label' => 'Aprobar Calidad G1 y cerrar pedido (Solo Modelo)',
+                    'destination' => 'Fin del flujo',
+                    'can_execute' => $user->canInspect(),
+                    'disabled_reason' => $user->canInspect() ? null : 'Solo el área de Calidad puede liberar esta etapa.',
+                    'step_number' => 4,
+                ]
+                : [
+                    'type' => 'release_model_g1',
+                    'label' => 'Aprobar Calidad G1 y pasar a Hoja de proceso',
+                    'destination' => 'Hoja de proceso',
+                    'can_execute' => $user->canInspect(),
+                    'disabled_reason' => $user->canInspect() ? null : 'Solo el área de Calidad puede liberar esta etapa.',
+                    'step_number' => 4,
+                ],
             5 => [
-                'type' => 'release_model_g1',
-                'label' => 'Aprobar Calidad G1 y pasar a Fundición',
+                'type' => 'complete_step',
+                'label' => 'Completar Hoja de proceso y pasar a Fundición',
                 'destination' => 'Fundición',
-                'can_execute' => $user->canInspect(),
-                'disabled_reason' => $user->canInspect() ? null : 'Solo el área de Calidad puede liberar esta etapa.',
+                'can_execute' => $user->canValidateEngineering(),
+                'disabled_reason' => $user->canValidateEngineering() ? null : 'Solo Ingeniería puede aprobar la Hoja de proceso.',
                 'step_number' => 5,
             ],
             12 => [

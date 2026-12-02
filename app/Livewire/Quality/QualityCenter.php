@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Quality;
 
+use App\Models\Attachment;
 use App\Models\Order;
 use App\Models\ProcessChecklistStep;
 use App\Models\User;
@@ -24,11 +25,17 @@ class QualityCenter extends Component
     #[Url(as: 'compuerta', except: 'modelos')]
     public string $tab = 'modelos';
 
+    #[Url(as: 'filtro', except: 'all')]
+    public string $gate1Filter = 'all';
+
     #[Url(as: 'q', except: '')]
     public string $search = '';
 
     /** @var array<int, string> */
     public array $notesByOrder = [];
+
+    /** @var array<int, string> */
+    public array $carActionByOrder = [];
 
     public ?int $inspectingWorkOrderId = null;
 
@@ -55,8 +62,11 @@ class QualityCenter extends Component
     public function mount(): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        if (! in_array($this->tab, ['modelos', 'inspecciones'], true)) {
+        if (!in_array($this->tab, ['modelos', 'inspecciones'], true)) {
             $this->tab = 'modelos';
+        }
+        if (!in_array($this->gate1Filter, ['all', 'ready', 'car', 'released'], true)) {
+            $this->gate1Filter = 'all';
         }
     }
 
@@ -75,16 +85,31 @@ class QualityCenter extends Component
         $this->resetErrorBag('notas');
 
         try {
-            $service->releaseModel($orderId, $approved, $user, $this->notesByOrder[$orderId] ?? null);
+            $order = $service->releaseModel(
+                $orderId,
+                $approved,
+                $user,
+                $this->notesByOrder[$orderId] ?? null,
+                $this->carActionByOrder[$orderId] ?? null,
+            );
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
 
             return;
         }
 
-        $this->dispatch('toast', type: $approved ? 'success' : 'warning', message: $approved
-            ? 'Compuerta 1: modelo liberado para producción.'
-            : 'Modelo marcado como observado / rechazado.');
+        unset($this->notesByOrder[$orderId], $this->carActionByOrder[$orderId]);
+
+        $carCode = $order->activeCar?->codigo;
+        $message = match (true) {
+            $approved && $order->isModelOnlyRoute() => 'Compuerta 1: modelo liberado. Pedido Solo Modelo finalizado.',
+            $approved => 'Compuerta 1: modelo liberado. El pedido pasó a Hoja de Proceso.',
+            $carCode !== null => "CAR {$carCode} generado. El pedido regresó a Fabricación de modelo.",
+            default => 'Modelo rechazado. Se generó CAR y regresó a Fabricación.',
+        };
+
+        $this->dispatch('order-360-updated');
+        $this->dispatch('toast', type: $approved ? 'success' : 'warning', message: $message);
     }
 
     public function openInspection(int $workOrderId): void
@@ -141,26 +166,47 @@ class QualityCenter extends Component
     }
 
     #[On('checklist-updated')]
-    public function refreshQuality(): void {}
+    public function refreshQuality(): void
+    {
+    }
 
     public function render(ChecklistService $checklist): View
     {
         $user = $this->currentUser();
         abort_unless($user && $user->activo, 403);
 
-        $like = trim($this->search) !== '' ? '%'.trim($this->search).'%' : null;
+        $like = trim($this->search) !== '' ? '%' . trim($this->search) . '%' : null;
 
         $orders = Order::query()
-            ->with(['purchaseOrder.company:id,codigo', 'purchaseOrder.client:id,nombre', 'product:id,nombre', 'warehouseModel:id,codigo_interno,zona,estante,repisa', 'checklistSteps'])
+            ->with([
+                'purchaseOrder.company:id,codigo',
+                'purchaseOrder.client:id,nombre',
+                'product:id,nombre',
+                'warehouseModel:id,codigo_interno,zona,estante,repisa',
+                'checklistSteps',
+                'carRequests.creator:id,nombre',
+                'carRequests.handler:id,nombre',
+            ])
+            ->whereNull('pedido_padre_id')
             ->when($like, function ($q) use ($like): void {
                 $q->where(function ($sub) use ($like): void {
                     $sub->where('codigo', 'like', $like)
-                        ->orWhereHas('product', fn ($p) => $p->where('nombre', 'like', $like));
+                        ->orWhereHas('product', fn($p) => $p->where('nombre', 'like', $like));
                 });
             })
             ->orderByDesc('actualizado_en')
-            ->limit(35)
+            ->limit(40)
             ->get();
+
+        $orderIds = $orders->pluck('id')->all();
+        $attachmentsByOrder = $orderIds === []
+            ? collect()
+            : Attachment::query()
+                ->where('entidad_tipo', Order::class)
+                ->whereIn('entidad_id', $orderIds)
+                ->orderByDesc('creado_en')
+                ->get()
+                ->groupBy('entidad_id');
 
         $gate1Rows = [];
         foreach ($orders as $order) {
@@ -170,9 +216,36 @@ class QualityCenter extends Component
                 : $checklist->ensureForOrder($order);
 
             /** @var ProcessChecklistStep|null $gate1Step */
-            $gate1Step = $steps->firstWhere('numero', 5);
-            $gate1Rows[] = ['order' => $order, 'step' => $gate1Step];
+            $gate1Step = $steps->firstWhere('numero', 4);
+            $stepStatus = $gate1Step?->estado ?? 'pendiente';
+            $hasOpenCar = $order->carRequests->contains(fn($c): bool => $c->estado === 'abierto');
+
+            if ($this->gate1Filter === 'ready' && $stepStatus !== 'en_curso') {
+                continue;
+            }
+            if ($this->gate1Filter === 'car' && !$hasOpenCar) {
+                continue;
+            }
+            if ($this->gate1Filter === 'released' && $stepStatus !== 'completado') {
+                continue;
+            }
+
+            $priority = match (true) {
+                $stepStatus === 'en_curso' => 1,
+                $hasOpenCar => 2,
+                $stepStatus === 'pendiente' => 3,
+                default => 4,
+            };
+
+            $gate1Rows[] = [
+                'order' => $order,
+                'step' => $gate1Step,
+                'attachments' => $attachmentsByOrder[$order->id] ?? collect(),
+                'priority' => $priority,
+            ];
         }
+
+        usort($gate1Rows, static fn(array $a, array $b): int => $a['priority'] <=> $b['priority']);
 
         $workOrders = WorkOrder::query()
             ->with([
@@ -186,7 +259,7 @@ class QualityCenter extends Component
             ->when($like, function ($q) use ($like): void {
                 $q->where(function ($sub) use ($like): void {
                     $sub->where('codigo', 'like', $like)
-                        ->orWhereHas('order', fn ($o) => $o->where('codigo', 'like', $like));
+                        ->orWhereHas('order', fn($o) => $o->where('codigo', 'like', $like));
                 });
             })
             ->orderByDesc('terminado_en')

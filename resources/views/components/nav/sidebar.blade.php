@@ -70,10 +70,10 @@
                     'href' => route('warehouse.models'),
                     'active' => request()->routeIs('warehouse.*'),
                     'icon' => 'nav.warehouse',
-                    'count' => 0,
+                    'count' => (int) ($counts['warehouse'] ?? 0),
                 ],
                 [
-                    'label' => 'Ingeniería · PDF/DWG',
+                    'label' => 'Ingeniería · Hoja de proceso',
                     'route' => 'engineering.index',
                     'href' => route('engineering.index'),
                     'active' => request()->routeIs('engineering.*'),

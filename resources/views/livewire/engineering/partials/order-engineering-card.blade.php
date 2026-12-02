@@ -1,16 +1,19 @@
 @php
+    use App\Services\Engineering\AttachmentService;
     use App\Support\Format;
+    use App\Support\Labels;
     use App\Support\Ui\Presets;
 
     $order = $row['order'];
-    $drawingStep = $row['drawingStep'];
-    $techStep = $row['techStep'];
+    $gateStep = $row['gateStep'];
+    $sheetStep = $row['sheetStep'];
+    $gateReleased = $row['gateReleased'];
+    $sheetDone = $row['sheetDone'];
     $attachments = $row['attachments'];
     $isUploadingHere = $uploadOrderId === $order->id;
-    $techDone = ($techStep?->estado ?? 'pendiente') === 'completado';
 @endphp
 
-<x-ui.card wire:key="eng-order-{{ $order->id }}" variant="solid" class="space-y-4 {{ $techDone ? 'row-accent-ok' : 'row-accent-ember' }} surface-interactive">
+<x-ui.card wire:key="eng-order-{{ $order->id }}" variant="solid" class="space-y-4 {{ $sheetDone ? 'row-accent-ok' : ($gateReleased ? 'row-accent-ember' : 'row-accent-warn') }} surface-interactive">
     <div class="flex flex-wrap items-start justify-between gap-2">
         <div class="min-w-0">
             <button
@@ -29,37 +32,36 @@
             </div>
         </div>
 
-        @if ($order->warehouseModel)
-            <x-ui.badge variant="ok" icon="nav.warehouse">
-                {{ $order->warehouseModel->codigo_interno }}
-                @if ($order->warehouseModel->estante || $order->warehouseModel->repisa)
-                    · {{ collect([$order->warehouseModel->estante, $order->warehouseModel->repisa])->filter()->implode('/') }}
-                @endif
-            </x-ui.badge>
-        @else
-            <x-ui.badge variant="warn" icon="state.model_pending">Modelo pendiente en Almacén</x-ui.badge>
-        @endif
+        <x-ui.badge :variant="$order->flujo_entrada === 'con_modelo' ? 'info' : 'warn'">
+            {{ Labels::get('entry_flow', $order->flujo_entrada) }}
+        </x-ui.badge>
     </div>
 
-    {{-- Estado claro de los 2 pasos de Ingeniería --}}
+    {{-- Estado de Compuerta Calidad (4) y Hoja de Proceso (5) --}}
     <div class="grid gap-2 sm:grid-cols-2 text-xs">
         <div class="rounded-xl border border-white/10 bg-white/3 px-3 py-2 flex items-center justify-between gap-2">
-            <span class="text-slate-300 font-medium">Paso A · Dibujo (2)</span>
-            <x-ui.badge group="checklist_status" :value="$drawingStep?->estado ?? 'pendiente'" icon="phase.drawing" />
+            <span class="text-slate-300 font-medium">Calidad G1 (Etapa 4)</span>
+            <x-ui.badge group="checklist_status" :value="$gateStep?->estado ?? 'pendiente'" icon="phase.model_release" />
         </div>
         <div class="rounded-xl border border-white/10 bg-white/3 px-3 py-2 flex items-center justify-between gap-2">
-            <span class="text-slate-300 font-medium">Paso B · Validación (4)</span>
-            <x-ui.badge group="checklist_status" :value="$techStep?->estado ?? 'pendiente'" icon="view.engineering" />
+            <span class="text-slate-300 font-medium">Hoja de Proceso (Etapa 5)</span>
+            <x-ui.badge group="checklist_status" :value="$sheetStep?->estado ?? 'pendiente'" icon="phase.process_sheet" />
         </div>
     </div>
 
-    {{-- Paso A: Adjuntos PDF / DWG --}}
+    @if (! $gateReleased)
+        <div class="rounded-xl border border-warn/35 bg-warn/10 px-3 py-2 text-xs text-warn">
+            Pendiente de liberación por Calidad (Compuerta 1). Puedes adjuntar planos y preparar borrador, pero no aprobar la Hoja de Proceso hasta su liberación.
+        </div>
+    @endif
+
+    {{-- Documentación técnica (planos, dibujo/bosquejo, acreditación) --}}
     <div class="rounded-xl bg-white/3 border border-white/10 p-3 space-y-2">
         <div class="flex items-center justify-between gap-2">
-            <span class="text-label">Planos y documentación ({{ $attachments->count() }})</span>
+            <span class="text-label">Planos y evidencias ({{ $attachments->count() }})</span>
             @if ($canValidate)
                 <x-ui.btn size="sm" variant="ghost" icon="action.upload_file" wire:click="selectForUpload({{ $order->id }})">
-                    {{ $isUploadingHere ? 'Cerrar carga' : 'Adjuntar PDF / DWG' }}
+                    {{ $isUploadingHere ? 'Cerrar carga' : 'Adjuntar plano / archivo' }}
                 </x-ui.btn>
             @endif
         </div>
@@ -72,7 +74,10 @@
                             <x-ui.badge variant="info">{{ strtoupper($att->extension) }}</x-ui.badge>
                             <span class="truncate text-slate-200" title="{{ $att->nombre_original }}">{{ $att->nombre_original }}</span>
                         </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
+                        <div class="flex items-center gap-2 shrink-0">
+                            @if (in_array(strtolower($att->extension), array_merge(AttachmentService::IMAGE_EXTENSIONS, ['pdf']), true))
+                                <a href="{{ route('attachments.preview', $att) }}" target="_blank" class="text-slate-200 hover:underline font-medium">Ver</a>
+                            @endif
                             <a href="{{ route('attachments.download', $att) }}" class="text-ember-400 hover:underline font-medium">Descargar</a>
                             @if ($canValidate)
                                 <button type="button" wire:click="deleteAttachment({{ $att->id }})" class="text-bad hover:underline cursor-pointer">
@@ -99,8 +104,8 @@
                         </select>
                     </div>
                     <div class="min-w-0">
-                        <label class="{{ Presets::get('field.label') }}">Archivo (.pdf o .dwg)</label>
-                        <input type="file" wire:model="archivo" accept=".pdf,.dwg" class="{{ Presets::cls('field.control') }} text-sm" />
+                        <label class="{{ Presets::get('field.label') }}">Archivo (.pdf, .dwg, .jpg, .png)</label>
+                        <input type="file" wire:model="archivo" accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp" class="{{ Presets::cls('field.control') }} text-sm" />
                     </div>
                 </div>
                 @error('archivo')
@@ -116,35 +121,76 @@
         @endif
     </div>
 
-    {{-- Paso B: Validación técnica --}}
+    {{-- Formulario de Hoja de Proceso --}}
     @if ($canValidate)
-        <div class="space-y-2 pt-1 border-t border-white/10">
-            <input
-                type="text"
-                wire:model.blur="notesByOrder.{{ $order->id }}"
-                placeholder="Notas de alimentación, camisa o simulación…"
-                class="{{ Presets::cls('field.control') }} text-sm"
-            />
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <x-ui.btn size="sm" variant="ghost" icon="misc.rules" x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })">
-                    Ver ficha 360°
-                </x-ui.btn>
+        <div class="space-y-2.5 pt-2 border-t border-white/10">
+            <div class="text-label">Datos de Hoja de Proceso</div>
+            <div class="grid gap-2 sm:grid-cols-2">
+                <input
+                    type="text"
+                    wire:model.blur="sheetByOrder.{{ $order->id }}.alimentacion"
+                    placeholder="Alimentación (mazarotas / canales)…"
+                    class="{{ Presets::cls('field.control') }} text-sm"
+                />
+                <input
+                    type="text"
+                    wire:model.blur="sheetByOrder.{{ $order->id }}.camisa"
+                    placeholder="Camisa exotérmica / aislante…"
+                    class="{{ Presets::cls('field.control') }} text-sm"
+                />
+                <input
+                    type="text"
+                    wire:model.blur="sheetByOrder.{{ $order->id }}.simulacion"
+                    placeholder="Simulación / solidificación…"
+                    class="{{ Presets::cls('field.control') }} text-sm"
+                />
+                <input
+                    type="text"
+                    wire:model.blur="sheetByOrder.{{ $order->id }}.metodo_moldeo"
+                    placeholder="Método de moldeo (arena / resina)…"
+                    class="{{ Presets::cls('field.control') }} text-sm"
+                />
+                <input
+                    type="text"
+                    wire:model.blur="sheetByOrder.{{ $order->id }}.temperatura_vaciado"
+                    placeholder="Temperatura de vaciado (°C)…"
+                    class="{{ Presets::cls('field.control') }} text-sm"
+                />
+                <input
+                    type="text"
+                    wire:model.blur="sheetByOrder.{{ $order->id }}.notas_proceso"
+                    placeholder="Notas generales de proceso…"
+                    class="{{ Presets::cls('field.control') }} text-sm"
+                />
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <div class="flex flex-wrap gap-1.5">
-                    @if (! in_array($drawingStep?->estado, ['completado', 'omitido'], true))
-                        <x-ui.btn size="sm" variant="ghost" icon="phase.drawing" wire:click="markStep({{ $order->id }}, 2, 'completado')">
-                            Cerrar dibujo
-                        </x-ui.btn>
-                    @endif
-                    @if (! $techDone)
-                        <x-ui.btn size="sm" variant="secondary" icon="action.check_off" wire:click="markStep({{ $order->id }}, 4, 'completado')">
-                            Validar y pasar a Calidad G1
+                    <x-ui.btn size="sm" variant="ghost" icon="misc.rules" x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })">
+                        Ficha 360°
+                    </x-ui.btn>
+                    <x-ui.btn size="sm" variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.process-sheet', $order)">
+                        PDF Hoja
+                    </x-ui.btn>
+                </div>
+
+                <div class="flex flex-wrap gap-1.5">
+                    <x-ui.btn size="sm" variant="ghost" icon="action.save" wire:click="saveProcessSheet({{ $order->id }}, false)">
+                        Guardar borrador
+                    </x-ui.btn>
+                    @if (! $sheetDone)
+                        <x-ui.btn size="sm" variant="secondary" icon="action.check_off" wire:click="saveProcessSheet({{ $order->id }}, true)" :disabled="! $gateReleased">
+                            Aprobar Hoja de Proceso → Producción
                         </x-ui.btn>
                     @endif
                 </div>
             </div>
         </div>
     @else
-        <div class="flex justify-end pt-1 border-t border-white/10">
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/10">
+            <x-ui.btn size="sm" variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.process-sheet', $order)">
+                PDF Hoja de Proceso
+            </x-ui.btn>
             <x-ui.btn size="sm" variant="ghost" icon="misc.rules" x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })">
                 Ver ficha 360°
             </x-ui.btn>

@@ -9,10 +9,10 @@
             title="Almacén de modelos y Logística"
             eyebrow="02 · Almacén e Ingeniería"
             icon="view.warehouse"
-            subtitle="Recibe y ubica los modelos físicos de los pedidos (Etapa 3) y gestiona los embarques listos (Etapa 13)"
+            subtitle="Gestiona fabricación de modelos y CARs (Etapa 2), resguardo físico (Etapa 3) y embarques (Etapa 13)"
             :help-steps="[
-                '1. Por recibir modelo: asigna qué modelo físico del catálogo corresponde al pedido y confirma su recepción (pasa a Ingeniería).',
-                '2. Catálogo de modelos: da de alta modelos nuevos o registra préstamos/traslados de estante y repisa.',
+                '1. Fabricación / CAR: fabrica modelos solicitados por Ventas o atiende CARs devueltos por Calidad antes de reenviar.',
+                '2. Por recibir modelo / Catálogo: registra el código interno y ubicación física (estante/repisa).',
                 '3. Logística y embarque: cuando Calidad aprueba la Compuerta 2, aquí confirmas el envío final.',
             ]"
         >
@@ -27,6 +27,16 @@
         <x-ui.card variant="flat">
             <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                 <div class="{{ Presets::get('tabs.list') }}" role="tablist">
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected="{{ $tab === 'fabricacion' ? 'true' : 'false' }}"
+                        wire:click="setTab('fabricacion')"
+                        class="{{ Presets::get('tabs.tab') }} {{ $tab === 'fabricacion' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
+                    >
+                        <x-ui.icon name="phase.model_fabrication" size="sm" />
+                        <span>Fabricación / CAR ({{ $fabricationOrders->count() }})</span>
+                    </button>
                     <button
                         type="button"
                         role="tab"
@@ -78,7 +88,9 @@
             </div>
         </x-ui.card>
 
-        @if ($tab === 'pendientes')
+        @if ($tab === 'fabricacion')
+            @include('livewire.warehouse.partials.fabrication-tab')
+        @elseif ($tab === 'pendientes')
             @include('livewire.warehouse.partials.pending-models-tab')
         @elseif ($tab === 'modelos')
             <div class="space-y-4">

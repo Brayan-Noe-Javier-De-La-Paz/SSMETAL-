@@ -162,7 +162,14 @@ class OrderDrawer360 extends Component
         $user = $this->currentUser();
         abort_unless($user && $user->activo && $this->orderId !== null, 403);
 
-        $step = $service->updateStep($this->orderId, $stepNumber, $status, $user, $this->notesByStep[$stepNumber] ?? null);
+        try {
+            $step = $service->updateStep($this->orderId, $stepNumber, $status, $user, $this->notesByStep[$stepNumber] ?? null);
+        } catch (ValidationException $e) {
+            $this->dispatch('toast', type: 'warn', message: $e->validator->errors()->first());
+
+            return;
+        }
+
         $this->dispatch('order-360-updated');
         $this->dispatch('checklist-updated');
         $label = $status === 'completado' ? 'completada' : 'marcada en curso';

@@ -2,6 +2,7 @@
 
 namespace App\Services\Warehouse;
 
+use App\Models\Attachment;
 use App\Models\Client;
 use App\Models\Order;
 use App\Models\Product;
@@ -26,9 +27,22 @@ class ModelWarehouseQuery
     public function build(string $search, string $statusFilter, User $user): array
     {
         $pendingModelOrders = $this->loadPendingModelOrders();
+        $fabricationOrders = $this->loadFabricationOrders();
+
+        $fabIds = $fabricationOrders->pluck('id')->all();
+        $fabricationAttachments = $fabIds === []
+            ? collect()
+            : Attachment::query()
+                ->where('entidad_tipo', Order::class)
+                ->whereIn('entidad_id', $fabIds)
+                ->orderByDesc('creado_en')
+                ->get()
+                ->groupBy('entidad_id');
 
         return [
             'models' => $this->loadModels($search, $statusFilter),
+            'fabricationOrders' => $fabricationOrders,
+            'fabricationAttachments' => $fabricationAttachments,
             'pendingModelOrders' => $pendingModelOrders,
             'allModelsOptions' => $this->loadModelOptions(),
             'shippingOrders' => $this->loadShippingOrders(),
@@ -38,8 +52,35 @@ class ModelWarehouseQuery
             'ownershipOptions' => Labels::options('model_ownership'),
             'movementOptions' => Labels::options('model_movement'),
             'canManageWarehouse' => $user->canManageWarehouse(),
+            'canFabricateModel' => $user->canFabricateModel(),
             'defaultSelectedModels' => $this->extractDefaultSelections($pendingModelOrders),
         ];
+    }
+
+    /**
+     * @return Collection<int, Order>
+     */
+    private function loadFabricationOrders(): Collection
+    {
+        return Order::query()
+            ->with([
+                'purchaseOrder.company:id,codigo',
+                'purchaseOrder.client:id,nombre',
+                'product:id,nombre',
+                'material:id,nombre',
+                'warehouseModel:id,codigo_interno,zona,estante,repisa',
+                'childModelOrder:id,pedido_padre_id,codigo',
+                'checklistSteps',
+                'carRequests.creator:id,nombre',
+            ])
+            ->whereNull('pedido_padre_id')
+            ->where(function ($q): void {
+                $q->whereHas('checklistSteps', fn ($s) => $s->where('numero', 2)->where('estado', 'en_curso'))
+                    ->orWhereHas('carRequests', fn ($c) => $c->where('estado', 'abierto'));
+            })
+            ->orderByDesc('actualizado_en')
+            ->limit(35)
+            ->get();
     }
 
     /**
@@ -146,4 +187,3 @@ class ModelWarehouseQuery
         return $defaults;
     }
 }
-

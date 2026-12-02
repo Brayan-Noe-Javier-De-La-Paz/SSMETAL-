@@ -16,11 +16,11 @@ class ChecklistService
 {
     /** @var array<int, array{numero: int, codigo_etapa: string, nombre: string, area: string}> */
     public const STAGES = [
-        ['numero' => 1, 'codigo_etapa' => 'desarrollo_pieza', 'nombre' => 'Desarrollo de pieza', 'area' => 'ventas'],
-        ['numero' => 2, 'codigo_etapa' => 'dibujo', 'nombre' => 'Dibujo', 'area' => 'ingenieria'],
-        ['numero' => 3, 'codigo_etapa' => 'modelo', 'nombre' => 'Modelo', 'area' => 'almacen'],
-        ['numero' => 4, 'codigo_etapa' => 'validacion_tecnica', 'nombre' => 'Validación técnica', 'area' => 'ingenieria'],
-        ['numero' => 5, 'codigo_etapa' => 'liberacion_modelo', 'nombre' => 'Liberación de modelo', 'area' => 'calidad'],
+        ['numero' => 1, 'codigo_etapa' => 'alta_pedido', 'nombre' => 'Alta de pedido y requisitos', 'area' => 'ventas'],
+        ['numero' => 2, 'codigo_etapa' => 'fabricacion_modelo', 'nombre' => 'Fabricación de modelo', 'area' => 'modelos'],
+        ['numero' => 3, 'codigo_etapa' => 'modelo', 'nombre' => 'Resguardo de modelo', 'area' => 'almacen'],
+        ['numero' => 4, 'codigo_etapa' => 'liberacion_modelo', 'nombre' => 'Liberación de modelo (Calidad)', 'area' => 'calidad'],
+        ['numero' => 5, 'codigo_etapa' => 'hoja_proceso', 'nombre' => 'Hoja de proceso', 'area' => 'ingenieria'],
         ['numero' => 6, 'codigo_etapa' => 'moldeo', 'nombre' => 'Moldeo', 'area' => 'produccion'],
         ['numero' => 7, 'codigo_etapa' => 'preparado', 'nombre' => 'Preparado', 'area' => 'produccion'],
         ['numero' => 8, 'codigo_etapa' => 'vaciado', 'nombre' => 'Vaciado', 'area' => 'produccion'],
@@ -33,6 +33,7 @@ class ChecklistService
 
     public const AREA_LABELS = [
         'ventas' => 'Ventas / Comercial',
+        'modelos' => 'Fabricación de modelo / Almacén',
         'ingenieria' => 'Ingeniería',
         'almacen' => 'Almacén / Logística',
         'calidad' => 'Calidad',
@@ -87,6 +88,7 @@ class ChecklistService
 
         return match ($area) {
             'ventas' => $user->canManage(),
+            'modelos' => $user->canFabricateModel(),
             'almacen' => $user->canManageWarehouse(),
             'ingenieria' => $user->canValidateEngineering(),
             'produccion' => $user->canOperate(),
@@ -118,6 +120,18 @@ class ChecklistService
                 ->firstOrFail();
 
             abort_unless($this->canUserUpdateArea($user, $step->area), 403);
+
+            if ($stepNumber === 5 && $status === 'completado') {
+                $gateStatus = ProcessChecklistStep::query()
+                    ->where('pedido_id', $order->id)
+                    ->where('numero', 4)
+                    ->value('estado');
+                if ($gateStatus !== 'completado') {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'hoja_proceso' => 'El modelo debe estar liberado por Calidad (Compuerta 1) antes de aprobar la Hoja de Proceso.',
+                    ]);
+                }
+            }
 
             $previous = $step->estado;
             $step->estado = $status;

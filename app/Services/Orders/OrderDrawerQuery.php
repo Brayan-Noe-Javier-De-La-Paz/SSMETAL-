@@ -63,6 +63,9 @@ class OrderDrawerQuery
                 'material:id,nombre',
                 'processStatus:id,codigo,nombre',
                 'warehouseModel',
+                'carRequests.creator:id,nombre',
+                'carRequests.handler:id,nombre',
+                'carRequests.closer:id,nombre',
             ])
             ->findOrFail($orderId);
     }

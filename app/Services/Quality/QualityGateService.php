@@ -4,6 +4,8 @@ namespace App\Services\Quality;
 
 use App\Models\AuditLog;
 use App\Models\Order;
+use App\Models\ProcessChecklistStep;
+use App\Models\ProcessStatus;
 use App\Models\QualityInspection;
 use App\Models\User;
 use App\Models\WorkOrder;
@@ -15,44 +17,127 @@ use Illuminate\Validation\ValidationException;
 
 class QualityGateService
 {
-    public function __construct(private readonly ChecklistService $checklist) {}
+    public function __construct(
+        private readonly ChecklistService $checklist,
+        private readonly CarService $cars,
+    ) {}
 
-    /** Compuerta 1: liberación o rechazo técnico del modelo antes/durante producción. */
-    public function releaseModel(int $orderId, bool $approved, User $user, ?string $notes = null): Order
-    {
+    /**
+     * Compuerta 1: liberación o rechazo del modelo. Si rechaza, genera un CAR y regresa a Fabricación (etapa 2).
+     */
+    public function releaseModel(
+        int $orderId,
+        bool $approved,
+        User $user,
+        ?string $notes = null,
+        ?string $requiredAction = null,
+    ): Order {
         abort_unless($user->canInspect(), 403);
 
         $trimmedNotes = trim((string) $notes);
         if (! $approved && $trimmedNotes === '') {
             throw ValidationException::withMessages([
-                'notas' => 'Indica el motivo técnico del rechazo del modelo.',
+                'notas' => 'Indica el motivo técnico del rechazo del modelo para generar el CAR.',
             ]);
         }
 
-        return DB::transaction(function () use ($orderId, $approved, $user, $trimmedNotes): Order {
+        return DB::transaction(function () use ($orderId, $approved, $user, $trimmedNotes, $requiredAction): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($orderId);
+            $this->checklist->ensureForOrder($order);
 
             if ($approved) {
-                $order->update(['modelo_recibido' => true]);
+                $this->cars->closePendingForOrder($order, $user);
+
+                $this->checklist->updateStep(
+                    $order->id,
+                    4,
+                    'completado',
+                    $user,
+                    $trimmedNotes !== '' ? $trimmedNotes : 'Modelo liberado por Calidad',
+                );
+
+                if ($order->isModelOnlyRoute()) {
+                    $doneStatusId = ProcessStatus::query()->where('codigo', 'terminado')->value('id');
+                    $order->update(array_filter([
+                        'modelo_recibido' => true,
+                        'cantidad_pendiente' => 0,
+                        'peso_por_fundir_kg' => 0,
+                        'estado_proceso_id' => $doneStatusId,
+                    ], static fn ($v) => $v !== null));
+
+                    ProcessChecklistStep::query()
+                        ->where('pedido_id', $order->id)
+                        ->whereBetween('numero', [5, 13])
+                        ->update([
+                            'estado' => 'omitido',
+                            'responsable_id' => $user->id,
+                            'notas' => 'Ruta corta (Solo Modelo): finalizado al liberar Calidad',
+                        ]);
+                } else {
+                    $order->update(['modelo_recibido' => true]);
+
+                    ProcessChecklistStep::query()
+                        ->where('pedido_id', $order->id)
+                        ->where('numero', 5)
+                        ->where('estado', 'pendiente')
+                        ->update([
+                            'estado' => 'en_curso',
+                            'responsable_id' => $user->id,
+                            'notas' => 'Habilitado tras liberación de Calidad',
+                        ]);
+
+                    $this->closeChildModelSuborder($order, $user);
+                }
+
+                AuditLog::create([
+                    'usuario_id' => $user->id,
+                    'accion' => 'calidad.modelo_liberado',
+                    'entidad' => 'pedidos',
+                    'entidad_id' => $order->id,
+                    'detalles' => [
+                        'codigo' => $order->codigo,
+                        'notas' => $trimmedNotes,
+                        'cierre_ruta_corta' => $order->isModelOnlyRoute(),
+                    ],
+                ]);
+
+                return $order->refresh()->load('activeCar');
             }
+
+            $car = $this->cars->openForModelRejection($order, $trimmedNotes, $requiredAction, $user);
+            $order->update(['modelo_recibido' => false]);
+
+            ProcessChecklistStep::query()
+                ->where('pedido_id', $order->id)
+                ->where('numero', 2)
+                ->update([
+                    'estado' => 'en_curso',
+                    'responsable_id' => $user->id,
+                    'completado_en' => null,
+                    'notas' => "CAR {$car->codigo}: {$trimmedNotes}",
+                ]);
 
             $this->checklist->updateStep(
                 $order->id,
-                5,
-                $approved ? 'completado' : 'pendiente',
+                4,
+                'pendiente',
                 $user,
-                $trimmedNotes !== '' ? $trimmedNotes : ($approved ? 'Modelo liberado por Calidad' : 'Modelo rechazado'),
+                "CAR {$car->codigo} abierto: {$trimmedNotes}",
             );
 
             AuditLog::create([
                 'usuario_id' => $user->id,
-                'accion' => $approved ? 'calidad.modelo_liberado' : 'calidad.modelo_rechazado',
+                'accion' => 'calidad.modelo_rechazado',
                 'entidad' => 'pedidos',
                 'entidad_id' => $order->id,
-                'detalles' => ['codigo' => $order->codigo, 'notas' => $trimmedNotes],
+                'detalles' => [
+                    'codigo' => $order->codigo,
+                    'car_codigo' => $car->codigo,
+                    'notas' => $trimmedNotes,
+                ],
             ]);
 
-            return $order->refresh();
+            return $order->refresh()->load('activeCar');
         }, 3);
     }
 
@@ -114,5 +199,32 @@ class QualityGateService
 
             return $inspection;
         }, 3);
+    }
+
+    private function closeChildModelSuborder(Order $parent, User $user): void
+    {
+        $child = $parent->childModelOrder()->lockForUpdate()->first();
+        if (! $child) {
+            return;
+        }
+
+        $doneStatusId = ProcessStatus::query()->where('codigo', 'terminado')->value('id');
+        $child->update(array_filter([
+            'modelo_recibido' => true,
+            'cantidad_pendiente' => 0,
+            'peso_por_fundir_kg' => 0,
+            'estado_proceso_id' => $doneStatusId,
+        ], static fn ($v) => $v !== null));
+
+        $this->checklist->ensureForOrder($child);
+        ProcessChecklistStep::query()
+            ->where('pedido_id', $child->id)
+            ->whereIn('numero', [2, 3, 4])
+            ->update([
+                'estado' => 'completado',
+                'responsable_id' => $user->id,
+                'completado_en' => now(),
+                'notas' => "Cerrado junto con liberación de {$parent->codigo}",
+            ]);
     }
 }

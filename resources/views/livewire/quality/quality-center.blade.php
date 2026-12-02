@@ -8,10 +8,10 @@
             title="Calidad · Doble Compuerta"
             eyebrow="04 · Calidad y Reportes"
             icon="view.quality"
-            subtitle="Aprueba modelos antes de fundir (Compuerta 1) y libera lotes terminados para embarque (Compuerta 2)"
+            subtitle="Libera modelos y acreditaciones visuales hacia Hoja de Proceso (Compuerta 1) o genera CAR; libera lotes finales (Compuerta 2)"
             :help-steps="[
-                'Compuerta 1 (Liberación de modelo): revisa y autoriza que el modelo esté listo antes de pasar a moldeo.',
-                'Compuerta 2 (Inspección final): registra análisis químico, porosidad y dictamen para liberar el embarque.',
+                'Compuerta 1 (Liberación de modelo · Etapa 4): si apruebas, pasa a Ingeniería (Hoja de Proceso). Si rechazas, se genera un CAR y regresa a Fabricación de modelo.',
+                'Compuerta 2 (Inspección final · Etapa 12): registra análisis químico, porosidad y dictamen para liberar el embarque.',
             ]"
         >
             <x-ui.btn variant="ghost" icon="nav.reports" :href="route('reports.index')">

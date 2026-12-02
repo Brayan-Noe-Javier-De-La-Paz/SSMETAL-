@@ -83,6 +83,13 @@ class ExportController extends Controller
         return $pdf->qualityInspection($workOrder)->download("calidad_{$workOrder->codigo}.pdf");
     }
 
+    public function processSheetPdf(Request $request, Order $order, PdfExportService $pdf): Response
+    {
+        abort_unless($request->user()?->activo, 403);
+
+        return $pdf->processSheet($order)->download("hoja_proceso_{$order->codigo}.pdf");
+    }
+
     private function parseMonday(mixed $raw): CarbonImmutable
     {
         if (is_string($raw) && $raw !== '' && strtotime($raw)) {

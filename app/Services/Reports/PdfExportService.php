@@ -2,6 +2,7 @@
 
 namespace App\Services\Reports;
 
+use App\Models\Attachment;
 use App\Models\Order;
 use App\Models\WarehouseModel;
 use App\Models\WorkOrder;
@@ -72,6 +73,31 @@ class PdfExportService
 
         return Pdf::loadView('pdf.quality-inspection', [
             'wo' => $workOrder,
+        ])->setPaper('letter', 'portrait');
+    }
+
+    public function processSheet(Order $order): DomPdfDocument
+    {
+        $order->loadMissing([
+            'purchaseOrder.company',
+            'purchaseOrder.client',
+            'product',
+            'material',
+            'warehouseModel',
+            'carRequests.creator:id,nombre',
+        ]);
+
+        $steps = $this->checklist->ensureForOrder($order);
+        $attachments = Attachment::query()
+            ->where('entidad_tipo', Order::class)
+            ->where('entidad_id', $order->id)
+            ->orderByDesc('creado_en')
+            ->get();
+
+        return Pdf::loadView('pdf.process-sheet', [
+            'order' => $order,
+            'steps' => $steps,
+            'attachments' => $attachments,
         ])->setPaper('letter', 'portrait');
     }
 }

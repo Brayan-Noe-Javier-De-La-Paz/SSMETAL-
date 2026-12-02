@@ -4,6 +4,7 @@ namespace App\Livewire\Warehouse;
 
 use App\Models\User;
 use App\Models\WarehouseModel;
+use App\Services\Warehouse\ModelFabricationService;
 use App\Services\Warehouse\ModelWarehouseQuery;
 use App\Services\Warehouse\ModelWarehouseService;
 use Illuminate\Contracts\View\View;
@@ -71,10 +72,16 @@ class ModelsCatalog extends Component
     /** @var array<int, string> */
     public array $selectedModelByOrder = [];
 
+    /** @var array<int, string> */
+    public array $carSolutionByOrder = [];
+
+    /** @var array<int, string> */
+    public array $fabricationNotesByOrder = [];
+
     public function mount(): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        if (! in_array($this->tab, ['pendientes', 'modelos', 'embarques'], true)) {
+        if (! in_array($this->tab, ['fabricacion', 'pendientes', 'modelos', 'embarques'], true)) {
             $this->tab = 'modelos';
         }
     }
@@ -82,7 +89,7 @@ class ModelsCatalog extends Component
     public function setTab(string $tab): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        if (in_array($tab, ['pendientes', 'modelos', 'embarques'], true)) {
+        if (in_array($tab, ['fabricacion', 'pendientes', 'modelos', 'embarques'], true)) {
             $this->tab = $tab;
         }
     }
@@ -216,7 +223,35 @@ class ModelsCatalog extends Component
         $order = $service->assignModelToOrder($orderId, (int) $modelId, $user);
         unset($this->selectedModelByOrder[$orderId]);
         $this->dispatch('order-360-updated');
-        $this->dispatch('toast', type: 'success', message: "Modelo vinculado a {$order->codigo}. Listo para Ingeniería.");
+        $this->dispatch('toast', type: 'success', message: "Modelo vinculado a {$order->codigo}. Listo para siguiente etapa.");
+    }
+
+    public function finishFabrication(int $orderId, ModelFabricationService $service): void
+    {
+        $user = $this->currentUser();
+        abort_unless($user && $user->canFabricateModel(), 403);
+        $this->resetErrorBag('solucion_car');
+
+        $rawModel = $this->selectedModelByOrder[$orderId] ?? '';
+        $modelId = is_numeric($rawModel) ? (int) $rawModel : null;
+
+        try {
+            $order = $service->finishFabrication(
+                $orderId,
+                $modelId,
+                $this->carSolutionByOrder[$orderId] ?? null,
+                $user,
+                $this->fabricationNotesByOrder[$orderId] ?? null,
+            );
+        } catch (ValidationException $e) {
+            $this->setErrorBag($e->validator->errors());
+
+            return;
+        }
+
+        unset($this->carSolutionByOrder[$orderId], $this->fabricationNotesByOrder[$orderId], $this->selectedModelByOrder[$orderId]);
+        $this->dispatch('order-360-updated');
+        $this->dispatch('toast', type: 'success', message: "Fabricación finalizada. {$order->codigo} enviado a Liberación de Calidad.");
     }
 
     public function completeShipping(int $orderId, ModelWarehouseService $service): void

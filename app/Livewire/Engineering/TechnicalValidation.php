@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\ProcessChecklistStep;
 use App\Models\User;
 use App\Services\Engineering\AttachmentService;
+use App\Services\Engineering\ProcessSheetService;
 use App\Services\Floor\ChecklistService;
 use App\Support\Labels;
 use Illuminate\Contracts\View\View;
@@ -21,13 +22,13 @@ use Livewire\Component;
 use Livewire\WithFileUploads;
 
 #[Layout('layouts.glass')]
-#[Title('Ingeniería · Validación y Planos')]
+#[Title('Ingeniería · Hoja de Proceso')]
 class TechnicalValidation extends Component
 {
     use WithFileUploads;
 
-    #[Url(as: 'estado', except: 'open')]
-    public string $statusFilter = 'open';
+    #[Url(as: 'estado', except: 'ready')]
+    public string $statusFilter = 'ready';
 
     #[Url(as: 'q', except: '')]
     public string $search = '';
@@ -44,11 +45,17 @@ class TechnicalValidation extends Component
     /** @var array<int, string> */
     public array $notesByOrder = [];
 
+    /** @var array<int, array<string, string>> */
+    public array $sheetByOrder = [];
+
     public ?int $checklistOrderId = null;
 
     public function mount(): void
     {
         abort_unless($this->currentUser()?->activo, 403);
+        if (! in_array($this->statusFilter, ['ready', 'waiting', 'done', 'all'], true)) {
+            $this->statusFilter = 'ready';
+        }
     }
 
     public function selectForUpload(int $orderId): void
@@ -68,7 +75,7 @@ class TechnicalValidation extends Component
         $this->resetErrorBag('archivo');
 
         if ($this->uploadOrderId === null || ! $this->archivo instanceof UploadedFile) {
-            $this->addError('archivo', 'Selecciona un archivo PDF o DWG válido antes de subir.');
+            $this->addError('archivo', 'Selecciona un archivo PDF, DWG o imagen válida antes de subir.');
 
             return;
         }
@@ -90,7 +97,7 @@ class TechnicalValidation extends Component
 
         $this->reset(['uploadOrderId', 'archivo', 'archivoNotas']);
         $this->categoria = 'plano';
-        $this->dispatch('toast', type: 'success', message: 'Archivo técnico adjuntado.');
+        $this->dispatch('toast', type: 'success', message: 'Documento técnico adjuntado.');
     }
 
     public function deleteAttachment(int $attachmentId, AttachmentService $attachments): void
@@ -103,17 +110,42 @@ class TechnicalValidation extends Component
         $this->dispatch('toast', type: 'info', message: 'Archivo eliminado.');
     }
 
+    public function saveProcessSheet(int $orderId, bool $approve, ProcessSheetService $service): void
+    {
+        $user = $this->currentUser();
+        abort_unless($user && $user->canValidateEngineering(), 403);
+        $this->resetErrorBag('hoja_proceso');
+
+        try {
+            $service->save($orderId, $this->sheetByOrder[$orderId] ?? [], $user, $approve);
+        } catch (ValidationException $e) {
+            $this->setErrorBag($e->validator->errors());
+
+            return;
+        }
+
+        $this->dispatch('order-360-updated');
+        $this->dispatch('toast', type: 'success', message: $approve
+            ? 'Hoja de Proceso aprobada. El pedido pasó a Producción.'
+            : 'Borrador de Hoja de Proceso guardado.');
+    }
+
     public function markStep(int $orderId, int $stepNumber, string $status, ChecklistService $checklist): void
     {
         $user = $this->currentUser();
         abort_unless($user && $user->canValidateEngineering(), 403);
+        $this->resetErrorBag('hoja_proceso');
 
-        $checklist->updateStep($orderId, $stepNumber, $status, $user, $this->notesByOrder[$orderId] ?? null);
+        try {
+            $checklist->updateStep($orderId, $stepNumber, $status, $user, $this->notesByOrder[$orderId] ?? null);
+        } catch (ValidationException $e) {
+            $this->setErrorBag($e->validator->errors());
+
+            return;
+        }
+
         $this->dispatch('order-360-updated');
-        $message = $stepNumber === 4 && $status === 'completado'
-            ? 'Validación técnica aprobada. El pedido pasó a Calidad (Compuerta 1).'
-            : "Dibujo (Etapa {$stepNumber}) actualizado.";
-        $this->dispatch('toast', type: 'success', message: $message);
+        $this->dispatch('toast', type: 'success', message: "Etapa {$stepNumber} actualizada.");
     }
 
     public function openChecklist(int $orderId): void
@@ -140,7 +172,16 @@ class TechnicalValidation extends Component
         $like = trim($this->search) !== '' ? '%'.trim($this->search).'%' : null;
 
         $orders = Order::query()
-            ->with(['purchaseOrder.company:id,codigo', 'purchaseOrder.client:id,nombre', 'product:id,nombre', 'material:id,nombre', 'warehouseModel:id,codigo_interno,zona,estante,repisa', 'checklistSteps'])
+            ->with([
+                'purchaseOrder.company:id,codigo',
+                'purchaseOrder.client:id,nombre',
+                'product:id,nombre',
+                'material:id,nombre',
+                'warehouseModel:id,codigo_interno,zona,estante,repisa',
+                'checklistSteps',
+            ])
+            ->where('ruta_flujo', '!=', 'solo_modelo')
+            ->whereNull('pedido_padre_id')
             ->when($like, function ($q) use ($like): void {
                 $q->where(function ($sub) use ($like): void {
                     $sub->where('codigo', 'like', $like)
@@ -149,16 +190,18 @@ class TechnicalValidation extends Component
                 });
             })
             ->orderByDesc('creado_en')
-            ->limit(35)
+            ->limit(40)
             ->get();
 
         $orderIds = $orders->pluck('id')->all();
-        $attachmentsByOrder = Attachment::query()
-            ->where('entidad_tipo', Order::class)
-            ->whereIn('entidad_id', $orderIds)
-            ->orderByDesc('creado_en')
-            ->get()
-            ->groupBy('entidad_id');
+        $attachmentsByOrder = $orderIds === []
+            ? collect()
+            : Attachment::query()
+                ->where('entidad_tipo', Order::class)
+                ->whereIn('entidad_id', $orderIds)
+                ->orderByDesc('creado_en')
+                ->get()
+                ->groupBy('entidad_id');
 
         $rows = [];
         foreach ($orders as $order) {
@@ -167,23 +210,40 @@ class TechnicalValidation extends Component
                 ? $order->checklistSteps
                 : $checklist->ensureForOrder($order);
 
-            /** @var ProcessChecklistStep|null $drawingStep */
-            $drawingStep = $steps->firstWhere('numero', 2);
-            /** @var ProcessChecklistStep|null $techStep */
-            $techStep = $steps->firstWhere('numero', 4);
+            /** @var ProcessChecklistStep|null $gateStep */
+            $gateStep = $steps->firstWhere('numero', 4);
+            /** @var ProcessChecklistStep|null $sheetStep */
+            $sheetStep = $steps->firstWhere('numero', 5);
 
-            $isValidated = ($techStep?->estado ?? 'pendiente') === 'completado';
-            if ($this->statusFilter === 'open' && $isValidated) {
+            $gateReleased = ($gateStep?->estado ?? 'pendiente') === 'completado';
+            $sheetDone = ($sheetStep?->estado ?? 'pendiente') === 'completado';
+
+            if ($this->statusFilter === 'ready' && (! $gateReleased || $sheetDone)) {
                 continue;
             }
-            if ($this->statusFilter === 'done' && ! $isValidated) {
+            if ($this->statusFilter === 'waiting' && $gateReleased) {
                 continue;
             }
+            if ($this->statusFilter === 'done' && ! $sheetDone) {
+                continue;
+            }
+
+            $stored = $order->hoja_proceso_datos ?? [];
+            $this->sheetByOrder[$order->id] ??= [
+                'alimentacion' => (string) ($stored['alimentacion'] ?? ''),
+                'camisa' => (string) ($stored['camisa'] ?? ''),
+                'simulacion' => (string) ($stored['simulacion'] ?? ''),
+                'metodo_moldeo' => (string) ($stored['metodo_moldeo'] ?? ''),
+                'temperatura_vaciado' => (string) ($stored['temperatura_vaciado'] ?? ''),
+                'notas_proceso' => (string) ($stored['notas_proceso'] ?? ''),
+            ];
 
             $rows[] = [
                 'order' => $order,
-                'drawingStep' => $drawingStep,
-                'techStep' => $techStep,
+                'gateStep' => $gateStep,
+                'sheetStep' => $sheetStep,
+                'gateReleased' => $gateReleased,
+                'sheetDone' => $sheetDone,
                 'attachments' => $attachmentsByOrder[$order->id] ?? collect(),
             ];
         }
