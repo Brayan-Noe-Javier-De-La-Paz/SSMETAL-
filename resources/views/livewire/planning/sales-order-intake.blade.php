@@ -1,18 +1,16 @@
-@php
-    use App\Support\Ui\Presets;
-@endphp
-
 <div class="space-y-5">
     <x-ui.page>
         <x-ui.page-header
             title="Ventas y Compras · Alta de Pedido"
             eyebrow="01 · Comercial y Planeación"
             icon="view.order_new"
-            subtitle="Registra pedidos nuevos eligiendo si el cliente ya entregó modelo o si requiere desarrollarlo"
+            subtitle="Registra la orden de compra, el tipo de pedido, el modelo, el maquinado y el producto en un solo flujo"
             :help-steps="[
-                'Si aún no existe la Orden de Compra (OC), créala primero en la pestaña «Nueva Orden de Compra».',
-                'Elige «Con modelo» cuando el cliente ya lo entrega; su recepción y ubicación física se gestionan en Almacén.',
-                'Elige «Sin modelo» cuando hay que cotizarlo o fabricarlo (puede generar su pedido PM gemelo automático).',
+                '1. Orden de compra: registra una compra nueva (con Fecha compromiso obligatoria) o selecciona una existente.',
+                '2. Tipo de pedido: elige Fundición (piezas) o Solo Fabricación de Modelo (concluye al liberar Calidad).',
+                '3. Modelo: sube el plano o medidas si se fabricará uno nuevo, o la foto física si ya existe el modelo.',
+                '4. Maquinado: indica si las piezas requerirán maquinado después de fundición (solo aplica en Fundición).',
+                '5. Producto y cantidad: elige producto, material, cantidad y peso antes de crear el pedido.',
             ]"
         >
             <x-ui.btn variant="ghost" icon="nav.orders" :href="route('backlog')">
@@ -20,107 +18,23 @@
             </x-ui.btn>
         </x-ui.page-header>
 
-        <x-ui.card variant="flat">
-            <div class="{{ Presets::get('tabs.list') }}" role="tablist">
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected="{{ $tab === 'pedido' ? 'true' : 'false' }}"
-                    wire:click="setTab('pedido')"
-                    class="{{ Presets::get('tabs.tab') }} {{ $tab === 'pedido' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
-                >
-                    <x-ui.icon name="view.order_new" size="sm" />
-                    <span>Alta de pedido</span>
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected="{{ $tab === 'compra' ? 'true' : 'false' }}"
-                    wire:click="setTab('compra')"
-                    class="{{ Presets::get('tabs.tab') }} {{ $tab === 'compra' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
-                >
-                    <x-ui.icon name="nav.purchases" size="sm" />
-                    <span>Nueva Orden de Compra</span>
-                </button>
-            </div>
-        </x-ui.card>
+        <x-ui.card title="Registro unificado de compra y pedido" icon="view.order_new" variant="raised">
+            <form wire:submit.prevent="createOrder" autocomplete="off" class="space-y-6">
+                @include('livewire.planning.partials.purchase-section')
 
-        @if ($tab === 'compra')
-            @include('livewire.planning.partials.purchase-form')
-        @else
-            <x-ui.card title="Datos del pedido" icon="view.order_new" variant="raised" class="space-y-5">
-                {{-- Selector visual del flujo de entrada --}}
-                <div class="grid gap-3 sm:grid-cols-2">
-                    <button
-                        type="button"
-                        wire:click="$set('flujo_entrada', 'con_modelo')"
-                        class="text-left rounded-xl border p-4 transition cursor-pointer {{ $flujo_entrada === 'con_modelo' ? 'border-ember-500 bg-ember-500/15 shadow-glow' : 'border-white/10 bg-white/3 hover:bg-white/5' }}"
-                    >
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-semibold text-slate-50">Con modelo (cliente entrega modelo)</span>
-                            <x-ui.badge variant="ok">Flujo directo</x-ui.badge>
-                        </div>
-                        <p class="text-meta mt-1">Vincula un modelo existente o da de alta el código y ubicación física en Almacén al momento.</p>
-                    </button>
+                @include('livewire.planning.partials.order-type-section')
 
-                    <button
-                        type="button"
-                        wire:click="$set('flujo_entrada', 'sin_modelo')"
-                        class="text-left rounded-xl border p-4 transition cursor-pointer {{ $flujo_entrada === 'sin_modelo' ? 'border-ember-500 bg-ember-500/15 shadow-glow' : 'border-white/10 bg-white/3 hover:bg-white/5' }}"
-                    >
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-semibold text-slate-50">Sin modelo (cotizar / desarrollar)</span>
-                            <x-ui.badge variant="warn">Requiere modelo</x-ui.badge>
-                        </div>
-                        <p class="text-meta mt-1">Inicia en Desarrollo de pieza → Dibujo → Fabricación de modelo (puede generar pedido PM automático).</p>
-                    </button>
-                </div>
-                @error('flujo_entrada')
-                    <p class="{{ Presets::get('field.error') }}" role="alert">{{ $message }}</p>
-                @enderror
+                @include('livewire.planning.partials.model-flow-section')
 
-                <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                    <div class="md:col-span-2 xl:col-span-1">
-                        <x-ui.field name="orden_compra_id" label="Orden de compra" :options="$purchases" wire:model.live="orden_compra_id" required />
-                    </div>
-                    <x-ui.field name="producto_id" label="Producto" :options="$products" wire:model.live="producto_id" required />
-                    <x-ui.field name="material_id" label="Material requerido" :options="$materials" wire:model.live="material_id" required />
-                    <x-ui.field name="tipo_pedido" label="Tipo de pedido" :options="$orderTypes" wire:model.live="tipo_pedido" required />
-                    <x-ui.field name="cantidad" label="Cantidad (piezas)" type="number" min="1" wire:model.live="cantidad" placeholder="Ej. 10" required />
-                    <x-ui.field name="peso_unitario_kg" label="Peso unitario (kg)" type="number" step="0.001" wire:model.live="peso_unitario_kg" placeholder="Ej. 25.5" required />
-                    <x-ui.field name="nivel_fundicion_id" label="Nivel de fundición (opcional)" :options="$levels" wire:model.live="nivel_fundicion_id" />
-                    <div class="flex items-end md:col-span-2">
-                        <label class="inline-flex items-center gap-2.5 text-sm text-slate-200 cursor-pointer min-h-11">
-                            <input type="checkbox" wire:model.live="requiere_maquinado" class="h-4 w-4 rounded border-white/20 bg-ink-900">
-                            <span>Requiere maquinado posterior</span>
-                        </label>
-                    </div>
-                </div>
-
-                @if ($flujo_entrada === 'con_modelo')
-                    <div class="rounded-xl bg-white/5 border border-white/10 p-4 space-y-3">
-                        <div class="text-label text-ember-400">Modelo físico del cliente en Almacén</div>
-                        <x-ui.field name="modelo_almacen_id" label="Vincular modelo ya registrado (opcional)" :options="$models" wire:model.live="modelo_almacen_id" />
-                        <p class="text-meta">
-                            Si el modelo aún no está en catálogo, deja este campo vacío; <strong>Almacén de modelos</strong> registrará su código y ubicación física (estante/repisa).
-                        </p>
-                    </div>
-                @elseif ($flujo_entrada === 'sin_modelo')
-                    <div class="rounded-xl bg-white/5 border border-ember-500/25 p-4 space-y-3">
-                        <div class="text-label text-ember-400">Cotización y desarrollo de modelo</div>
-                        <x-ui.field name="cotizacion_modelo" label="Detalle de cotización / alcance de modelo" wire:model.blur="cotizacion_modelo" placeholder="Ej. Modelo en madera con 2 corazones, entrega estimada 5 días" />
-                        <label class="inline-flex items-center gap-2.5 text-sm text-slate-200 cursor-pointer min-h-11">
-                            <input type="checkbox" wire:model.live="generar_pedido_modelo" class="h-4 w-4 rounded border-white/20 bg-ink-900">
-                            <span>Generar automáticamente pedido gemelo de fabricación de modelo (PM) en esta compra</span>
-                        </label>
-                    </div>
+                @if ($tipo_pedido !== 'modelo')
+                    @include('livewire.planning.partials.machining-section')
                 @endif
 
-                <x-ui.field name="observaciones" label="Observaciones del pedido" type="textarea" wire:model.blur="observaciones" />
+                @include('livewire.planning.partials.order-item-section')
 
                 @if ($createdOrderCode)
-                    <x-ui.alert variant="ok" title="Pedido registrado con checklist de 13 etapas" :actionLabel="'Ver ' . $createdOrderCode . ' en Backlog'" :actionHref="route('backlog', ['q' => $createdOrderCode])" dismissible>
-                        El pedido <strong class="num">{{ $createdOrderCode }}</strong> ya está visible para Planeación y Almacén.
+                    <x-ui.alert variant="ok" title="Pedido registrado en el sistema" :actionLabel="'Ver ' . $createdOrderCode . ' en Backlog'" :actionHref="route('backlog', ['q' => $createdOrderCode])" dismissible>
+                        El pedido <strong class="num">{{ $createdOrderCode }}</strong> y su compra quedaron registrados. Si deseas agregar otro pedido a la misma orden de compra, selecciona «Usar orden existente».
                     </x-ui.alert>
                 @endif
 
@@ -134,20 +48,10 @@
                     </x-ui.alert>
                 @endif
 
-                <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
-                    @php
-                        $totalCalculatedKg = ((int) ($cantidad ?: 0)) * ((float) ($peso_unitario_kg ?: 0));
-                    @endphp
-                    <div class="text-sm text-slate-300 num">
-                        Peso total calculado: <strong class="text-ember-400">{{ \App\Support\Format::kg($totalCalculatedKg, 1) }}</strong>
-                        <span class="text-meta">({{ (int) ($cantidad ?: 0) }} pzas)</span>
-                    </div>
-                    <x-ui.btn variant="primary" icon="action.save" wire:click="createOrder" wire:loading.attr="disabled">
-                        Crear pedido
-                    </x-ui.btn>
-                </div>
-            </x-ui.card>
-        @endif
+                @include('livewire.planning.partials.intake-footer-section')
+            </form>
+        </x-ui.card>
     </x-ui.page>
-</div>
 
+    @include('livewire.planning.partials.model-picker-modal')
+</div>

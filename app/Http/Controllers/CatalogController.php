@@ -27,6 +27,7 @@ class CatalogController extends Controller
                 'Productos',
                 [
                     'codigo_interno' => 'Código interno',
+                    'codigo_cliente' => 'Código cliente',
                     'nombre' => 'Nombre del producto',
                     'material_id' => 'Material',
                     'peso_unitario_kg' => 'Peso por pieza (kg)',
@@ -92,6 +93,7 @@ class CatalogController extends Controller
                         ->where('material_id', $r->material_id)
                         ->ignore($id),
                 ],
+                'codigo_cliente' => 'nullable|string|max:120',
                 'nombre' => 'required|string|max:500',
                 'material_id' => 'required|exists:materiales,id',
                 'peso_unitario_kg' => 'required|numeric|min:0|max:999999999',

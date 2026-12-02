@@ -10,19 +10,18 @@ use App\Models\PurchaseOrder;
 use App\Models\User;
 use App\Models\WarehouseModel;
 use App\Services\DocumentCode;
+use App\Services\Engineering\AttachmentService;
 use App\Services\Floor\ChecklistService;
-use App\Services\Warehouse\ModelWarehouseService;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 class OrderIntakeService
 {
     public function __construct(
         private readonly ChecklistService $checklist,
-        private readonly ModelWarehouseService $warehouse,
+        private readonly AttachmentService $attachments,
+        private readonly OrderIntakeValidator $validator,
     ) {}
 
     /** @param array<string, mixed> $payload */
@@ -30,92 +29,48 @@ class OrderIntakeService
     {
         abort_unless($user->canManage(), 403);
 
-        $data = Validator::make($payload, [
-            'empresa_id' => ['required', 'integer', 'exists:empresas,id'],
-            'cliente_id' => ['required', 'integer', 'exists:clientes,id'],
-            'numero_interno' => [
-                'nullable',
-                'string',
-                'max:120',
-                Rule::unique('ordenes_compra', 'numero_interno')
-                    ->where(fn ($q) => $q->where('empresa_id', $payload['empresa_id'] ?? null)),
-            ],
-            'numero_externo' => ['nullable', 'string', 'max:120'],
-            'fecha_compra' => ['nullable', 'date'],
-            'fecha_compromiso' => ['nullable', 'date', 'after_or_equal:fecha_compra'],
-        ], [
-            'numero_interno.unique' => 'Ese número de compra interno ya existe para la empresa seleccionada.',
-            'fecha_compromiso.after_or_equal' => 'La fecha de compromiso no puede ser anterior a la compra.',
-        ])->validate();
+        $data = $this->validator->validatePurchaseData($payload, '', false);
 
-        if (empty($data['numero_interno']) && empty($data['numero_externo'])) {
-            throw ValidationException::withMessages([
-                'numero_interno' => 'Captura al menos el número interno o el externo de compra.',
-                'numero_externo' => 'Captura al menos el número interno o el externo de compra.',
-            ]);
-        }
-
-        return DB::transaction(function () use ($data, $user): PurchaseOrder {
-            $po = PurchaseOrder::create($data);
-
-            AuditLog::create([
-                'usuario_id' => $user->id,
-                'accion' => 'compra.creada',
-                'entidad' => 'ordenes_compra',
-                'entidad_id' => $po->id,
-                'detalles' => ['interno' => $po->numero_interno, 'externo' => $po->numero_externo],
-            ]);
-
-            return $po;
-        }, 3);
+        return DB::transaction(fn (): PurchaseOrder => $this->persistPurchaseOrder($data, $user), 3);
     }
 
     /** @param array<string, mixed> $payload */
-    public function createOrderWithFlow(array $payload, User $user): Order
-    {
+    public function createOrderWithFlow(
+        array $payload,
+        User $user,
+        ?UploadedFile $evidenceFile = null,
+        ?UploadedFile $clientDrawingFile = null,
+    ): Order {
         abort_unless($user->canManage(), 403);
 
-        $kind = (string) ($payload['tipo_pedido'] ?? '');
-        $flow = (string) ($payload['flujo_entrada'] ?? '');
+        $poMode = (string) ($payload['modo_compra'] ?? (! empty($payload['orden_compra_id']) ? 'existente' : 'nueva'));
+        $validated = $this->validator->validateOrderAndPurchase($payload, $poMode);
+        $poData = $validated['po'];
+        $data = $validated['order'];
+        $flow = $validated['flow'];
+        $kind = $validated['kind'];
+        $routeFlow = $kind === 'modelo' ? 'solo_modelo' : 'completa';
 
-        $data = Validator::make($payload, [
-            'orden_compra_id' => ['required', 'integer', 'exists:ordenes_compra,id'],
-            'producto_id' => ['required', 'integer', 'exists:productos,id'],
-            'material_id' => ['required', 'integer', 'exists:materiales,id'],
-            'nivel_fundicion_id' => ['nullable', 'integer', 'exists:niveles_fundicion,id'],
-            'flujo_entrada' => ['required', Rule::in(['con_modelo', 'sin_modelo'])],
-            'tipo_pedido' => ['required', Rule::in(['fundicion', 'modelo'])],
-            'cantidad' => ['required', 'integer', 'min:1', 'max:1000000'],
-            'peso_unitario_kg' => $kind === 'modelo'
-                ? ['required', 'numeric', 'min:0', 'max:999999999']
-                : ['required', 'numeric', 'min:0.001', 'max:999999999'],
-            'requiere_maquinado' => ['nullable', 'boolean'],
-            'observaciones' => ['nullable', 'string', 'max:5000'],
-            'fecha_semana' => ['nullable', 'date'],
-            'modelo_almacen_id' => ['nullable', 'integer', 'exists:modelos_almacen,id'],
-            'nuevo_modelo_codigo' => [
-                'nullable',
-                'string',
-                'max:60',
-                Rule::unique('modelos_almacen', 'codigo_interno'),
-            ],
-            'nuevo_modelo_nombre' => ['nullable', 'required_with:nuevo_modelo_codigo', 'string', 'max:180'],
-            'nuevo_modelo_zona' => ['nullable', 'string', 'max:60'],
-            'nuevo_modelo_estante' => ['nullable', 'string', 'max:40'],
-            'nuevo_modelo_repisa' => ['nullable', 'string', 'max:40'],
-            'cotizacion_modelo' => ['nullable', 'string', 'max:500'],
-            'generar_pedido_modelo' => ['nullable', 'boolean'],
-        ], [
-            'nuevo_modelo_codigo.unique' => 'Ya existe un modelo en almacén con ese código interno.',
-        ])->validate();
+        $exceptionReason = $this->validator->guardEvidenceRule($data, $flow, $evidenceFile);
 
-        return DB::transaction(function () use ($data, $user, $flow, $kind): Order {
-            $po = PurchaseOrder::query()->findOrFail($data['orden_compra_id']);
+        return DB::transaction(function () use (
+            $data,
+            $poData,
+            $user,
+            $flow,
+            $kind,
+            $routeFlow,
+            $evidenceFile,
+            $clientDrawingFile,
+            $exceptionReason,
+        ): Order {
+            $po = $poData !== null
+                ? $this->persistPurchaseOrder($poData, $user)
+                : PurchaseOrder::query()->findOrFail($data['orden_compra_id']);
+
             $modelId = $data['modelo_almacen_id'] ?? null;
-
             if ($flow === 'con_modelo' && $modelId === null && ! empty($data['nuevo_modelo_codigo'])) {
-                $model = $this->createModelDuringIntake($data, $po, $user);
-                $modelId = $model->id;
+                $modelId = $this->createModelDuringIntake($data, $po, $user)->id;
             }
 
             $schedule = $this->isoWeekFields($data['fecha_semana'] ?? null);
@@ -124,30 +79,70 @@ class OrderIntakeService
                 ?? ProcessStatus::query()->orderBy('posicion')->value('id');
 
             $qty = (int) $data['cantidad'];
-            $unitKg = (float) $data['peso_unitario_kg'];
+            $unitKg = $kind === 'modelo' ? (float) ($data['peso_unitario_kg'] ?? 0) : (float) $data['peso_unitario_kg'];
+            $now = now();
 
             $order = Order::create([
                 'codigo' => DocumentCode::next($po->empresa_id, $kind === 'modelo' ? 'PM' : 'PF'),
                 'orden_compra_id' => $po->id,
                 'producto_id' => (int) $data['producto_id'],
                 'material_id' => (int) $data['material_id'],
-                'nivel_fundicion_id' => $data['nivel_fundicion_id'] ?? null,
+                'nivel_fundicion_id' => $kind === 'modelo' ? null : ($data['nivel_fundicion_id'] ?? null),
                 'estado_proceso_id' => $statusId,
                 'modelo_almacen_id' => $modelId,
                 'flujo_entrada' => $flow,
+                'ruta_flujo' => $routeFlow,
                 'tipo_pedido' => $kind,
                 'cantidad' => $qty,
                 'cantidad_pendiente' => $qty,
                 'peso_unitario_kg' => $unitKg,
                 'peso_por_fundir_kg' => round($qty * $unitKg, 3),
-                'requiere_maquinado' => (bool) ($data['requiere_maquinado'] ?? false),
+                'requiere_maquinado' => $kind === 'modelo' ? false : (bool) ($data['requiere_maquinado'] ?? false),
                 'modelo_recibido' => $flow === 'con_modelo',
                 'observaciones' => $data['observaciones'] ?? null,
+                'medidas_bosquejo' => $this->validator->nullableTrim($data['medidas_bosquejo'] ?? null),
+                'acreditacion_visual_notas' => $this->validator->nullableTrim($data['acreditacion_visual_notas'] ?? null),
+                'excepcion_evidencia_motivo' => $exceptionReason,
+                'excepcion_evidencia_usuario_id' => $exceptionReason !== null ? $user->id : null,
+                'excepcion_evidencia_en' => $exceptionReason !== null ? $now : null,
             ] + $schedule);
 
-            $this->initializeChecklist($order, $flow, $modelId !== null, $user, $data['cotizacion_modelo'] ?? null);
+            if ($evidenceFile !== null) {
+                $category = $flow === 'sin_modelo' ? 'dibujo_bosquejo' : 'acreditacion_visual';
+                $notes = $flow === 'sin_modelo' ? $order->medidas_bosquejo : $order->acreditacion_visual_notas;
+                $this->attachments->store($evidenceFile, Order::class, $order->id, $category, $user, $notes);
+            }
 
-            if ($flow === 'sin_modelo' && $kind === 'fundicion' && ! empty($data['generar_pedido_modelo'])) {
+            if ($flow === 'con_modelo' && $clientDrawingFile !== null) {
+                $this->attachments->store(
+                    $clientDrawingFile,
+                    Order::class,
+                    $order->id,
+                    'plano',
+                    $user,
+                    'Dibujo de respaldo entregado por el cliente',
+                );
+            }
+
+            if ($exceptionReason !== null) {
+                AuditLog::create([
+                    'usuario_id' => $user->id,
+                    'accion' => 'pedido.excepcion_evidencia',
+                    'entidad' => 'pedidos',
+                    'entidad_id' => $order->id,
+                    'detalles' => [
+                        'codigo' => $order->codigo,
+                        'flujo' => $flow,
+                        'motivo' => $exceptionReason,
+                        'usuario' => $user->nombre,
+                        'en' => $now->toIso8601String(),
+                    ],
+                ]);
+            }
+
+            $this->initializeChecklist($order, $flow, $routeFlow, $modelId !== null, $user, $evidenceFile !== null, $exceptionReason, $data['cotizacion_modelo'] ?? null);
+
+            if ($flow === 'sin_modelo' && $kind === 'fundicion') {
                 $this->createSiblingModelOrder($order, $po, $schedule, $user, $data['cotizacion_modelo'] ?? null);
             }
 
@@ -156,10 +151,15 @@ class OrderIntakeService
                 'accion' => 'pedido.creado_flujo',
                 'entidad' => 'pedidos',
                 'entidad_id' => $order->id,
-                'detalles' => ['codigo' => $order->codigo, 'flujo' => $flow, 'modelo_almacen_id' => $modelId],
+                'detalles' => [
+                    'codigo' => $order->codigo,
+                    'flujo' => $flow,
+                    'ruta_flujo' => $routeFlow,
+                    'modelo_almacen_id' => $modelId,
+                ],
             ]);
 
-            return $order->load(['purchaseOrder.company', 'purchaseOrder.client', 'product', 'material', 'warehouseModel']);
+            return $order->load(['purchaseOrder.company', 'purchaseOrder.client', 'product', 'material', 'warehouseModel', 'childModelOrder']);
         }, 3);
     }
 
@@ -182,6 +182,22 @@ class OrderIntakeService
 
             return $order->refresh();
         }, 3);
+    }
+
+    /** @param array<string, mixed> $data */
+    private function persistPurchaseOrder(array $data, User $user): PurchaseOrder
+    {
+        $po = PurchaseOrder::create($data);
+
+        AuditLog::create([
+            'usuario_id' => $user->id,
+            'accion' => 'compra.creada',
+            'entidad' => 'ordenes_compra',
+            'entidad_id' => $po->id,
+            'detalles' => ['interno' => $po->numero_interno, 'externo' => $po->numero_externo],
+        ]);
+
+        return $po;
     }
 
     /** @param array<string, mixed> $data */
@@ -210,25 +226,52 @@ class OrderIntakeService
         return $model;
     }
 
-    private function initializeChecklist(Order $order, string $flow, bool $hasWarehouseModel, User $user, ?string $quote): void
-    {
+    private function initializeChecklist(
+        Order $order,
+        string $flow,
+        string $routeFlow,
+        bool $hasWarehouseModel,
+        User $user,
+        bool $hasFile,
+        ?string $exceptionReason,
+        ?string $quote,
+    ): void {
         $this->checklist->ensureForOrder($order);
 
-        if ($flow === 'con_modelo') {
+        $step1Note = $exceptionReason !== null
+            ? "Alta con excepción: {$exceptionReason}"
+            : ($flow === 'sin_modelo'
+                ? ($hasFile ? 'Dibujo/bosquejo adjunto' : 'Medidas de bosquejo capturadas').($quote ? " · {$quote}" : '')
+                : ($hasFile ? 'Acreditación visual adjunta' : 'Modelo existente vinculado'));
+
+        ProcessChecklistStep::query()
+            ->where('pedido_id', $order->id)
+            ->where('numero', 1)
+            ->update([
+                'estado' => 'completado',
+                'responsable_id' => $user->id,
+                'completado_en' => now(),
+                'notas' => trim($step1Note),
+            ]);
+
+        if ($flow === 'sin_modelo') {
             ProcessChecklistStep::query()
                 ->where('pedido_id', $order->id)
-                ->whereIn('numero', [1, 2])
-                ->update(['estado' => 'omitido', 'responsable_id' => $user->id]);
+                ->where('numero', 2)
+                ->update([
+                    'estado' => 'en_curso',
+                    'responsable_id' => $user->id,
+                    'notas' => $quote ? trim($quote) : 'Fabricación de modelo a partir de dibujo/medidas',
+                ]);
 
-            if ($hasWarehouseModel) {
+            if ($routeFlow === 'solo_modelo') {
                 ProcessChecklistStep::query()
                     ->where('pedido_id', $order->id)
-                    ->where('numero', 3)
+                    ->whereBetween('numero', [5, 13])
                     ->update([
-                        'estado' => 'completado',
+                        'estado' => 'omitido',
                         'responsable_id' => $user->id,
-                        'completado_en' => now(),
-                        'notas' => 'Modelo recibido en almacén al alta del pedido',
+                        'notas' => 'Ruta corta (Solo Modelo): el flujo concluye al liberar Calidad',
                     ]);
             }
 
@@ -237,11 +280,26 @@ class OrderIntakeService
 
         ProcessChecklistStep::query()
             ->where('pedido_id', $order->id)
-            ->where('numero', 1)
+            ->where('numero', 2)
+            ->update(['estado' => 'omitido', 'responsable_id' => $user->id, 'notas' => 'Cliente aporta modelo']);
+
+        ProcessChecklistStep::query()
+            ->where('pedido_id', $order->id)
+            ->where('numero', 3)
+            ->update([
+                'estado' => $hasWarehouseModel ? 'completado' : 'omitido',
+                'responsable_id' => $user->id,
+                'completado_en' => $hasWarehouseModel ? now() : null,
+                'notas' => $hasWarehouseModel ? 'Modelo vinculado al alta' : 'Ingreso directo por acreditación visual',
+            ]);
+
+        ProcessChecklistStep::query()
+            ->where('pedido_id', $order->id)
+            ->where('numero', 4)
             ->update([
                 'estado' => 'en_curso',
                 'responsable_id' => $user->id,
-                'notas' => $quote ? trim($quote) : 'Cotización y desarrollo de modelo requeridos',
+                'notas' => 'Acreditación visual lista para inspección de Calidad',
             ]);
     }
 
@@ -253,10 +311,12 @@ class OrderIntakeService
         $sibling = Order::create([
             'codigo' => DocumentCode::next($po->empresa_id, 'PM'),
             'orden_compra_id' => $po->id,
+            'pedido_padre_id' => $parent->id,
             'producto_id' => $parent->producto_id,
             'material_id' => $parent->material_id,
             'estado_proceso_id' => $moldingStatusId,
             'flujo_entrada' => 'sin_modelo',
+            'ruta_flujo' => 'solo_modelo',
             'tipo_pedido' => 'modelo',
             'cantidad' => 1,
             'cantidad_pendiente' => 1,
@@ -264,14 +324,27 @@ class OrderIntakeService
             'peso_por_fundir_kg' => 0,
             'requiere_maquinado' => false,
             'modelo_recibido' => false,
-            'observaciones' => trim("Fabricación de modelo para {$parent->codigo}".($quote ? " · {$quote}" : '')),
+            'medidas_bosquejo' => $parent->medidas_bosquejo,
+            'observaciones' => trim("Suborden automática de modelo para {$parent->codigo}".($quote ? " · {$quote}" : '')),
         ] + $schedule);
 
         $this->checklist->ensureForOrder($sibling);
         ProcessChecklistStep::query()
             ->where('pedido_id', $sibling->id)
             ->where('numero', 1)
+            ->update(['estado' => 'completado', 'responsable_id' => $user->id, 'completado_en' => now()]);
+        ProcessChecklistStep::query()
+            ->where('pedido_id', $sibling->id)
+            ->where('numero', 2)
             ->update(['estado' => 'en_curso', 'responsable_id' => $user->id]);
+        ProcessChecklistStep::query()
+            ->where('pedido_id', $sibling->id)
+            ->whereBetween('numero', [5, 13])
+            ->update([
+                'estado' => 'omitido',
+                'responsable_id' => $user->id,
+                'notas' => 'Ruta corta (Suborden PM): concluye al liberar Calidad',
+            ]);
     }
 
     /** @return array{anio_programacion: int|null, semana_programacion: int|null, inicio_programacion: string|null, fin_programacion: string|null} */
