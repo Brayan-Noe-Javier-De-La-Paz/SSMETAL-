@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $estado_proceso_id
  * @property int|null $modelo_almacen_id
  * @property string $flujo_entrada
+ * @property string $ruta_flujo
+ * @property int|null $pedido_padre_id
  * @property string $tipo_pedido
  * @property int $cantidad
  * @property int $cantidad_pendiente
@@ -29,6 +31,13 @@ use Illuminate\Database\Eloquent\Model;
  * @property DateTimeInterface|null $inicio_programacion
  * @property DateTimeInterface|null $fin_programacion
  * @property string|null $observaciones
+ * @property string|null $medidas_bosquejo
+ * @property string|null $acreditacion_visual_notas
+ * @property string|null $excepcion_evidencia_motivo
+ * @property int|null $excepcion_evidencia_usuario_id
+ * @property DateTimeInterface|null $excepcion_evidencia_en
+ * @property array<string, mixed>|null $hoja_proceso_datos
+ * @property DateTimeInterface|null $hoja_proceso_generada_en
  * @property string|null $bloqueo_motivo
  * @property DateTimeInterface|null $bloqueo_desde
  * @property-read PurchaseOrder|null $purchaseOrder
@@ -37,9 +46,14 @@ use Illuminate\Database\Eloquent\Model;
  * @property-read CastingLevel|null $castingLevel
  * @property-read ProcessStatus|null $processStatus
  * @property-read WarehouseModel|null $warehouseModel
+ * @property-read Order|null $parentOrder
+ * @property-read Order|null $childModelOrder
+ * @property-read User|null $evidenceExceptionUser
  * @property-read Collection<int, WorkOrder> $workOrders
  * @property-read Collection<int, ProcessChecklistStep> $checklistSteps
  * @property-read Collection<int, MeltItem> $meltItems
+ * @property-read Collection<int, CarRequest> $carRequests
+ * @property-read CarRequest|null $activeCar
  */
 class Order extends Model
 {
@@ -96,12 +110,47 @@ class Order extends Model
         return $this->hasMany(MeltItem::class, 'pedido_id');
     }
 
+    public function carRequests()
+    {
+        return $this->hasMany(CarRequest::class, 'pedido_id')->orderByDesc('id');
+    }
+
+    public function activeCar()
+    {
+        return $this->hasOne(CarRequest::class, 'pedido_id')
+            ->whereIn('estado', ['abierto', 'atendido'])
+            ->latestOfMany('id');
+    }
+
+    public function parentOrder()
+    {
+        return $this->belongsTo(Order::class, 'pedido_padre_id');
+    }
+
+    public function childModelOrder()
+    {
+        return $this->hasOne(Order::class, 'pedido_padre_id');
+    }
+
+    public function evidenceExceptionUser()
+    {
+        return $this->belongsTo(User::class, 'excepcion_evidencia_usuario_id');
+    }
+
+    public function isModelOnlyRoute(): bool
+    {
+        return $this->ruta_flujo === 'solo_modelo';
+    }
+
     protected function casts(): array
     {
         return [
             'inicio_programacion' => 'date',
             'fin_programacion' => 'date',
             'bloqueo_desde' => 'datetime',
+            'excepcion_evidencia_en' => 'datetime',
+            'hoja_proceso_generada_en' => 'datetime',
+            'hoja_proceso_datos' => 'array',
             'requiere_maquinado' => 'boolean',
             'maquinado_confirmado' => 'boolean',
             'modelo_recibido' => 'boolean',

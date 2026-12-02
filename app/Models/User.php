@@ -60,6 +60,11 @@ class User extends Authenticatable
         return $this->activo && in_array($this->perfil, ['master', 'administrador', 'almacen', 'supervisor'], true);
     }
 
+    public function canFabricateModel(): bool
+    {
+        return $this->activo && in_array($this->perfil, ['master', 'administrador', 'supervisor', 'almacen', 'produccion', 'ingenieria'], true);
+    }
+
     public function canValidateEngineering(): bool
     {
         return $this->activo && in_array($this->perfil, ['master', 'administrador', 'ingenieria', 'supervisor'], true);

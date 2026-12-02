@@ -58,11 +58,11 @@ flowchart LR
 ## 5. Reglas objetivo del Plan v3 (se implementan desde Fase 3)
 
 ### 5.1 Nacimiento del pedido y ciclo de vida (13 etapas por checklist)
-1. **Dos entradas:**
-   - **Sin modelo:** Cotizar modelo → Desarrollo de pieza → Dibujo → Fabricación de modelo → Alta en Almacén.
-   - **Con modelo (cliente):** Alta directa de pedido y registro/alta de modelo en Almacén.
+1. **Alta unificada (Ventas y Compras en un solo punto) con dos ramas según "¿Necesitan fabricar el modelo?":**
+   - **Sí — Fabricar modelo (`sin_modelo`):** pide dibujo, medidas o bosquejo (archivo o texto; estricto con excepción auditada) → **Fabricación de modelo** → **Liberación por Calidad**. Si Calidad no libera, genera un **CAR (`<EMPRESA>-CAR-<AÑO>-<00000>`)** y regresa a Fabricación hasta ser atendido y liberado. Al liberarse pasa a **Hoja de proceso**.
+   - **No — Modelo existente (`con_modelo`):** pide acreditación visual del modelo (foto/archivo; estricto con excepción auditada) → **Liberación por Calidad** (inspección; si rechaza genera CAR y pasa a Fabricación) → converge al mismo punto de **Hoja de proceso**.
 2. **Checklist de 13 etapas** (con responsable, fecha y check):
-   `Desarrollo de pieza` → `Dibujo` → `Modelo` (Almacén) → `Validación técnica` (Ingeniería: alimentación, camisa, simulación) → `Liberación de modelo` (Calidad) → `Moldeo` → `Preparado` → `Vaciado` → `Desmoldeo / Corte` → `Acabados` → `Maquinado` *(opcional, pregunta explícita)* → `Inspección final / Liberación` (Calidad) → `Logística y Envío`.
+   `Alta de pedido y requisitos` → `Fabricación de modelo` → `Resguardo de modelo` (Almacén) → `Liberación de modelo` (Calidad + CAR si rechaza) → `Hoja de proceso` (Ingeniería: alimentación, camisa, simulación, planos) → `Moldeo` → `Preparado` → `Vaciado` → `Desmoldeo / Corte` → `Acabados` → `Maquinado` *(opcional, pregunta explícita)* → `Inspección final / Liberación` (Calidad) → `Logística y Envío`.
 
 ### 5.2 Armador de Fusiones, Agenda y Piso
 - **4 datos clave por partida/OT:** Material, Cantidad de piezas, Peso por pieza, Peso total.

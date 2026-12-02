@@ -75,8 +75,17 @@ final class Labels
             'omitido' => 'Omitido',
         ],
         'entry_flow' => [
-            'con_modelo' => 'Con modelo',
-            'sin_modelo' => 'Sin modelo',
+            'con_modelo' => 'Modelo existente (acreditación visual)',
+            'sin_modelo' => 'Fabricar modelo (dibujo / bosquejo)',
+        ],
+        'route_flow' => [
+            'completa' => 'Ruta completa (Fundición)',
+            'solo_modelo' => 'Ruta corta (Solo Modelo)',
+        ],
+        'car_status' => [
+            'abierto' => 'CAR abierto',
+            'atendido' => 'Corregido · Por re-inspeccionar',
+            'cerrado' => 'CAR cerrado',
         ],
         'model_ownership' => [
             'cliente' => 'Propiedad del cliente',
@@ -92,6 +101,10 @@ final class Labels
             'baja' => 'Baja de modelo',
         ],
         'attachment_category' => [
+            'dibujo_bosquejo' => 'Dibujo / medidas / bosquejo',
+            'acreditacion_visual' => 'Acreditación visual del modelo',
+            'hoja_proceso' => 'Hoja de proceso',
+            'evidencia_car' => 'Evidencia CAR',
             'plano' => 'Plano (PDF / DWG)',
             'programa' => 'Programa de manufactura',
             'simulacion' => 'Simulación',
@@ -119,6 +132,15 @@ final class Labels
             'en_curso' => 'info',
             'completado' => 'ok',
             'omitido' => 'warn',
+        ],
+        'car_status' => [
+            'abierto' => 'bad',
+            'atendido' => 'warn',
+            'cerrado' => 'ok',
+        ],
+        'route_flow' => [
+            'completa' => 'info',
+            'solo_modelo' => 'warn',
         ],
     ];
 

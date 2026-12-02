@@ -44,7 +44,19 @@ class DatabaseSeeder extends Seeder
                 'Acero Inoxidable 316',
             ] as $nombre
         ) {
-            Material::firstOrCreate(['nombre' => $nombre]);
+            Material::firstOrCreate(['nombre' => $nombre], ['tipo' => 'fundicion']);
+        }
+        foreach (
+            [
+                'Madera' => 'Material para fabricación de modelos en madera',
+                'Aluminio (Modelo)' => 'Modelo metálico en aluminio',
+                'Resina / Poliuretano' => 'Modelo en resina o poliuretano de alta durabilidad',
+            ] as $nombre => $descripcion
+        ) {
+            Material::firstOrCreate(
+                ['nombre' => $nombre],
+                ['tipo' => 'modelo', 'descripcion' => $descripcion],
+            );
         }
         foreach (['A' => 1500, 'B' => 1800, 'C' => 2000] as $letter => $kg) {
             Furnace::firstOrCreate(

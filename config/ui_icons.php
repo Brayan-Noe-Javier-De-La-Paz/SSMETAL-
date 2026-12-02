@@ -144,6 +144,7 @@ return [
         'error' => 'circle-x',
         'info' => 'info',
         'warn' => 'triangle-alert',
+        'car' => 'shield-alert',
     ],
 
     'phase' => [
@@ -161,7 +162,9 @@ return [
         'quality' => 'microscope',
         'done' => 'package-check',
         'drawing' => 'pencil-ruler',
+        'model_fabrication' => 'hammer',
         'model_release' => 'badge-check',
+        'process_sheet' => 'file-text',
         'prepared' => 'clipboard-list',
         'cutting' => 'scissors',
         'final_inspection' => 'microscope',

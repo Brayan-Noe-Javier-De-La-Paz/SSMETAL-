@@ -27,7 +27,7 @@ final class ViewMeta
         'process' => ['icon' => 'view.process', 'title' => 'Proceso de fundición y modelos'],
         'terminado' => ['icon' => 'view.completed', 'title' => 'Órdenes de trabajo terminadas'],
         'warehouse.models' => ['icon' => 'view.warehouse', 'title' => 'Almacén de modelos y Logística'],
-        'engineering.index' => ['icon' => 'view.engineering', 'title' => 'Ingeniería · Validación técnica'],
+        'engineering.index' => ['icon' => 'view.engineering', 'title' => 'Ingeniería · Hoja de Proceso'],
         'quality.center' => ['icon' => 'view.quality', 'title' => 'Calidad · Doble Compuerta'],
         'reports.index' => ['icon' => 'view.reports', 'title' => 'Reportes y Exportaciones'],
         'reports.print' => ['icon' => 'view.quality', 'title' => 'Histórico y calidad'],

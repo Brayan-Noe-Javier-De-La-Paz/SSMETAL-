@@ -36,20 +36,21 @@ erDiagram
 | `empresas` | SSMF: SS Metal Foundry. SFS: Steel Fused Solutions. Código único. |
 | `usuarios` | Nombre, **usuario único** (identificador de acceso; minúsculas, números, `.`, `-`, `_`), correo opcional y único si se captura, contraseña cifrada con hash, rol (`master`, perfiles exclusivos por departamento y legados), estado activo, preferencia `modo_piso` y adscripción opcional. |
 | `clientes` | Cliente, RFC y correo opcionales. |
-| `materiales` | Nombre único y descripción. |
+| `materiales` | Nombre único, descripción y `tipo` (`fundicion` \| `modelo`). |
 | `niveles_fundicion` | Cinco filas numeradas 1–5; nombres editables. Nivel opcional hasta que el responsable lo asigne. |
 | `estados_proceso` | Pendiente, modelo faltante, modelado/moldeo, programado, fundición, tratamiento térmico, maquinado, acabados, calidad y terminado. |
-| `productos` | Código interno, nombre, material por FK, peso sugerido y booleano de maquinado. Variantes por código + nombre + material. |
+| `productos` | Código interno, `codigo_cliente` opcional, nombre, material por FK, peso sugerido y booleano de maquinado. Variantes por código + nombre + material. |
 | `modelos_almacen` | Catálogo físico de modelos/herramentales: código interno único, nombre, cliente/producto opcionales, propiedad (`cliente` \| `interno`), estado (`en_resguardo`, `en_ingenieria`, `en_produccion`, `entregado_cliente`, `baja`), ubicación (`estante`, `repisa`, `zona`, `descripcion_ubicacion`) y notas. |
 | `movimientos_modelos` | Trazabilidad de movimientos de cada modelo (ingreso, traslado, préstamos a ingeniería/producción, devolución, entrega o baja), ubicación anterior/nueva y usuario responsable. |
 | `ordenes_compra` | FK de empresa y cliente, números de compra interno y externo, fechas de compra y compromiso. Número interno único dentro de la empresa. Una compra exterior puede tener varias compras internas. |
-| `pedidos` | Partida del backlog: código, compra, producto, material requerido, nivel, proceso, tipo fundición/modelo, cantidad, peso por pieza, pendientes, maquinado (`requiere_maquinado` y `maquinado_confirmado`), disponibilidad del modelo, `modelo_almacen_id`, `flujo_entrada` (`con_modelo` \| `sin_modelo`), `bloqueo_motivo`, `bloqueo_desde` y programación manual. |
+| `pedidos` | Partida del backlog: código, compra, producto, material requerido, nivel, proceso, tipo fundición/modelo, cantidad, peso por pieza, pendientes, maquinado (`requiere_maquinado` y `maquinado_confirmado`), disponibilidad del modelo, `modelo_almacen_id`, `flujo_entrada` (`con_modelo` \| `sin_modelo`), `ruta_flujo` (`completa` \| `solo_modelo`), `pedido_padre_id`, `medidas_bosquejo`, `acreditacion_visual_notas`, `excepcion_evidencia_motivo`, `excepcion_evidencia_usuario_id`, `excepcion_evidencia_en`, `hoja_proceso_datos`, `hoja_proceso_generada_en`, `bloqueo_motivo`, `bloqueo_desde` y programación manual. |
+| `solicitudes_car` | Solicitudes de Acción Correctiva (CAR) generadas por Calidad cuando no libera un modelo (`codigo`, `pedido_id`, `numero_ciclo`, `origen`, `estado` `abierto` \| `atendido` \| `cerrado`, `motivo`, `accion_requerida`, `solucion_aplicada`, `creado_por`, `atendido_por`, `cerrado_por`). |
 | `hornos` | Horno, capacidad kg, disponible/en proceso/mantenimiento y última temperatura manual. La OT activa se consulta por relación y las fusiones multi-horno vía `fusion_hornos`. |
 | `fusiones` | Programación de fusiones/coladas combinadas (multi-horno y multi-OT): código único, material, creador, fecha, horario (`hora_inicio`, `hora_fin`), franja (`verde` \| `naranja` \| `roja`), estado, capacidad combinada, peso asignado, `alerta_subcarga` y `motivo_excepcion`. |
 | `fusion_hornos` | Tabla pivote entre `fusiones` y `hornos` con la `capacidad_kg` aportada por cada horno. |
 | `fusion_partidas` | Partidas programadas en una fusión (pedido + OT opcional, piezas programadas/moldeadas/vaciadas, pesos, `fecha_moldeo`, `alerta_mismo_dia`, `motivo_mismo_dia`, `moldeado_en`, `vaciado_en`). |
 | `checklist_procesos` | Seguimiento de las 13 etapas de proceso por pedido (`numero` 1–13, código de etapa, nombre, área, estado `pendiente` \| `en_curso` \| `completado` \| `omitido`, responsable y marca de tiempo). |
-| `archivos_adjuntos` | Adjuntos polimórficos por entidad (`entidad_tipo`, `entidad_id`), categoría (`plano`, `programa`, `simulacion`, `certificado`, `otro`), usuario, ruta de almacenamiento, extensión (`pdf`, `dwg`), MIME y tamaño. |
+| `archivos_adjuntos` | Adjuntos polimórficos por entidad (`entidad_tipo`, `entidad_id`), categoría (`dibujo_bosquejo`, `acreditacion_visual`, `hoja_proceso`, `evidencia_car`, `plano`, `programa`, `simulacion`, `certificado`, `otro`), usuario, ruta de almacenamiento, extensión (`pdf`, `dwg`, `jpg`, `jpeg`, `png`, `webp`), MIME y tamaño. |
 | `consecutivos_documentos` | Empresa + serie + año únicos; último consecutivo. El bloqueo de empresa protege el primer uso y la numeración concurrente. |
 | `ordenes_trabajo` | Pedido, creador, horno opcional, tipo interna/externa, código único, peso, piezas para modelos, porcentaje, fase, estimación, inicio, fin y cumplimiento. |
 | `historial_ordenes_trabajo` | Bitácora de porcentaje, fase, fecha, responsable y notas por avance. |
@@ -65,6 +66,7 @@ erDiagram
 - `SFS-PM-2026-00001`: pedido de modelo.
 - `SSMF-OTI-2026-00001`: OT interna.
 - `SFS-OTE-2026-00001`: OT externa.
+- `SSMF-CAR-2026-00001`: Solicitud de Acción Correctiva (CAR) de Calidad.
 - Los números de compra se capturan como referencias del cliente y de la empresa, sin generar ni confundirlos con folios de OT.
 
 ## Integridad y cantidades

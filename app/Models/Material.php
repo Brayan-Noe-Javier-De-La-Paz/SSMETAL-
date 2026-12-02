@@ -18,4 +18,11 @@ class Material extends Model
     {
         return $this->hasMany(Product::class, 'material_id');
     }
+
+    public function scopeForKind($query, string $kind)
+    {
+        $type = $kind === 'modelo' ? 'modelo' : 'fundicion';
+
+        return $query->where('tipo', $type);
+    }
 }
