@@ -5,7 +5,7 @@
 <section class="grid grid-cols-1 xl:grid-cols-3 gap-4">
     <x-ui.card title="Sin programar" icon="kpi.unscheduled" variant="solid" class="space-y-3">
         @if ($unscheduledOrders->isEmpty())
-            <x-ui.empty icon="state.done" title="Todo programado" hint="No hay partidas pendientes sin fecha asignada." />
+            <x-ui.empty icon="state.done" title="Todo programado" hint="No hay pedidos pendientes sin fecha asignada." />
         @else
             <div class="divide-y divide-white/10">
                 @foreach ($unscheduledOrders as $order)
@@ -33,7 +33,7 @@
 
     <x-ui.card title="Modelos faltantes" icon="kpi.missing_models" variant="solid" class="space-y-3">
         @if ($missingModelOrders->isEmpty())
-            <x-ui.empty icon="state.done" title="Modelos listos" hint="Todas las partidas de fundición tienen modelo recibido." />
+            <x-ui.empty icon="state.done" title="Modelos listos" hint="Todos los pedidos de fundición tienen modelo recibido." />
         @else
             <div class="divide-y divide-white/10">
                 @foreach ($missingModelOrders as $order)

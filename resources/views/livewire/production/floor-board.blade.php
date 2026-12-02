@@ -39,7 +39,7 @@
         {{-- KPIs del piso --}}
         <section class="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
             <x-ui.kpi
-                label="Partidas en agenda"
+                label="Pedidos en agenda"
                 icon="nav.orders"
                 :value="Format::number($kpis['active_items'])"
                 :hint="Format::number($kpis['programmed']) . ' pzas programadas'"
@@ -112,7 +112,7 @@
         @if ($items->isEmpty())
             <x-ui.empty
                 icon="nav.molding"
-                title="Sin partidas programadas en este rango"
+                title="Sin pedidos programados en este rango"
                 hint="Programa fusiones en el Armador de fusiones o amplía el periodo de filtro."
             />
         @else
@@ -132,7 +132,7 @@
         <x-ui.confirm-warning
             name="same-day-molding-warning"
             title="Regla de moldeo: mismo día"
-            message="No moldear hoy lo que se vacía hoy. Esta partida está programada para vaciarse el día de hoy; confirma únicamente si existe una urgencia operativa."
+            message="No moldear hoy lo que se vacía hoy. Este pedido está programado para vaciarse el día de hoy; confirma únicamente si existe una urgencia operativa."
             confirmLabel="Autorizar moldeo hoy"
             reasonPlaceholder="Ej. Urgencia autorizada por Producción; molde listo antes de colada…"
         />

@@ -57,7 +57,7 @@
                 label="Kg pendientes por fundir"
                 icon="kpi.pending_kg"
                 :value="Format::kg($kpis['pending_kg'], 0)"
-                :hint="Format::number($kpis['pending_orders']) . ' partidas pendientes'"
+                :hint="Format::number($kpis['pending_orders']) . ' pedidos pendientes'"
             />
             <x-ui.kpi
                 label="OTs en proceso"
@@ -89,7 +89,7 @@
                         <div class="rounded-xl bg-white/3 border border-white/5 p-3.5 space-y-1">
                             <div class="text-label">Pendiente</div>
                             <div class="text-h3 num">{{ Format::kg($co['pending_kg'], 0) }}</div>
-                            <div class="text-meta num">{{ Format::number($co['pending_orders']) }} partidas</div>
+                            <div class="text-meta num">{{ Format::number($co['pending_orders']) }} pedidos</div>
                         </div>
                         <div class="rounded-xl bg-white/3 border border-white/5 p-3.5 space-y-1">
                             <div class="text-label">OTs activas</div>
@@ -127,7 +127,7 @@
                 <x-ui.empty
                     icon="state.done"
                     title="Sin compromisos en riesgo"
-                    hint="No hay partidas con saldo pendiente próximas a vencer en los siguientes 7 días."
+                    hint="No hay pedidos con saldo pendiente próximos a vencer en los siguientes 7 días."
                 />
             @else
                 <x-ui.table>

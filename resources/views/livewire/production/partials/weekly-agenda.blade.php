@@ -57,7 +57,7 @@
                                     {{ Format::kg($melt->capacidad_total_kg, 0) }}
                                 </div>
                                 <div class="text-meta num">
-                                    {{ $melt->items->count() }} partida(s)
+                                    {{ $melt->items->count() }} pedido(s)
                                 </div>
                             </div>
 

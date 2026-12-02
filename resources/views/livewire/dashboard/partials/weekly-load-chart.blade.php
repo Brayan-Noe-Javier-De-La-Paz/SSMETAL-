@@ -16,7 +16,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 text-body">
                         <span class="font-medium text-slate-100 num">{{ $row['label'] }}</span>
                         <div class="flex items-center gap-3 text-meta num">
-                            <span>{{ Format::number($row['orders_count']) }} partidas</span>
+                            <span>{{ Format::number($row['orders_count']) }} pedidos</span>
                             <span class="font-semibold text-slate-100">{{ Format::kg($row['kg'], 0) }}</span>
                         </div>
                     </div>

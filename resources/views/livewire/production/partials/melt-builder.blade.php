@@ -14,7 +14,7 @@
         $evaluation['underloaded'] => 'Subcarga (< ' . $evaluation['underload_threshold'] . ' % · requiere confirmación)',
         $evaluation['has_same_day_warning'] => 'Moldeo mismo día (requiere confirmación)',
         $evaluation['assigned_kg'] > 0 => 'Carga óptima',
-        default => 'Selecciona hornos y partidas',
+        default => 'Selecciona hornos y pedidos',
     };
 @endphp
 
@@ -91,10 +91,10 @@
             <x-ui.progress :value="(int) min(100, round($evaluation['utilization_pct']))" label="Ocupación de carga" />
         </div>
 
-        {{-- Partidas agregadas a la fusión --}}
+        {{-- Pedidos agregados a la fusión --}}
         <div class="space-y-2">
             <div class="flex items-center justify-between gap-2">
-                <span class="text-label">3. Partidas incluidas ({{ count($selectedItems) }})</span>
+                <span class="text-label">3. Pedidos incluidos ({{ count($selectedItems) }})</span>
                 @if ($selectedItems !== [])
                     <x-ui.btn size="sm" variant="ghost" wire:click="clearBuilder">Limpiar selección</x-ui.btn>
                 @endif
@@ -103,8 +103,8 @@
             @if ($selectedItems === [])
                 <x-ui.empty
                     icon="nav.orders"
-                    title="Sin partidas seleccionadas"
-                    hint="Agrega una o varias partidas del mismo material desde el catálogo de la derecha."
+                    title="Sin pedidos seleccionados"
+                    hint="Agrega uno o varios pedidos del mismo material desde la lista de la derecha."
                 />
             @else
                 <div class="space-y-2.5">
@@ -121,7 +121,7 @@
                                         {{ $candidate['material_name'] ?? '' }} · {{ $candidate['product_name'] ?? '' }}
                                     </div>
                                 </div>
-                                <x-ui.btn size="sm" variant="ghost" icon="action.close" aria-label="Quitar partida" wire:click="removeCandidate({{ $orderId }})" />
+                                <x-ui.btn size="sm" variant="ghost" icon="action.close" aria-label="Quitar pedido" wire:click="removeCandidate({{ $orderId }})" />
                             </div>
 
                             <div class="grid gap-2.5 sm:grid-cols-3 items-end">
@@ -144,7 +144,7 @@
                                     />
                                 </div>
                                 <div class="text-right num">
-                                    <div class="text-meta">Peso partida</div>
+                                    <div class="text-meta">Peso del pedido</div>
                                     <div class="text-body font-semibold text-slate-100">
                                         {{ Format::kg(((int) ($row['piezas'] ?? 0)) * ((float) ($candidate['unit_weight_kg'] ?? 0)), 1) }}
                                     </div>
@@ -208,7 +208,7 @@
         @if ($candidates === [])
             <x-ui.empty
                 icon="state.done"
-                title="Sin partidas pendientes"
+                title="Sin pedidos pendientes"
                 hint="No hay pedidos de fundición disponibles para los filtros actuales."
             />
         @else

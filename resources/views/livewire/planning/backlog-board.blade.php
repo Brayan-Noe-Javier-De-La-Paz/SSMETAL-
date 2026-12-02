@@ -30,7 +30,7 @@
         {{-- KPIs del backlog filtrado --}}
         <section class="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]" wire:loading.class="opacity-70">
             <x-ui.kpi
-                label="Partidas en filtro"
+                label="Pedidos en filtro"
                 icon="nav.orders"
                 :value="Format::number($kpis['count'])"
                 hint="Total de pedidos mostrados"

@@ -35,7 +35,7 @@
                 <th>Hornos</th>
                 <th>Carga / Cap.</th>
                 <th>Estado</th>
-                <th>Partidas</th>
+                <th>Pedidos</th>
             </tr>
         </thead>
         <tbody>

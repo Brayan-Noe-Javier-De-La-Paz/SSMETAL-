@@ -133,7 +133,7 @@ class MeltingPlanner extends Component
 
         $order = Order::query()->findOrFail($orderId);
         if ($this->materialId !== '' && (int) $this->materialId !== (int) $order->material_id) {
-            $this->addError('partidas', 'Solo puedes combinar partidas del mismo material en una misma fusión.');
+            $this->addError('partidas', 'Solo puedes combinar pedidos del mismo material en una misma fusión.');
 
             return;
         }
@@ -307,7 +307,7 @@ class MeltingPlanner extends Component
             $reasons[] = "Subcarga de horno: la fusión usa el {$eval['utilization_pct']} % de capacidad (recomendado mínimo {$eval['underload_threshold']} %).";
         }
         if ($eval['has_same_day_warning']) {
-            $reasons[] = "Regla de moldeo: {$eval['same_day_count']} partida(s) están marcadas para moldearse el mismo día del vaciado ({$this->meltDate}).";
+            $reasons[] = "Regla de moldeo: {$eval['same_day_count']} pedido(s) están marcados para moldearse el mismo día del vaciado ({$this->meltDate}).";
         }
 
         return implode(' ', $reasons).' Confirma únicamente si se trata de una urgencia autorizada.';

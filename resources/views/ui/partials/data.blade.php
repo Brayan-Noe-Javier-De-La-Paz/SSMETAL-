@@ -64,9 +64,9 @@
         </x-ui.card>
 
         <x-ui.card variant="flat" title="Estado vacío (x-ui.empty)" icon="misc.empty">
-            <x-ui.empty title="Sin partidas pendientes en esta franja"
+            <x-ui.empty title="Sin pedidos pendientes en esta franja"
                 hint="Selecciona piezas del menú de OTs pendientes para armar la carga.">
-                <x-ui.btn variant="ghost" size="sm" icon="action.add">Agregar partida</x-ui.btn>
+                <x-ui.btn variant="ghost" size="sm" icon="action.add">Agregar pedido</x-ui.btn>
             </x-ui.empty>
         </x-ui.card>
     </div>

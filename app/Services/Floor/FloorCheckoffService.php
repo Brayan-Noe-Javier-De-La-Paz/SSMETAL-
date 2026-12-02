@@ -51,7 +51,7 @@ class FloorCheckoffService
                 $trimmed = trim((string) $reason);
                 if (! $confirmSameDay || $trimmed === '') {
                     throw ValidationException::withMessages([
-                        'mismo_dia' => 'Esta partida se vacía hoy. Confirma bajo urgencia e indica el motivo para moldearla hoy.',
+                        'mismo_dia' => 'Este pedido se vacía hoy. Confirma bajo urgencia e indica el motivo para moldearlo hoy.',
                     ]);
                 }
 
@@ -118,7 +118,7 @@ class FloorCheckoffService
 
             if ($newPoured > (int) $item->piezas_moldeadas) {
                 throw ValidationException::withMessages([
-                    'vaciado' => "Solo hay {$item->piezas_moldeadas} pzas moldeadas en esta partida; tacha primero en Moldeo.",
+                    'vaciado' => "Solo hay {$item->piezas_moldeadas} pzas moldeadas en este pedido; tacha primero en Moldeo.",
                 ]);
             }
 

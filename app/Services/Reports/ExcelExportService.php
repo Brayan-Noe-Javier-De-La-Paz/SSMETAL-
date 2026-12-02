@@ -105,7 +105,7 @@ class ExcelExportService
             'Hornos',
             'Capacidad Total (kg)',
             'Peso Asignado (kg)',
-            'Partidas',
+            'Pedidos',
             'Subcarga',
             'Motivo Excepción',
         ];
@@ -147,7 +147,7 @@ class ExcelExportService
             ->orderBy('pedidos.semana_programacion')
             ->get();
 
-        $headers = ['Año ISO', 'Semana ISO', 'Rango Fechas', 'Partidas', 'Kg Pendientes'];
+        $headers = ['Año ISO', 'Semana ISO', 'Rango Fechas', 'Pedidos', 'Kg Pendientes'];
         $rows = [];
 
         foreach ($grouped as $row) {

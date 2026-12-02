@@ -200,7 +200,7 @@ class MeltPlannerService
         ], [
             'hora_fin.after' => 'La hora de término debe ser posterior a la hora de inicio.',
             'horno_ids.required' => 'Selecciona al menos un horno.',
-            'partidas.required' => 'Agrega al menos una partida o pedido a la fusión.',
+            'partidas.required' => 'Agrega al menos un pedido a la fusión.',
         ])->validate();
     }
 
@@ -265,7 +265,7 @@ class MeltPlannerService
                 $materialId = (int) $order->material_id;
             } elseif ((int) $order->material_id !== $materialId) {
                 throw ValidationException::withMessages([
-                    'partidas' => 'Solo se pueden mezclar partidas del mismo material en una misma fusión.',
+                    'partidas' => 'Solo se pueden mezclar pedidos del mismo material en una misma fusión.',
                 ]);
             }
 

@@ -16,7 +16,7 @@
             :help-steps="[
                 'En la pestaña Agenda semanal ves los bloques ocupados (Naranja/Roja) y los horarios libres (Verde).',
                 'Haz clic en cualquier bloque Verde «Libre» para saltar directo al Armador con esa fecha y hora cargadas.',
-                'En Armar fusión elige los hornos, agrega partidas del mismo material y revisa la barra de carga antes de programar.',
+                'En Armar fusión elige los hornos, agrega pedidos del mismo material y revisa la barra de carga antes de programar.',
             ]"
         >
             <x-ui.btn variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.weekly-melts', ['semana' => $weekStart])">PDF Semana</x-ui.btn>
