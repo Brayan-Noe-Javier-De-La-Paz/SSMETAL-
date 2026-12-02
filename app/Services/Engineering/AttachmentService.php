@@ -18,7 +18,9 @@ use Illuminate\Validation\ValidationException;
 
 class AttachmentService
 {
-    public const ALLOWED_EXTENSIONS = ['pdf', 'dwg'];
+    public const ALLOWED_EXTENSIONS = ['pdf', 'dwg', 'jpg', 'jpeg', 'png', 'webp'];
+
+    public const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 
     public const MAX_BYTES = 20_971_520; // 20 MB
 
@@ -30,7 +32,14 @@ class AttachmentService
         User $user,
         ?string $notes = null,
     ): Attachment {
-        abort_unless($user->canValidateEngineering() || $user->canManageWarehouse() || $user->canInspect(), 403);
+        abort_unless(
+            $user->canManage()
+            || $user->canFabricateModel()
+            || $user->canValidateEngineering()
+            || $user->canManageWarehouse()
+            || $user->canInspect(),
+            403
+        );
 
         Validator::make(
             ['entidad_tipo' => $entityType, 'categoria' => $category, 'notas' => $notes],
@@ -41,10 +50,10 @@ class AttachmentService
             ],
         )->validate();
 
-        $extension = strtolower($file->getClientOriginalExtension());
+        $extension = strtolower((string) (pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION) ?: $file->getClientOriginalExtension()));
         if (! in_array($extension, self::ALLOWED_EXTENSIONS, true)) {
             throw ValidationException::withMessages([
-                'archivo' => 'Solo se permiten archivos PDF o DWG.',
+                'archivo' => 'Solo se permiten archivos PDF, DWG o imágenes (JPG, PNG, WEBP).',
             ]);
         }
 
@@ -75,7 +84,9 @@ class AttachmentService
                 'nombre_original' => $file->getClientOriginalName(),
                 'ruta_storage' => $storedPath,
                 'extension' => $extension,
-                'mime_type' => $file->getClientMimeType(),
+                'mime_type' => $extension === 'dwg' && in_array($file->getClientMimeType(), [null, '', 'application/octet-stream'], true)
+                    ? 'application/acad'
+                    : $file->getClientMimeType(),
                 'tamano_bytes' => $size,
                 'notas' => $notes ? trim($notes) : null,
             ]);

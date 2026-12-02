@@ -1,0 +1,171 @@
+@props([
+    'name',
+    'label',
+    'wireModel',
+    'file' => null,
+    'accept' => '.pdf,.dwg,.jpg,.jpeg,.png,.webp',
+    'hint' => null,
+    'required' => false,
+    'clearAction' => null,
+])
+@php
+    use App\Support\Ui\Presets;
+    use Illuminate\Support\Facades\URL;
+    use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+
+    $id = $attributes->get('id', 'dz-' . str_replace('.', '-', $name));
+    $hasFile = $file instanceof \Illuminate\Http\UploadedFile;
+    $ext = $hasFile
+        ? strtolower((string) (pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION) ?: $file->getClientOriginalExtension()))
+        : '';
+    $isImage = $hasFile && in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true);
+    $canOpenInBrowser = $hasFile && in_array($ext, ['pdf', 'jpg', 'jpeg', 'png', 'webp'], true);
+
+    $viewUrl = null;
+    if ($canOpenInBrowser && $file instanceof TemporaryUploadedFile) {
+        try {
+            $viewUrl = URL::temporarySignedRoute(
+                'attachments.preview-temp',
+                now()->addMinutes(30),
+                ['filename' => $file->getFilename()],
+            );
+        } catch (\Throwable) {
+            $viewUrl = null;
+        }
+    }
+    $previewUrl = $isImage ? $viewUrl : null;
+
+    $bytes = 0;
+    if ($hasFile) {
+        try {
+            $bytes = (int) ($file->getSize() ?? 0);
+        } catch (\Throwable) {
+            $bytes = 0;
+        }
+    }
+    $sizeLabel = $bytes >= 1_048_576
+        ? number_format($bytes / 1_048_576, 1) . ' MB'
+        : max(1, (int) round($bytes / 1024)) . ' KB';
+
+    $normalizedAccept = collect(explode(',', $accept))
+        ->map(fn (string $item): string => trim($item))
+        ->filter()
+        ->flatMap(fn (string $item): array => str_starts_with($item, '.') ? [strtolower($item), strtoupper($item)] : [$item])
+        ->unique()
+        ->implode(',');
+@endphp
+
+<div
+    x-data="{ dragging: false, uploading: false, progress: 0, uploadError: false }"
+    x-on:livewire-upload-start="uploading = true; uploadError = false; progress = 0"
+    x-on:livewire-upload-finish="uploading = false; progress = 100"
+    x-on:livewire-upload-cancel="uploading = false; progress = 0"
+    x-on:livewire-upload-error="uploading = false; uploadError = true; progress = 0"
+    x-on:livewire-upload-progress="progress = $event.detail.progress"
+    class="min-w-0 space-y-1.5"
+>
+    <label for="{{ $id }}" class="{{ Presets::get('field.label') }}">
+        {{ $label }}@if ($required)
+            <span class="text-ember-400" aria-hidden="true"> *</span>
+        @endif
+    </label>
+
+    <input
+        id="{{ $id }}"
+        x-ref="fileInput"
+        type="file"
+        wire:model="{{ $wireModel }}"
+        accept="{{ $normalizedAccept }}"
+        class="sr-only"
+    />
+
+    @if ($hasFile)
+        <div class="rounded-xl border border-ember-500/40 bg-white/5 p-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                @if ($previewUrl)
+                    <img src="{{ $previewUrl }}" alt="Vista previa" class="h-12 w-12 rounded-lg object-cover border border-white/15 shrink-0" />
+                @else
+                    <div class="h-12 w-12 rounded-lg border border-white/15 bg-white/5 flex items-center justify-center shrink-0">
+                        <x-ui.icon name="field.attachment" size="md" class="text-ember-400" />
+                    </div>
+                @endif
+                <div class="min-w-0">
+                    <div class="text-sm font-medium text-slate-100 truncate">{{ $file->getClientOriginalName() }}</div>
+                    <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                        <x-ui.badge variant="info">{{ strtoupper($ext ?: 'ARCHIVO') }}</x-ui.badge>
+                        <span class="text-meta num">{{ $sizeLabel }}</span>
+                        @if ($ext === 'dwg')
+                            <x-ui.badge variant="neutral">CAD · DWG</x-ui.badge>
+                        @endif
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                @if ($viewUrl)
+                    <x-ui.btn size="sm" variant="secondary" icon="action.view" :href="$viewUrl" target="_blank">
+                        Ver
+                    </x-ui.btn>
+                @endif
+                <x-ui.btn size="sm" variant="ghost" x-on:click="uploadError = false; $refs.fileInput.value = ''; $refs.fileInput.click()">
+                    Cambiar
+                </x-ui.btn>
+                @if ($clearAction)
+                    <x-ui.btn size="sm" variant="danger" wire:click="{{ $clearAction }}">
+                        Quitar
+                    </x-ui.btn>
+                @endif
+            </div>
+        </div>
+    @else
+        <div
+            role="button"
+            tabindex="0"
+            x-on:click="uploadError = false; $refs.fileInput.value = ''; $refs.fileInput.click()"
+            x-on:keydown.enter.prevent="uploadError = false; $refs.fileInput.value = ''; $refs.fileInput.click()"
+            x-on:keydown.space.prevent="uploadError = false; $refs.fileInput.value = ''; $refs.fileInput.click()"
+            x-on:dragover.prevent="dragging = true"
+            x-on:dragleave.prevent="dragging = false"
+            x-on:drop.prevent="
+                dragging = false;
+                uploadError = false;
+                if ($event.dataTransfer?.files?.length) {
+                    $refs.fileInput.files = $event.dataTransfer.files;
+                    $refs.fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            "
+            :class="dragging ? 'border-ember-500 bg-ember-500/15' : 'border-white/15 bg-white/3 hover:border-ember-500/45 hover:bg-white/5'"
+            class="rounded-xl border border-dashed p-4 text-center cursor-pointer transition select-none"
+        >
+            <div class="flex flex-col items-center gap-2">
+                <span class="h-12 w-12 rounded-xl border border-ember-500/30 bg-ember-500/12 flex items-center justify-center text-ember-400">
+                    <x-ui.icon name="action.upload_file" size="xl" />
+                </span>
+                <div class="text-sm font-medium text-slate-200">
+                    Arrastra tu archivo aquí o <span class="text-ember-400 underline underline-offset-2">haz clic para explorar</span>
+                </div>
+                <div class="text-meta">
+                    {{ $hint ?? 'Formatos permitidos: ' . strtoupper(str_replace('.', '', str_replace(',', ', ', $accept))) }}
+                </div>
+            </div>
+        </div>
+    @endif
+
+    <div x-show="uploading" x-cloak class="space-y-1">
+        <div class="flex items-center justify-between text-xs text-ember-400">
+            <span>Subiendo archivo…</span>
+            <span class="num" x-text="progress + '%'"></span>
+        </div>
+        <div class="h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <div class="h-full bg-ember-500 transition-all" :style="'width: ' + progress + '%'"></div>
+        </div>
+    </div>
+
+    <p x-show="uploadError" x-cloak class="{{ Presets::get('field.error') }}" role="alert">
+        No se pudo subir el archivo. Verifica que pese máximo 20 MB y sea de un formato permitido.
+    </p>
+
+    @if (isset($errors) && $errors->has($name))
+        <p class="{{ Presets::get('field.error') }}" role="alert">{{ $errors->first($name) }}</p>
+    @endif
+</div>

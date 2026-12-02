@@ -38,7 +38,7 @@ if ($runtimeInfo.drivers -notcontains 'mysql') {
     $env:PHP_INI_SCAN_DIR = $localIni
 }
 function Invoke-ProjectPhp {
-    & $phpExecutable @args
+    & $phpExecutable -d upload_max_filesize=25M -d post_max_size=30M @args
     if ($LASTEXITCODE -ne 0) { throw "PHP termino con codigo $LASTEXITCODE." }
 }
 

@@ -42,6 +42,10 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/calidad', QualityCenter::class)->name('quality.center');
     Route::get('/adjuntos/{attachment}/descargar', [AttachmentController::class, 'download'])
         ->name('attachments.download');
+    Route::get('/adjuntos/{attachment}/ver', [AttachmentController::class, 'preview'])
+        ->name('attachments.preview');
+    Route::get('/adjuntos/temporal/{filename}', [AttachmentController::class, 'previewTemp'])
+        ->name('attachments.preview-temp');
     Route::get('/backlog', BacklogBoard::class)->name('backlog');
     Route::get('/comercial/alta', SalesOrderIntake::class)->name('sales.intake');
     Route::get('/pedidos/nuevo', [BacklogController::class, 'create'])->name('orders.create');
@@ -72,6 +76,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/exportar/excel/fusiones', [ExportController::class, 'weeklyMeltsExcel'])->name('exports.excel.melts');
     Route::get('/exportar/excel/kilos-semanales', [ExportController::class, 'weeklyKilosExcel'])->name('exports.excel.weekly-kilos');
     Route::get('/exportar/pdf/checklist/{order}', [ExportController::class, 'orderChecklistPdf'])->name('exports.pdf.checklist');
+    Route::get('/exportar/pdf/hoja-proceso/{order}', [ExportController::class, 'processSheetPdf'])->name('exports.pdf.process-sheet');
     Route::get('/exportar/pdf/fusiones', [ExportController::class, 'weeklyMeltsPdf'])->name('exports.pdf.weekly-melts');
     Route::get('/exportar/pdf/modelo/{model}', [ExportController::class, 'modelReceiptPdf'])->name('exports.pdf.model-receipt');
     Route::get('/exportar/pdf/calidad/{workOrder}', [ExportController::class, 'qualityInspectionPdf'])->name('exports.pdf.quality');

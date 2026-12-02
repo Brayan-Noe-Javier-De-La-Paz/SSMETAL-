@@ -57,11 +57,11 @@ class UiShowcaseController extends Controller
     private function sampleChecklist(): array
     {
         return [
-            ['number' => 1, 'title' => 'Desarrollo de pieza', 'area' => 'Ventas / Ingeniería', 'status' => 'done', 'owner' => 'L. Gómez', 'date' => '18/11'],
-            ['number' => 2, 'title' => 'Dibujo (PDF / DWG)', 'area' => 'Ingeniería', 'status' => 'done', 'owner' => 'R. Díaz', 'date' => '19/11'],
-            ['number' => 3, 'title' => 'Modelo en Almacén', 'area' => 'Almacén · Estante 4, Repisa 3', 'status' => 'done', 'owner' => 'M. Cruz', 'date' => '20/11', 'note' => 'Vaso verde código 2020'],
-            ['number' => 4, 'title' => 'Validación técnica (alimentación / camisa / simulación)', 'area' => 'Ingeniería', 'status' => 'done', 'owner' => 'R. Díaz', 'date' => '21/11'],
-            ['number' => 5, 'title' => 'Liberación de modelo', 'area' => 'Calidad (Compuerta 1)', 'status' => 'done', 'owner' => 'A. Pérez', 'date' => '22/11'],
+            ['number' => 1, 'title' => 'Alta de pedido y requisitos', 'area' => 'Ventas / Comercial', 'status' => 'done', 'owner' => 'L. Gómez', 'date' => '18/11'],
+            ['number' => 2, 'title' => 'Fabricación de modelo', 'area' => 'Fabricación / Almacén', 'status' => 'done', 'owner' => 'R. Díaz', 'date' => '19/11'],
+            ['number' => 3, 'title' => 'Resguardo de modelo', 'area' => 'Almacén · Estante 4, Repisa 3', 'status' => 'done', 'owner' => 'M. Cruz', 'date' => '20/11', 'note' => 'Vaso verde código 2020'],
+            ['number' => 4, 'title' => 'Liberación de modelo', 'area' => 'Calidad (Compuerta 1)', 'status' => 'done', 'owner' => 'A. Pérez', 'date' => '21/11'],
+            ['number' => 5, 'title' => 'Hoja de proceso', 'area' => 'Ingeniería (alimentación / camisa / simulación)', 'status' => 'done', 'owner' => 'R. Díaz', 'date' => '22/11'],
             ['number' => 6, 'title' => 'Moldeo (tachado de piezas)', 'area' => 'Producción · Piso', 'status' => 'done', 'owner' => 'J. Ruiz', 'date' => '25/11'],
             ['number' => 7, 'title' => 'Preparado', 'area' => 'Producción · Piso', 'status' => 'done', 'owner' => 'J. Ruiz', 'date' => '26/11'],
             ['number' => 8, 'title' => 'Vaciado (fusiones por día y franja)', 'area' => 'Producción · Horno 1T + 500 kg', 'status' => 'active', 'owner' => 'C. Vera', 'date' => 'Hoy', 'note' => '15 de 30 piezas vaciadas'],
