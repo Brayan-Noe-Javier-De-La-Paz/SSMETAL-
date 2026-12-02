@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\CarRequest;
 use App\Models\Client;
 use App\Models\Company;
 use App\Models\Material;
@@ -84,11 +85,10 @@ class OrderStageMapTest extends TestCase
         $order = $this->makeOrder();
         $steps = $checklist->ensureForOrder($order);
 
-        // Completar etapas 1..4 para quedar en Calidad G1 (etapa 5)
+        // Completar etapas 1..3 para quedar en Calidad G1 (etapa 4)
         $checklist->updateStep($order->id, 1, 'completado', $sales);
-        $checklist->updateStep($order->id, 2, 'completado', $this->user('ingenieria'));
+        $checklist->updateStep($order->id, 2, 'completado', $this->user('almacen'));
         $checklist->updateStep($order->id, 3, 'completado', $this->user('almacen'));
-        $checklist->updateStep($order->id, 4, 'completado', $this->user('ingenieria'));
         $steps = $checklist->ensureForOrder($order->fresh());
 
         $summaryForViewer = $map->build($order->fresh(), $steps, $viewer);
@@ -102,7 +102,34 @@ class OrderStageMapTest extends TestCase
 
         $summaryForQuality = $map->build($order->fresh(), $steps, $quality);
         $this->assertTrue($summaryForQuality['next_action']['can_execute']);
-        $this->assertSame('Aprobar Calidad G1 y pasar a Fundición', $summaryForQuality['next_action']['label']);
+        $this->assertSame('Aprobar Calidad G1 y pasar a Hoja de proceso', $summaryForQuality['next_action']['label']);
+    }
+
+    public function test_open_car_marks_current_block_blocked(): void
+    {
+        $checklist = app(ChecklistService::class);
+        $map = app(OrderStageMap::class);
+        $quality = $this->user('calidad');
+
+        $order = $this->makeOrder();
+        $checklist->ensureForOrder($order);
+        $checklist->updateStep($order->id, 1, 'completado', $this->user('ventas'));
+
+        CarRequest::create([
+            'codigo' => 'SSMF-CAR-2026-00001',
+            'pedido_id' => $order->id,
+            'numero_ciclo' => 1,
+            'origen' => 'liberacion_modelo',
+            'estado' => 'abierto',
+            'motivo' => 'Ángulo de salida insuficiente',
+            'creado_por' => $quality->id,
+        ]);
+
+        $steps = $checklist->ensureForOrder($order->fresh());
+        $summary = $map->build($order->fresh(), $steps, $quality);
+
+        $this->assertSame('blocked', $summary['blocks'][1]['status']);
+        $this->assertStringContainsString('SSMF-CAR-2026-00001', (string) $summary['auto_block']);
     }
 
     public function test_manual_block_marks_current_block_blocked_and_explains_reason(): void

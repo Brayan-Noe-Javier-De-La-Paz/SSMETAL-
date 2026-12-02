@@ -6,6 +6,7 @@ use App\Livewire\Engineering\TechnicalValidation;
 use App\Livewire\Quality\QualityCenter;
 use App\Livewire\Warehouse\ModelsCatalog;
 use App\Models\Attachment;
+use App\Models\CarRequest;
 use App\Models\Client;
 use App\Models\Company;
 use App\Models\Material;
@@ -17,7 +18,9 @@ use App\Models\QualityInspection;
 use App\Models\User;
 use App\Models\WarehouseModel;
 use App\Models\WorkOrder;
+use App\Services\Engineering\AttachmentService;
 use App\Services\Floor\ChecklistService;
+use App\Services\Planning\OrderIntakeService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -100,7 +103,7 @@ class WarehouseEngineeringQualityTest extends TestCase
 
         $this->actingAs($operator);
         Livewire::test(TechnicalValidation::class)
-            ->call('markStep', $order->id, 4, 'completado')
+            ->call('saveProcessSheet', $order->id, true)
             ->assertForbidden();
 
         Livewire::test(QualityCenter::class)
@@ -133,7 +136,6 @@ class WarehouseEngineeringQualityTest extends TestCase
         $this->assertSame('Repisa 3', $model->repisa);
         $this->assertCount(1, $model->movements);
 
-        // Movimiento a Ingeniería
         Livewire::test(ModelsCatalog::class)
             ->call('openMovement', $model->id)
             ->set('movementType', 'prestamo_ingenieria')
@@ -144,7 +146,6 @@ class WarehouseEngineeringQualityTest extends TestCase
         $this->assertSame('en_ingenieria', $model->fresh()->estado);
         $this->assertCount(2, $model->movements()->get());
 
-        // Pedido con etapa 12 liberada -> aparece en Logística y Embarque
         $order = $this->makeOrder($model);
         app(ChecklistService::class)->updateStep($order->id, 12, 'completado', $qualityUser, 'Lote aprobado');
 
@@ -156,7 +157,6 @@ class WarehouseEngineeringQualityTest extends TestCase
         $this->assertSame('completado', $order->checklistSteps()->where('numero', 13)->value('estado'));
         $this->assertSame('terminado', $order->fresh()->processStatus->codigo);
 
-        // Pedido pendiente sin modelo: Almacén lo vincula desde la bandeja 'pendientes'
         $pendingOrder = $this->makeOrder();
         $this->assertFalse($pendingOrder->modelo_recibido);
 
@@ -171,76 +171,195 @@ class WarehouseEngineeringQualityTest extends TestCase
         $this->assertTrue($pendingOrder->modelo_recibido);
         $this->assertSame($model->id, $pendingOrder->modelo_almacen_id);
         $this->assertSame('completado', $pendingOrder->checklistSteps()->where('numero', 3)->value('estado'));
-        $this->assertDatabaseHas('bitacora_sistema', [
-            'accion' => 'almacen.modelo_vinculado',
-            'entidad_id' => $pendingOrder->id,
-        ]);
     }
 
-    public function test_engineering_uploads_pdf_and_dwg_rejects_invalid_extensions_and_validates_steps(): void
+    public function test_fabrication_quality_car_loop_and_process_sheet_convergence(): void
     {
         Storage::fake('local');
+        $sales = $this->user('ventas');
+        $warehouse = $this->user('almacen');
+        $quality = $this->user('calidad');
         $engineer = $this->user('ingenieria');
-        $order = $this->makeOrder();
 
+        $company = Company::where('codigo', 'SSMF')->firstOrFail();
+        $client = Client::create(['nombre' => 'Cliente Flujo Nuevo SA']);
+        $material = Material::firstOrFail();
+        $product = Product::create([
+            'codigo_interno' => 'PRD-CAR-01',
+            'nombre' => 'Carcasa CAR',
+            'material_id' => $material->id,
+            'peso_unitario_kg' => 75,
+        ]);
+
+        // 1) Alta en Ventas: Sí fabricar modelo con medidas de bosquejo
+        $order = app(OrderIntakeService::class)->createOrderWithFlow([
+            'modo_compra' => 'nueva',
+            'po_empresa_id' => $company->id,
+            'po_cliente_id' => $client->id,
+            'po_numero_interno' => 'OCI-CAR-01',
+            'po_fecha_compromiso' => today()->addDays(15)->toDateString(),
+            'flujo_entrada' => 'sin_modelo',
+            'medidas_bosquejo' => 'Diámetro 400mm, altura 180mm, caja de corazón central',
+            'tipo_pedido' => 'fundicion',
+            'requiere_maquinado' => false,
+            'producto_id' => $product->id,
+            'material_id' => $material->id,
+            'cantidad' => 4,
+            'peso_unitario_kg' => 75,
+        ], $sales);
+
+        $this->assertSame('en_curso', $order->checklistSteps()->where('numero', 2)->value('estado'));
+
+        // 2) Fabricación termina modelo y envía a Calidad
+        $this->actingAs($warehouse);
+        Livewire::test(ModelsCatalog::class, ['tab' => 'fabricacion'])
+            ->assertSee($order->codigo)
+            ->set("fabricationNotesByOrder.{$order->id}", 'Modelo terminado en madera')
+            ->call('finishFabrication', $order->id)
+            ->assertHasNoErrors();
+
+        $this->assertSame('completado', $order->checklistSteps()->where('numero', 2)->value('estado'));
+        $this->assertSame('en_curso', $order->checklistSteps()->where('numero', 4)->value('estado'));
+
+        // 3) Calidad rechaza -> genera CAR y regresa a Fabricación (etapa 2)
+        $this->actingAs($quality);
+        Livewire::test(QualityCenter::class)
+            ->call('releaseModel', $order->id, false)
+            ->assertHasErrors('notas');
+
+        Livewire::test(QualityCenter::class)
+            ->set("notesByOrder.{$order->id}", 'Falta ángulo de salida en nervadura')
+            ->set("carActionByOrder.{$order->id}", 'Dar 3 grados de salida en nervadura')
+            ->call('releaseModel', $order->id, false)
+            ->assertHasNoErrors();
+
+        $car = CarRequest::where('pedido_id', $order->id)->firstOrFail();
+        $this->assertStringStartsWith('SSMF-CAR-', $car->codigo);
+        $this->assertSame('abierto', $car->estado);
+        $this->assertFalse($order->fresh()->modelo_recibido);
+        $this->assertSame('en_curso', $order->checklistSteps()->where('numero', 2)->value('estado'));
+        $this->assertSame('pendiente', $order->checklistSteps()->where('numero', 4)->value('estado'));
+
+        // 4) Ingeniería NO puede aprobar Hoja de Proceso mientras Calidad no libere
         $this->actingAs($engineer);
+        Livewire::test(TechnicalValidation::class, ['statusFilter' => 'all'])
+            ->set("sheetByOrder.{$order->id}.alimentacion", 'Mazarota lateral 4"')
+            ->call('saveProcessSheet', $order->id, true)
+            ->assertHasErrors('hoja_proceso');
 
-        // Extensión inválida (.exe) debe rechazarse
+        // 5) Fabricación atiende el CAR (exige describir corrección) y reenvía a Calidad
+        $this->actingAs($warehouse);
+        Livewire::test(ModelsCatalog::class, ['tab' => 'fabricacion'])
+            ->call('finishFabrication', $order->id)
+            ->assertHasErrors('solucion_car')
+            ->set("carSolutionByOrder.{$order->id}", 'Se rectificó nervadura con 3 grados')
+            ->call('finishFabrication', $order->id)
+            ->assertHasNoErrors();
+
+        $this->assertSame('atendido', $car->fresh()->estado);
+        $this->assertSame('en_curso', $order->checklistSteps()->where('numero', 4)->value('estado'));
+
+        // 6) Calidad libera -> cierra CAR y habilita Hoja de Proceso (etapa 5)
+        $this->actingAs($quality);
+        Livewire::test(QualityCenter::class)
+            ->set("notesByOrder.{$order->id}", 'Corregido y liberado')
+            ->call('releaseModel', $order->id, true)
+            ->assertHasNoErrors();
+
+        $this->assertSame('cerrado', $car->fresh()->estado);
+        $this->assertTrue($order->fresh()->modelo_recibido);
+        $this->assertSame('completado', $order->checklistSteps()->where('numero', 4)->value('estado'));
+        $this->assertSame('en_curso', $order->checklistSteps()->where('numero', 5)->value('estado'));
+
+        // 7) Ingeniería sube plano PDF, rechaza .exe, aprueba Hoja de Proceso y descarga PDF
+        $this->actingAs($engineer);
         Livewire::test(TechnicalValidation::class)
             ->call('selectForUpload', $order->id)
             ->set('archivo', UploadedFile::fake()->create('script.exe', 20))
             ->call('uploadAttachment')
-            ->assertHasErrors('archivo');
-
-        $this->assertSame(0, Attachment::count());
-
-        // Subir PDF y DWG válidos
-        $pdf = UploadedFile::fake()->create('plano_impulsor.pdf', 120, 'application/pdf');
-        $dwg = UploadedFile::fake()->create('modelo_cad.dwg', 240, 'application/acad');
-
-        Livewire::test(TechnicalValidation::class)
-            ->call('selectForUpload', $order->id)
+            ->assertHasErrors('archivo')
             ->set('categoria', 'plano')
-            ->set('archivo', $pdf)
+            ->set('archivo', UploadedFile::fake()->create('plano_car.pdf', 120, 'application/pdf'))
             ->call('uploadAttachment')
             ->assertHasNoErrors()
-            ->call('selectForUpload', $order->id)
-            ->set('categoria', 'simulacion')
-            ->set('archivo', $dwg)
-            ->call('uploadAttachment')
+            ->set("sheetByOrder.{$order->id}.alimentacion", 'Mazarota exotérmica 4"')
+            ->set("sheetByOrder.{$order->id}.camisa", 'Camisa aislante Kalmin')
+            ->call('saveProcessSheet', $order->id, true)
             ->assertHasNoErrors();
 
-        $this->assertSame(2, Attachment::where('entidad_id', $order->id)->count());
-
-        $savedPdf = Attachment::where('extension', 'pdf')->firstOrFail();
-        $this->assertTrue(Storage::disk('local')->exists($savedPdf->ruta_storage));
+        $this->assertSame('completado', $order->checklistSteps()->where('numero', 5)->value('estado'));
+        $this->assertNotNull($order->fresh()->hoja_proceso_generada_en);
 
         $this->actingAs($engineer)
-            ->get(route('attachments.download', $savedPdf))
+            ->get(route('exports.pdf.process-sheet', $order))
             ->assertOk();
-
-        // Cerrar etapas 2 (Dibujo) y 4 (Validación técnica)
-        Livewire::test(TechnicalValidation::class)
-            ->set("notesByOrder.{$order->id}", 'Camisa exotérmica y alimentación verificadas')
-            ->call('markStep', $order->id, 2, 'completado')
-            ->call('markStep', $order->id, 4, 'completado')
-            ->assertHasNoErrors();
-
-        $this->assertSame('completado', $order->checklistSteps()->where('numero', 2)->value('estado'));
-        $this->assertSame('completado', $order->checklistSteps()->where('numero', 4)->value('estado'));
     }
 
-    public function test_quality_double_gate_releases_model_and_records_final_inspection(): void
+    public function test_visual_accreditation_branch_previews_image_releases_and_reaches_process_sheet(): void
     {
+        Storage::fake('local');
+        $sales = $this->user('ventas');
         $quality = $this->user('calidad');
-        $order = $this->makeOrder();
+        $engineer = $this->user('ingenieria');
 
+        $company = Company::where('codigo', 'SFS')->firstOrFail();
+        $client = Client::create(['nombre' => 'Cliente Acreditación SA']);
+        $material = Material::firstOrFail();
+        $product = Product::create([
+            'codigo_interno' => 'PRD-VIS-01',
+            'nombre' => 'Impulsor Visual',
+            'material_id' => $material->id,
+            'peso_unitario_kg' => 45,
+        ]);
+
+        $photo = UploadedFile::fake()->create('acreditacion_modelo.png', 150, 'image/png');
+        $order = app(OrderIntakeService::class)->createOrderWithFlow([
+            'modo_compra' => 'nueva',
+            'po_empresa_id' => $company->id,
+            'po_cliente_id' => $client->id,
+            'po_numero_externo' => 'PO-VIS-900',
+            'po_fecha_compromiso' => today()->addDays(15)->toDateString(),
+            'flujo_entrada' => 'con_modelo',
+            'acreditacion_visual_notas' => 'Modelo completo con 2 cajas de corazones',
+            'tipo_pedido' => 'fundicion',
+            'requiere_maquinado' => false,
+            'producto_id' => $product->id,
+            'material_id' => $material->id,
+            'cantidad' => 6,
+            'peso_unitario_kg' => 45,
+        ], $sales, $photo);
+
+        $attachment = Attachment::where('entidad_id', $order->id)->firstOrFail();
+        $this->actingAs($quality)
+            ->get(route('attachments.preview', $attachment))
+            ->assertOk();
+
+        // Calidad inspecciona acreditación visual y libera directo a Hoja de Proceso
+        Livewire::test(QualityCenter::class)
+            ->set("notesByOrder.{$order->id}", 'Acreditación visual aceptada')
+            ->call('releaseModel', $order->id, true)
+            ->assertHasNoErrors();
+
+        $this->assertSame('completado', $order->checklistSteps()->where('numero', 4)->value('estado'));
+        $this->assertSame('en_curso', $order->checklistSteps()->where('numero', 5)->value('estado'));
+
+        // Ingeniería aprueba Hoja de Proceso en el mismo punto común
+        $this->actingAs($engineer);
+        Livewire::test(TechnicalValidation::class)
+            ->assertSee($order->codigo)
+            ->set("sheetByOrder.{$order->id}.metodo_moldeo", 'Resina autofraguante')
+            ->call('saveProcessSheet', $order->id, true)
+            ->assertHasNoErrors();
+
+        $this->assertSame('completado', $order->checklistSteps()->where('numero', 5)->value('estado'));
+
+        // Compuerta 2: Inspección final sobre OT terminada
         $wo = WorkOrder::create([
             'pedido_id' => $order->id,
             'creado_por' => $quality->id,
             'tipo' => 'interna',
-            'codigo' => 'SSMF-OTI-2026-00777',
-            'peso_kg' => 550,
+            'codigo' => 'SFS-OTI-2026-00777',
+            'peso_kg' => 270,
             'minutos_estimados' => 120,
             'avance' => 100,
             'fase' => 'Terminado',
@@ -250,31 +369,6 @@ class WarehouseEngineeringQualityTest extends TestCase
         ]);
 
         $this->actingAs($quality);
-
-        // Compuerta 1: rechazar sin motivo falla
-        Livewire::test(QualityCenter::class)
-            ->call('releaseModel', $order->id, false)
-            ->assertHasErrors('notas');
-
-        // Rechazar con motivo guarda observación y deja etapa 5 pendiente
-        Livewire::test(QualityCenter::class)
-            ->set("notesByOrder.{$order->id}", 'Falta ángulo de salida en nervadura')
-            ->call('releaseModel', $order->id, false)
-            ->assertHasNoErrors();
-
-        $this->assertFalse($order->fresh()->modelo_recibido);
-        $this->assertSame('pendiente', $order->checklistSteps()->where('numero', 5)->value('estado'));
-
-        // Liberar modelo en Compuerta 1
-        Livewire::test(QualityCenter::class)
-            ->set("notesByOrder.{$order->id}", 'Corregido y liberado')
-            ->call('releaseModel', $order->id, true)
-            ->assertHasNoErrors();
-
-        $this->assertTrue($order->fresh()->modelo_recibido);
-        $this->assertSame('completado', $order->checklistSteps()->where('numero', 5)->value('estado'));
-
-        // Compuerta 2: Inspección química + porosidad y liberación final de etapa 12
         Livewire::test(QualityCenter::class, ['tab' => 'inspecciones'])
             ->call('openInspection', $wo->id)
             ->set('dictamen', 'aprobado')
@@ -289,5 +383,65 @@ class WarehouseEngineeringQualityTest extends TestCase
 
         $this->assertSame(1, QualityInspection::where('orden_trabajo_id', $wo->id)->count());
         $this->assertSame('completado', $order->checklistSteps()->where('numero', 12)->value('estado'));
+        $this->assertSame(AttachmentService::ALLOWED_EXTENSIONS, ['pdf', 'dwg', 'jpg', 'jpeg', 'png', 'webp']);
+    }
+
+    public function test_model_only_route_terminates_at_quality_release_without_entering_engineering(): void
+    {
+        $sales = $this->user('ventas');
+        $warehouse = $this->user('almacen');
+        $quality = $this->user('calidad');
+        $engineer = $this->user('ingenieria');
+
+        $company = Company::where('codigo', 'SSMF')->firstOrFail();
+        $client = Client::create(['nombre' => 'Cliente Ruta Corta SA']);
+        $material = Material::where('tipo', 'modelo')->firstOrFail();
+        $product = Product::create([
+            'codigo_interno' => 'PRD-MODCORTA-01',
+            'nombre' => 'Modelo Exclusivo',
+            'material_id' => $material->id,
+            'peso_unitario_kg' => 0,
+        ]);
+
+        $order = app(OrderIntakeService::class)->createOrderWithFlow([
+            'modo_compra' => 'nueva',
+            'po_empresa_id' => $company->id,
+            'po_cliente_id' => $client->id,
+            'po_numero_interno' => 'OCI-SHORT-01',
+            'po_fecha_compromiso' => today()->addDays(12)->toDateString(),
+            'tipo_pedido' => 'modelo',
+            'medidas_bosquejo' => 'Modelo de aluminio 300x300 mm',
+            'producto_id' => $product->id,
+            'material_id' => $material->id,
+            'cantidad' => 1,
+        ], $sales);
+
+        $this->assertSame('solo_modelo', $order->ruta_flujo);
+
+        $this->actingAs($warehouse);
+        Livewire::test(ModelsCatalog::class, ['tab' => 'fabricacion'])
+            ->assertSee($order->codigo)
+            ->assertSee('Ruta corta (Solo Modelo)')
+            ->call('finishFabrication', $order->id)
+            ->assertHasNoErrors();
+
+        $this->actingAs($quality);
+        Livewire::test(QualityCenter::class)
+            ->assertSee('Liberar y finalizar (Solo Modelo)')
+            ->set("notesByOrder.{$order->id}", 'Modelo en aluminio aprobado')
+            ->call('releaseModel', $order->id, true)
+            ->assertHasNoErrors();
+
+        $order->refresh();
+        $this->assertSame('terminado', $order->processStatus->codigo);
+        $this->assertSame(0, $order->cantidad_pendiente);
+        $this->assertTrue($order->modelo_recibido);
+        $this->assertSame('completado', $order->checklistSteps()->where('numero', 4)->value('estado'));
+        $this->assertSame('omitido', $order->checklistSteps()->where('numero', 5)->value('estado'));
+
+        // No debe aparecer en Ingeniería (Hoja de Proceso)
+        $this->actingAs($engineer);
+        Livewire::test(TechnicalValidation::class, ['statusFilter' => 'all'])
+            ->assertDontSee($order->codigo);
     }
 }

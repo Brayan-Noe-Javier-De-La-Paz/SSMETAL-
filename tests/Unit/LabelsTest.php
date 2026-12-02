@@ -33,11 +33,17 @@ class LabelsTest extends TestCase
         $this->assertSame('ok', Labels::badge('furnace_status', 'disponible'));
         $this->assertSame('warn', Labels::badge('furnace_status', 'mantenimiento'));
         $this->assertSame('bad', Labels::badge('verdict', 'rechazado'));
+        $this->assertSame('bad', Labels::badge('car_status', 'abierto'));
+        $this->assertSame('warn', Labels::badge('car_status', 'atendido'));
+        $this->assertSame('ok', Labels::badge('car_status', 'cerrado'));
         $this->assertSame('neutral', Labels::badge('profile', 'operador'));
     }
 
     public function test_options_are_ready_for_selects(): void
     {
         $this->assertSame(['disponible', 'en_proceso', 'mantenimiento'], array_keys(Labels::options('furnace_status')));
+        $this->assertArrayHasKey('dibujo_bosquejo', Labels::options('attachment_category'));
+        $this->assertArrayHasKey('acreditacion_visual', Labels::options('attachment_category'));
+        $this->assertArrayHasKey('hoja_proceso', Labels::options('attachment_category'));
     }
 }

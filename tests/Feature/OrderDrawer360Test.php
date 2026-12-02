@@ -161,9 +161,8 @@ class OrderDrawer360Test extends TestCase
         $checklist = app(ChecklistService::class);
         $checklist->ensureForOrder($order);
         $checklist->updateStep($order->id, 1, 'completado', $master);
-        $checklist->updateStep($order->id, 2, 'completado', $eng);
+        $checklist->updateStep($order->id, 2, 'completado', $master);
         $checklist->updateStep($order->id, 3, 'completado', $master);
-        $checklist->updateStep($order->id, 4, 'completado', $eng);
 
         app(AttachmentService::class)->store(
             UploadedFile::fake()->create('plano_360.pdf', 120, 'application/pdf'),
@@ -190,7 +189,7 @@ class OrderDrawer360Test extends TestCase
             ->call('executeNextAction')
             ->assertHasNoErrors();
 
-        $this->assertSame('completado', $order->checklistSteps()->where('numero', 5)->value('estado'));
+        $this->assertSame('completado', $order->checklistSteps()->where('numero', 4)->value('estado'));
 
         // Verificar disparadores en Backlog, Producción hoy y Reportes
         $this->actingAs($master);

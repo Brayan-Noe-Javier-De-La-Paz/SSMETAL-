@@ -126,4 +126,15 @@ class UiComponentsTest extends TestCase
         $this->assertStringContainsString('x-transition:enter', $modal);
         $this->assertStringContainsString('translate-x-full', $drawer);
     }
+
+    public function test_dropzone_renders_empty_state_and_accepts_wire_model(): void
+    {
+        $html = Blade::render('<x-ui.dropzone name="evidencia_archivo" label="Dibujo o bosquejo" wire-model="evidencia_archivo" accept=".pdf,.dwg,.jpg" required />');
+
+        $this->assertStringContainsString('Dibujo o bosquejo', $html);
+        $this->assertStringContainsString('wire:model="evidencia_archivo"', $html);
+        $this->assertStringContainsString('.pdf,.PDF,.dwg,.DWG,.jpg,.JPG', $html);
+        $this->assertStringContainsString('livewire-upload-error', $html);
+        $this->assertStringContainsString('Arrastra tu archivo aquí', $html);
+    }
 }
