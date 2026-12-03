@@ -16,6 +16,7 @@ use App\Models\QualityInspection;
 use App\Models\User;
 use App\Models\WarehouseModel;
 use App\Models\WorkOrder;
+use App\Services\Catalogs\QuickCatalogService;
 use App\Services\Melting\MeltPlannerService;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
@@ -210,13 +211,58 @@ class ReportsAndAdminTest extends TestCase
         $this->actingAs($admin);
         Livewire::test(AuditLogViewer::class)
             ->assertSee('fusion.excepcion_confirmada')
+            ->assertSee('Excepción de fusión confirmada')
             ->assertSee('usuario.guardado')
+            ->assertSee('Usuario guardado')
+            ->assertSee('Urgencia')
             ->set('entity', 'fusiones')
             ->assertSee('fusion.excepcion_confirmada')
             ->assertDontSee('usuario.guardado')
             ->call('clearFilters')
+            ->set('search', 'Urgencia')
+            ->assertSee('fusion.excepcion_confirmada')
+            ->assertDontSee('usuario.guardado')
             ->set('search', 'usuario.guardado')
             ->assertSee('usuario.guardado')
             ->assertDontSee('fusion.excepcion_confirmada');
+    }
+
+    public function test_audit_log_viewer_paginates_and_shows_readable_catalog_details(): void
+    {
+        $admin = $this->user('master');
+
+        app(QuickCatalogService::class)->createLevel([
+            'nivel' => 1,
+            'nombre' => 'Pieza ligera',
+        ], $admin);
+
+        $latest = AuditLog::query()->latest('id')->firstOrFail();
+        $this->assertSame('catalogo.guardado', $latest->accion);
+        $this->assertSame('levels', $latest->entidad);
+        $this->assertSame('Nivel 1', $latest->detalles['nivel'] ?? null);
+        $this->assertSame('Pieza ligera', $latest->detalles['nombre'] ?? null);
+
+        for ($i = 1; $i <= 11; $i++) {
+            AuditLog::create([
+                'usuario_id' => $admin->id,
+                'accion' => 'pedido.actualizado',
+                'entidad' => 'pedidos',
+                'entidad_id' => $i,
+                'detalles' => ['codigo' => "SFS-PF-2026-000{$i}"],
+            ]);
+        }
+
+        $this->actingAs($admin);
+        Livewire::test(AuditLogViewer::class)
+            ->set('perPage', 10)
+            ->assertSee('Pedido actualizado')
+            ->assertSeeText('Mostrando 1–10 de 12 registros')
+            ->assertSeeText('Página 1 de 2')
+            ->call('gotoPage', 2)
+            ->assertSee('Catálogo actualizado')
+            ->assertSee('Niveles de fundición')
+            ->assertSee('Pieza ligera')
+            ->assertSeeText('Mostrando 11–12 de 12 registros')
+            ->assertSeeText('Página 2 de 2');
     }
 }
