@@ -166,5 +166,70 @@ class SalesIntakeAttachmentsTest extends TestCase
 
         $this->assertSame('dwg', Attachment::where('nombre_original', 'pieza_molde.DWG')->value('extension'));
     }
+
+    public function test_submit_button_stays_disabled_until_required_fields_or_valid_exception_are_complete(): void
+    {
+        Storage::fake('local');
+        $sales = $this->user('ventas');
+        $company = Company::where('codigo', 'SSMF')->firstOrFail();
+        $client = Client::create(['nombre' => 'Cliente Bloqueo Botón SA']);
+        $castingMat = Material::where('tipo', 'fundicion')->firstOrFail();
+        $modelMat = Material::where('tipo', 'modelo')->firstOrFail();
+        $product = Product::create([
+            'codigo_interno' => 'P-LOCK-01',
+            'nombre' => 'Tapa Bloqueo',
+            'material_id' => $castingMat->id,
+            'peso_unitario_kg' => 25,
+        ]);
+
+        $this->actingAs($sales);
+
+        // Vacío -> bloqueado
+        $component = Livewire::test(SalesOrderIntake::class)
+            ->assertViewHas('canSubmit', false)
+            ->assertSee('Falta completar:');
+
+        // Fundición completa excepto evidencia -> sigue bloqueado
+        $component
+            ->set('po_empresa_id', (string) $company->id)
+            ->set('po_cliente_id', (string) $client->id)
+            ->set('po_numero_interno', 'OCI-LOCK-01')
+            ->set('po_fecha_compromiso', today()->addDays(10)->toDateString())
+            ->call('selectOrderType', 'fundicion')
+            ->set('flujo_entrada', 'con_modelo')
+            ->call('selectMachining', false)
+            ->set('producto_id', (string) $product->id)
+            ->set('cantidad', '5')
+            ->assertViewHas('canSubmit', false)
+            ->set('confirmar_sin_evidencia', true)
+            ->set('motivo_excepcion_evidencia', 'abc')
+            ->assertViewHas('canSubmit', false)
+            ->set('motivo_excepcion_evidencia', 'Cliente manda foto hoy')
+            ->assertViewHas('canSubmit', true);
+
+        // Con archivo en lugar de excepción -> también desbloqueado
+        $photo = UploadedFile::fake()->create('modelo_ok.jpg', 80, 'image/jpeg');
+        $component
+            ->set('confirmar_sin_evidencia', false)
+            ->set('motivo_excepcion_evidencia', '')
+            ->assertViewHas('canSubmit', false)
+            ->set('evidencia_archivo', $photo)
+            ->assertViewHas('canSubmit', true);
+
+        // Solo Modelo con medidas (sin peso unitario ni maquinado) -> desbloqueado
+        Livewire::test(SalesOrderIntake::class)
+            ->set('po_empresa_id', (string) $company->id)
+            ->set('po_cliente_id', (string) $client->id)
+            ->set('po_numero_externo', 'EXT-LOCK-02')
+            ->set('po_fecha_compromiso', today()->addDays(12)->toDateString())
+            ->call('selectOrderType', 'modelo')
+            ->set('medidas_bosquejo', '300 x 200 mm')
+            ->set('producto_id', (string) $product->id)
+            ->set('material_id', (string) $modelMat->id)
+            ->set('cantidad', '1')
+            ->assertViewHas('canSubmit', true)
+            ->call('createOrder')
+            ->assertHasNoErrors();
+    }
 }
 
