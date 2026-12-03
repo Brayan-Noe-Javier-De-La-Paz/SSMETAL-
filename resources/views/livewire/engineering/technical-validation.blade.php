@@ -5,8 +5,8 @@
 <div class="space-y-5">
     <x-ui.page>
         <x-ui.page-header
-            title="Ingeniería · Hoja de Proceso"
-            eyebrow="02 · Almacén e Ingeniería"
+            title="Hoja de proceso"
+            eyebrow="02 · Modelos e Ingeniería"
             icon="view.engineering"
             subtitle="Ambas ramas (modelo fabricado o acreditación visual) convergen aquí tras la liberación de Calidad para generar la Hoja de Proceso"
             :help-steps="[

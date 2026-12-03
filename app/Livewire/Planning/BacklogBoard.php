@@ -21,7 +21,7 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 #[Layout('layouts.glass')]
-#[Title('Backlog general')]
+#[Title('Backlog de pedidos')]
 class BacklogBoard extends Component
 {
     use WithPagination;

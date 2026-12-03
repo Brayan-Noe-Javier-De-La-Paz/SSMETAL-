@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Proceso de fundición y modelos · SSMF · SFS')
+@section('title', 'Proceso de fundición · SSMF · SFS')
 
 @section('content')
     <x-ui.page>
         <x-ui.page-header
             eyebrow="03 · Producción"
-            title="Proceso de fundición y modelos"
+            title="Proceso de fundición"
             subtitle="Supervisa las órdenes activas y registra su avance sin ruido visual. Temperaturas de captura manual."
             icon="view.process"
             :help-steps="[
@@ -17,7 +17,7 @@
         >
             @if (auth()->user()->canOperate())
                 <x-ui.btn variant="primary" icon="action.add" :href="route('work-orders.create')">
-                    Alta de OT
+                    Nueva orden de trabajo
                 </x-ui.btn>
             @endif
         </x-ui.page-header>
@@ -140,7 +140,7 @@
                     </x-ui.card>
                 @empty
                     <x-ui.card variant="flat">
-                        <x-ui.empty title="No hay órdenes en proceso" hint="Asigna un pedido desde Alta de OT para comenzar." />
+                        <x-ui.empty title="No hay órdenes en proceso" hint="Asigna un pedido desde Nueva orden de trabajo para comenzar." />
                     </x-ui.card>
                 @endforelse
             </section>

@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Alta de orden de trabajo · SSMF · SFS')
+@section('title', 'Nueva orden de trabajo · SSMF · SFS')
 
 @section('content')
     <x-ui.page>
         <x-ui.page-header
-            eyebrow="01 · Planeación"
-            title="Alta de orden de trabajo"
+            eyebrow="03 · Producción"
+            title="Nueva orden de trabajo"
             subtitle="Genera la OTI o OTE con folio automático. Los hornos y días de vaciado se programan en el Armador de fusiones."
             icon="view.work_order_new"
             :help-steps="[

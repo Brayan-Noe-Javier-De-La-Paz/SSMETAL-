@@ -22,7 +22,7 @@ use Livewire\Component;
 use Livewire\WithFileUploads;
 
 #[Layout('layouts.glass')]
-#[Title('Ingeniería · Hoja de Proceso')]
+#[Title('Hoja de proceso')]
 class TechnicalValidation extends Component
 {
     use WithFileUploads;

@@ -15,7 +15,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 #[Layout('layouts.glass')]
-#[Title('Bandeja de Maquinados')]
+#[Title('Maquinados')]
 class MachiningQueue extends Component
 {
     #[Url(as: 'estado', except: 'open')]

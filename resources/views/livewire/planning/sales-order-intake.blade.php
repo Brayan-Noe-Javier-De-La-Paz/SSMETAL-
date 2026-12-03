@@ -1,7 +1,7 @@
 <div class="space-y-5">
     <x-ui.page>
         <x-ui.page-header
-            title="Ventas y Compras · Alta de Pedido"
+            title="Nuevo pedido"
             eyebrow="01 · Comercial y Planeación"
             icon="view.order_new"
             subtitle="Registra la orden de compra, el tipo de pedido, el modelo, el maquinado y el producto en un solo flujo"

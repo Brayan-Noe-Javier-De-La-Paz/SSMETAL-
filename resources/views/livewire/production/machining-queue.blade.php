@@ -6,8 +6,8 @@
 <div class="space-y-5">
     <x-ui.page>
         <x-ui.page-header
-            title="Bandeja de Maquinados"
-            eyebrow="03 · Producción · Etapa 11"
+            title="Maquinados"
+            eyebrow="03 · Producción"
             icon="view.machining"
             subtitle="Piezas marcadas para maquinado antes de su inspección final en Calidad"
             :help-steps="[

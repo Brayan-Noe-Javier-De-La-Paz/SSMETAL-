@@ -6,8 +6,8 @@
 <div class="space-y-5 min-w-0 w-full">
     <x-ui.page>
         <x-ui.page-header
-            title="Piso · Moldeo y Vaciado"
-            eyebrow="03 · Producción en piso"
+            title="Moldeo y Vaciado"
+            eyebrow="03 · Producción"
             icon="nav.molding"
             subtitle="Tacha con un toque cada pieza moldeada o vaciada según las fusiones programadas"
             :help-steps="[
@@ -21,7 +21,7 @@
             </x-ui.btn>
             @if ($canOperate)
                 <x-ui.btn variant="primary" icon="view.work_order_new" :href="route('work-orders.create')">
-                    Alta de OT
+                    Nueva orden de trabajo
                 </x-ui.btn>
             @endif
         </x-ui.page-header>

@@ -23,7 +23,7 @@
             </x-ui.btn>
             @if ($canOperate)
                 <x-ui.btn variant="primary" icon="view.work_order_new" :href="route('work-orders.create')">
-                    Alta de OT
+                    Nueva orden de trabajo
                 </x-ui.btn>
             @endif
         </x-ui.page-header>

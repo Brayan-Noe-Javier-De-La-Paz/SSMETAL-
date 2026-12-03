@@ -16,7 +16,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 #[Layout('layouts.glass')]
-#[Title('Piso · Moldeo y Vaciado')]
+#[Title('Moldeo y Vaciado')]
 class FloorBoard extends Component
 {
     #[Url(as: 'vista', except: 'moldeo')]

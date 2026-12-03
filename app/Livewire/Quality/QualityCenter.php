@@ -19,7 +19,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 #[Layout('layouts.glass')]
-#[Title('Calidad · Doble Compuerta')]
+#[Title('Control de calidad')]
 class QualityCenter extends Component
 {
     #[Url(as: 'compuerta', except: 'modelos')]

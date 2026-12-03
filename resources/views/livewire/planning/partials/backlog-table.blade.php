@@ -257,7 +257,7 @@
                                                     class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
                                                 >
                                                     <x-ui.icon name="action.create_work_order" size="sm" class="text-slate-400" />
-                                                    <span>Ir a Alta de OT</span>
+                                                    <span>Nueva orden de trabajo</span>
                                                 </a>
                                             @endif
                                         </div>

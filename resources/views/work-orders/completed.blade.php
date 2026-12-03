@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Órdenes de trabajo terminadas · SSMF · SFS')
+@section('title', 'Órdenes terminadas · SSMF · SFS')
 
 @section('content')
     <x-ui.page-header
-        eyebrow="Resultados de producción"
-        title="Órdenes de trabajo terminadas"
+        eyebrow="03 · Producción"
+        title="Órdenes terminadas"
         subtitle="Historial de coladas y modelos concluidos con tiempos de ejecución."
         icon="view.completed"
     >

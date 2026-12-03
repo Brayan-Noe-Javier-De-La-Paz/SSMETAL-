@@ -5,8 +5,8 @@
 <div class="space-y-5 min-w-0 w-full">
     <x-ui.page>
         <x-ui.page-header
-            title="Backlog general"
-            eyebrow="01 · Planeación"
+            title="Backlog de pedidos"
+            eyebrow="01 · Comercial y Planeación"
             icon="view.orders"
             subtitle="Revisa qué pedidos faltan por producir, asigna su semana y mándalos a OT o fusión"
             :help-steps="[

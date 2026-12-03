@@ -5,7 +5,7 @@
 <div class="space-y-5">
     <x-ui.page>
         <x-ui.page-header
-            title="Calidad · Doble Compuerta"
+            title="Control de calidad"
             eyebrow="04 · Calidad y Reportes"
             icon="view.quality"
             subtitle="Libera modelos y acreditaciones visuales hacia Hoja de Proceso (Compuerta 1) o genera CAR; libera lotes finales (Compuerta 2)"

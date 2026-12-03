@@ -29,19 +29,10 @@
         ],
         [
             'step' => '01',
-            'title' => 'Planeación',
+            'title' => 'Comercial y Planeación',
             'items' => array_values(array_filter([
                 [
-                    'label' => 'Backlog',
-                    'route' => 'backlog',
-                    'href' => route('backlog'),
-                    'active' => request()->routeIs('backlog', 'orders.*'),
-                    'icon' => 'nav.orders',
-                    'count' => (int) ($counts['backlog'] ?? 0),
-                    'visible' => true,
-                ],
-                [
-                    'label' => 'Ventas / Alta pedido',
+                    'label' => 'Nuevo pedido',
                     'route' => 'sales.intake',
                     'href' => route('sales.intake'),
                     'active' => request()->routeIs('sales.*'),
@@ -50,19 +41,19 @@
                     'visible' => $user?->canManage() ?? false,
                 ],
                 [
-                    'label' => 'Alta de OT',
-                    'route' => 'work-orders.create',
-                    'href' => route('work-orders.create'),
-                    'active' => request()->routeIs('work-orders.create'),
-                    'icon' => 'view.work_order_new',
-                    'count' => 0,
-                    'visible' => $user?->canOperate() ?? false,
+                    'label' => 'Backlog de pedidos',
+                    'route' => 'backlog',
+                    'href' => route('backlog'),
+                    'active' => request()->routeIs('backlog', 'orders.*'),
+                    'icon' => 'nav.orders',
+                    'count' => (int) ($counts['backlog'] ?? 0),
+                    'visible' => true,
                 ],
             ], fn (array $item): bool => $item['visible'])),
         ],
         [
             'step' => '02',
-            'title' => 'Almacén e Ingeniería',
+            'title' => 'Modelos e Ingeniería',
             'items' => [
                 [
                     'label' => 'Almacén de modelos',
@@ -73,7 +64,7 @@
                     'count' => (int) ($counts['warehouse'] ?? 0),
                 ],
                 [
-                    'label' => 'Ingeniería · Hoja de proceso',
+                    'label' => 'Hoja de proceso',
                     'route' => 'engineering.index',
                     'href' => route('engineering.index'),
                     'active' => request()->routeIs('engineering.*'),
@@ -85,7 +76,16 @@
         [
             'step' => '03',
             'title' => 'Producción',
-            'items' => [
+            'items' => array_values(array_filter([
+                [
+                    'label' => 'Nueva orden de trabajo',
+                    'route' => 'work-orders.create',
+                    'href' => route('work-orders.create'),
+                    'active' => request()->routeIs('work-orders.create'),
+                    'icon' => 'view.work_order_new',
+                    'count' => 0,
+                    'visible' => $user?->canOperate() ?? false,
+                ],
                 [
                     'label' => 'Armador de fusiones',
                     'route' => 'melts.planner',
@@ -93,6 +93,7 @@
                     'active' => request()->routeIs('melts.*'),
                     'icon' => 'nav.melting_planner',
                     'count' => (int) ($counts['melts_today'] ?? 0),
+                    'visible' => true,
                 ],
                 [
                     'label' => 'Moldeo y Vaciado',
@@ -101,6 +102,7 @@
                     'active' => request()->routeIs('floor.*'),
                     'icon' => 'nav.molding',
                     'count' => 0,
+                    'visible' => true,
                 ],
                 [
                     'label' => 'Proceso de fundición',
@@ -109,6 +111,7 @@
                     'active' => request()->routeIs('process'),
                     'icon' => 'nav.furnaces',
                     'count' => (int) ($counts['process'] ?? 0),
+                    'visible' => true,
                 ],
                 [
                     'label' => 'Maquinados',
@@ -117,23 +120,25 @@
                     'active' => request()->routeIs('machining.*'),
                     'icon' => 'nav.machining',
                     'count' => (int) ($counts['machining'] ?? 0),
+                    'visible' => true,
                 ],
                 [
-                    'label' => 'OTs terminadas',
+                    'label' => 'Órdenes terminadas',
                     'route' => 'terminado',
                     'href' => route('terminado'),
                     'active' => request()->routeIs('terminado'),
                     'icon' => 'nav.completed',
                     'count' => 0,
+                    'visible' => true,
                 ],
-            ],
+            ], fn (array $item): bool => $item['visible'])),
         ],
         [
             'step' => '04',
             'title' => 'Calidad y Reportes',
             'items' => [
                 [
-                    'label' => 'Calidad',
+                    'label' => 'Control de calidad',
                     'route' => 'quality.center',
                     'href' => route('quality.center'),
                     'active' => request()->routeIs('quality.center'),

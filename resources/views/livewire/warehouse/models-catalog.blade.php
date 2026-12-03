@@ -6,8 +6,8 @@
 <div class="space-y-5">
     <x-ui.page>
         <x-ui.page-header
-            title="Almacén de modelos y Logística"
-            eyebrow="02 · Almacén e Ingeniería"
+            title="Almacén de modelos"
+            eyebrow="02 · Modelos e Ingeniería"
             icon="view.warehouse"
             subtitle="Gestiona fabricación de modelos y CARs (Etapa 2), resguardo físico (Etapa 3) y embarques (Etapa 13)"
             :help-steps="[
