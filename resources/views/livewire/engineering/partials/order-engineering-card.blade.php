@@ -113,7 +113,7 @@
                 @enderror
                 <x-ui.field name="archivoNotas" label="Nota del plano (opcional)" wire:model.blur="archivoNotas" />
                 <div class="flex justify-end">
-                    <x-ui.btn size="sm" variant="primary" icon="action.upload_file" wire:click="uploadAttachment" wire:loading.attr="disabled">
+                    <x-ui.btn size="sm" variant="primary" icon="action.upload_file" wire:click="uploadAttachment" wire:loading.attr="disabled" :disabled="! $archivo">
                         Subir documento
                     </x-ui.btn>
                 </div>

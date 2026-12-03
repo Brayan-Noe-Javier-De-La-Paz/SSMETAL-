@@ -103,7 +103,7 @@
                             </div>
 
                             @if ($openCar)
-                                <input type="text" wire:model.blur="carSolutionByOrder.{{ $order->id }}"
+                                <input type="text" wire:model.live.debounce.250ms="carSolutionByOrder.{{ $order->id }}"
                                     placeholder="Acción correctiva aplicada para cerrar CAR (obligatorio)…"
                                     class="{{ Presets::cls('field.control') }} text-sm" />
                             @endif
@@ -112,13 +112,18 @@
                                 placeholder="Notas de fabricación (opcional)…"
                                 class="{{ Presets::cls('field.control') }} text-sm" />
 
+                            @php
+                                $canFinishFab = ! $openCar || trim((string) ($carSolutionByOrder[$order->id] ?? '')) !== '';
+                            @endphp
+
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <x-ui.btn size="sm" variant="ghost" icon="misc.rules"
                                     x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })">
                                     Ver ficha 360°
                                 </x-ui.btn>
                                 <x-ui.btn size="sm" variant="primary" icon="action.check_off"
-                                    wire:click="finishFabrication({{ $order->id }})">
+                                    wire:click="finishFabrication({{ $order->id }})"
+                                    :disabled="! $canFinishFab">
                                     {{ $openCar ? 'CAR atendido · Reenviar a Calidad' : 'Enviar a Liberación de Calidad' }}
                                 </x-ui.btn>
                             </div>

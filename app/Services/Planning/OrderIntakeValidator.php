@@ -211,5 +211,114 @@ class OrderIntakeValidator
 
         return $trimmed !== '' ? $trimmed : null;
     }
+
+    /**
+     * Lista legible de requisitos obligatorios faltantes para habilitar el botón de alta.
+     *
+     * @param  array<string, mixed>  $state
+     * @return array<int, string>
+     */
+    public function missingRequiredFields(array $state, bool $hasEvidenceFile): array
+    {
+        $missing = $this->missingPurchaseFields($state);
+
+        $kind = (string) ($state['tipo_pedido'] ?? '');
+        if (! in_array($kind, ['fundicion', 'modelo'], true)) {
+            $missing[] = 'Tipo de pedido';
+        }
+
+        foreach ($this->missingModelAndItemFields($state, $kind, $hasEvidenceFile) as $item) {
+            $missing[] = $item;
+        }
+
+        return $missing;
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     * @return array<int, string>
+     */
+    private function missingPurchaseFields(array $state): array
+    {
+        if (($state['modo_compra'] ?? 'nueva') === 'existente') {
+            return is_numeric($state['orden_compra_id'] ?? null) ? [] : ['Orden de compra existente'];
+        }
+
+        $missing = [];
+        if (! is_numeric($state['po_empresa_id'] ?? null)) {
+            $missing[] = 'Empresa';
+        }
+        if (! is_numeric($state['po_cliente_id'] ?? null)) {
+            $missing[] = 'Cliente';
+        }
+        if ($this->nullableTrim($state['po_numero_interno'] ?? null) === null
+            && $this->nullableTrim($state['po_numero_externo'] ?? null) === null) {
+            $missing[] = 'Número de compra (interno o del cliente)';
+        }
+
+        $buyDate = $this->nullableTrim($state['po_fecha_compra'] ?? null);
+        $commitDate = $this->nullableTrim($state['po_fecha_compromiso'] ?? null);
+        if ($commitDate === null) {
+            $missing[] = 'Fecha compromiso';
+        } elseif ($buyDate !== null && $commitDate < $buyDate) {
+            $missing[] = 'Fecha compromiso válida';
+        }
+
+        return $missing;
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     * @return array<int, string>
+     */
+    private function missingModelAndItemFields(array $state, string $kind, bool $hasEvidenceFile): array
+    {
+        $missing = [];
+        $flow = (string) ($state['flujo_entrada'] ?? '');
+
+        if ($kind === 'fundicion' && ! in_array($flow, ['sin_modelo', 'con_modelo'], true)) {
+            $missing[] = 'Si requiere fabricar modelo';
+        }
+
+        $effectiveFlow = $kind === 'modelo' ? 'sin_modelo' : $flow;
+        if (in_array($effectiveFlow, ['sin_modelo', 'con_modelo'], true)) {
+            $hasMeasures = $this->nullableTrim($state['medidas_bosquejo'] ?? null) !== null;
+            $hasEvidence = $effectiveFlow === 'sin_modelo' ? ($hasEvidenceFile || $hasMeasures) : $hasEvidenceFile;
+            $exceptionReason = $this->nullableTrim($state['motivo_excepcion_evidencia'] ?? null);
+            $hasValidException = ! empty($state['confirmar_sin_evidencia'])
+                && $exceptionReason !== null
+                && mb_strlen($exceptionReason) >= 5;
+
+            if (! $hasEvidence && ! $hasValidException) {
+                $missing[] = ! empty($state['confirmar_sin_evidencia'])
+                    ? 'Motivo para continuar sin archivo (mín. 5 caracteres)'
+                    : ($effectiveFlow === 'sin_modelo'
+                        ? 'Plano o medidas (o marcar continuar sin plano)'
+                        : 'Foto del modelo físico (o marcar continuar sin foto)');
+            }
+        }
+
+        if ($kind === 'fundicion' && ($state['requiere_maquinado'] ?? null) === null) {
+            $missing[] = 'Si requiere maquinado';
+        }
+        if (! is_numeric($state['producto_id'] ?? null)) {
+            $missing[] = 'Producto';
+        }
+        if (! is_numeric($state['material_id'] ?? null)) {
+            $missing[] = 'Material';
+        }
+        $qty = $state['cantidad'] ?? null;
+        if (! is_numeric($qty) || (int) $qty < 1) {
+            $missing[] = 'Cantidad';
+        }
+        if ($kind === 'fundicion') {
+            $unitKg = $state['peso_unitario_kg'] ?? null;
+            if (! is_numeric($unitKg) || (float) $unitKg <= 0) {
+                $missing[] = 'Peso unitario (kg)';
+            }
+        }
+
+        return $missing;
+    }
 }
 

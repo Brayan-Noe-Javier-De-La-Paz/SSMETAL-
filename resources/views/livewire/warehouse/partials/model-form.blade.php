@@ -1,5 +1,10 @@
 @php
     use App\Support\Ui\Presets;
+
+    $canSaveModel = trim((string) $codigo_interno) !== ''
+        && trim((string) $nombre) !== ''
+        && trim((string) $propiedad) !== ''
+        && trim((string) $estado) !== '';
 @endphp
 
 <x-ui.card
@@ -17,8 +22,8 @@
     @endif
 
     <div class="grid gap-3 sm:grid-cols-2">
-        <x-ui.field name="codigo_interno" label="Código interno" wire:model.blur="codigo_interno" placeholder="Ej. MOD-2026-001" required />
-        <x-ui.field name="nombre" label="Nombre del modelo" wire:model.blur="nombre" placeholder="Ej. Vaso verde código 2020" required />
+        <x-ui.field name="codigo_interno" label="Código interno" wire:model.live.debounce.250ms="codigo_interno" placeholder="Ej. MOD-2026-001" required />
+        <x-ui.field name="nombre" label="Nombre del modelo" wire:model.live.debounce.250ms="nombre" placeholder="Ej. Vaso verde código 2020" required />
         <x-ui.field name="cliente_id" label="Cliente (opcional)" :options="$clients" wire:model.live="cliente_id" />
         <x-ui.field name="producto_id" label="Producto catálogo (opcional)" :options="$products" wire:model.live="producto_id" />
 
@@ -66,9 +71,12 @@
         @if ($editingId)
             <x-ui.btn variant="ghost" wire:click="resetModelForm">Cancelar</x-ui.btn>
         @endif
-        <x-ui.btn variant="primary" icon="action.save" wire:click="saveModel" wire:loading.attr="disabled">
+        <x-ui.btn variant="primary" icon="action.save" wire:click="saveModel" wire:loading.attr="disabled" :disabled="! $canSaveModel">
             {{ $editingId ? 'Actualizar modelo' : 'Guardar modelo' }}
         </x-ui.btn>
     </div>
+    @if (! $canSaveModel)
+        <p class="text-xs text-slate-400 text-right">Completa código interno, nombre, propiedad y estado actual para guardar.</p>
+    @endif
 </x-ui.card>
 

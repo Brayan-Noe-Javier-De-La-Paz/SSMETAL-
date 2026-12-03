@@ -41,7 +41,7 @@
             <x-ui.field
                 name="po_numero_interno"
                 label="Número de compra interno"
-                wire:model.blur="po_numero_interno"
+                wire:model.live.debounce.250ms="po_numero_interno"
                 placeholder="Ej. OCI-2026-100"
                 help="Folio interno de la planta (ej. OCI-2026-100)"
                 autocomplete="off"
@@ -49,7 +49,7 @@
             <x-ui.field
                 name="po_numero_externo"
                 label="Número de compra exterior (Cliente)"
-                wire:model.blur="po_numero_externo"
+                wire:model.live.debounce.250ms="po_numero_externo"
                 placeholder="Ej. PO-45009"
                 help="Número de orden de compra que proporciona el cliente (ej. PO-45009)"
                 autocomplete="off"
@@ -58,7 +58,7 @@
                 name="po_fecha_compra"
                 label="Fecha de compra"
                 type="date"
-                wire:model.blur="po_fecha_compra"
+                wire:model.live="po_fecha_compra"
                 help="Fecha en que se recibió la orden de compra"
                 autocomplete="off"
             />
@@ -66,7 +66,7 @@
                 name="po_fecha_compromiso"
                 label="Fecha compromiso"
                 type="date"
-                wire:model.blur="po_fecha_compromiso"
+                wire:model.live="po_fecha_compromiso"
                 help="Fecha acordada de entrega; define la prioridad en Backlog"
                 autocomplete="off"
                 required

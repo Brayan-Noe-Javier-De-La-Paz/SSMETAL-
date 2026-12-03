@@ -24,8 +24,21 @@
             @endif
         </div>
 
-        <x-ui.btn variant="primary" icon="action.save" wire:click="createOrder" wire:loading.attr="disabled">
-            Crear pedido
-        </x-ui.btn>
+        <div class="flex flex-col items-end gap-1.5">
+            <x-ui.btn
+                variant="primary"
+                icon="action.save"
+                wire:click="createOrder"
+                wire:loading.attr="disabled"
+                :disabled="! $canSubmit"
+            >
+                Crear pedido
+            </x-ui.btn>
+            @if (! $canSubmit && $missingFields !== [])
+                <p class="text-xs text-slate-400 text-right">
+                    Falta completar: {{ implode(', ', array_slice($missingFields, 0, 4)) }}{{ count($missingFields) > 4 ? '…' : '' }}
+                </p>
+            @endif
+        </div>
     </div>
 </div>

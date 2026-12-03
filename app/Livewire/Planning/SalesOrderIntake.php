@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\WarehouseModel;
 use App\Services\Engineering\AttachmentService;
 use App\Services\Planning\OrderIntakeService;
+use App\Services\Planning\OrderIntakeValidator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -22,7 +23,7 @@ use Livewire\Component;
 use Livewire\WithFileUploads;
 
 #[Layout('layouts.glass')]
-#[Title('Ventas y Compras · Alta de Pedido')]
+#[Title('Nuevo pedido')]
 class SalesOrderIntake extends Component
 {
     use WithFileUploads;
@@ -186,6 +187,28 @@ class SalesOrderIntake extends Component
         abort_unless($this->currentUser()?->canManage(), 403);
         $this->modelSearch = '';
         $this->modelLimit = 10;
+    }
+
+    public function updatedProductoId(string $value): void
+    {
+        if (! is_numeric($value)) {
+            $this->peso_unitario_kg = '';
+            if ($this->tipo_pedido !== 'modelo') {
+                $this->material_id = '';
+            }
+
+            return;
+        }
+
+        $product = Product::query()->find((int) $value);
+        if (! $product) {
+            return;
+        }
+
+        if ($this->tipo_pedido !== 'modelo') {
+            $this->material_id = $product->material_id ? (string) $product->material_id : '';
+            $this->peso_unitario_kg = $product->peso_unitario_kg !== null ? (string) $product->peso_unitario_kg : '';
+        }
     }
 
     public function selectWarehouseModel(int $id): void
@@ -356,6 +379,27 @@ class SalesOrderIntake extends Component
             ? WarehouseModel::query()->find((int) $this->modelo_almacen_id, ['id', 'codigo_interno', 'nombre', 'zona', 'estante', 'repisa'])
             : null;
 
+        $missingFields = app(OrderIntakeValidator::class)->missingRequiredFields([
+            'modo_compra' => $this->poMode,
+            'po_empresa_id' => $this->po_empresa_id,
+            'po_cliente_id' => $this->po_cliente_id,
+            'po_numero_interno' => $this->po_numero_interno,
+            'po_numero_externo' => $this->po_numero_externo,
+            'po_fecha_compra' => $this->po_fecha_compra,
+            'po_fecha_compromiso' => $this->po_fecha_compromiso,
+            'orden_compra_id' => $this->orden_compra_id,
+            'tipo_pedido' => $this->tipo_pedido,
+            'flujo_entrada' => $this->flujo_entrada,
+            'medidas_bosquejo' => $this->medidas_bosquejo,
+            'confirmar_sin_evidencia' => $this->confirmar_sin_evidencia,
+            'motivo_excepcion_evidencia' => $this->motivo_excepcion_evidencia,
+            'requiere_maquinado' => $this->requiere_maquinado,
+            'producto_id' => $this->producto_id,
+            'material_id' => $this->material_id,
+            'cantidad' => $this->cantidad,
+            'peso_unitario_kg' => $this->peso_unitario_kg,
+        ], $this->evidencia_archivo instanceof UploadedFile);
+
         return view('livewire.planning.sales-order-intake', [
             'companies' => Company::query()->orderBy('codigo')->pluck('nombre', 'id')->all(),
             'clients' => Client::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
@@ -368,6 +412,8 @@ class SalesOrderIntake extends Component
             'warehouseModelsTotal' => $warehouseModelsTotal,
             'hasActiveClient' => $activeClientId !== null,
             'selectedWarehouseModel' => $selectedWarehouseModel,
+            'missingFields' => $missingFields,
+            'canSubmit' => $missingFields === [],
         ]);
     }
 

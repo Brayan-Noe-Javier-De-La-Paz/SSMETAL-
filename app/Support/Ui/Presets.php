@@ -34,7 +34,7 @@ final class Presets
             'title' => 'mb-4 flex min-w-0 items-center gap-2.5 text-h3',
         ],
         'btn' => [
-            'base' => 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl font-medium whitespace-nowrap select-none cursor-pointer transition duration-150 ease-out active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100 floor:min-h-12',
+            'base' => 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl font-medium whitespace-nowrap select-none cursor-pointer transition duration-150 ease-out active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400 disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none disabled:saturate-50 motion-reduce:transition-none motion-reduce:active:scale-100 floor:min-h-12',
             'primary' => 'bg-linear-135 from-ember-600 to-fire-700 text-slate-50 font-semibold shadow-glow hover:from-ember-500 hover:to-fire-600 active:brightness-95',
             'secondary' => 'border border-ember-400/35 bg-ember-500/12 text-ember-400 font-semibold hover:bg-ember-500/20 hover:border-ember-400/55 active:brightness-95',
             'ghost' => 'glass-1 text-slate-100 hover:bg-white/12 hover:border-white/20',

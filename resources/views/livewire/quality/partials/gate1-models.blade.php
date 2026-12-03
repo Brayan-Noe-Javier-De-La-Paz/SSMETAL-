@@ -125,10 +125,13 @@
                     @endif
 
                     @if ($canInspect)
+                        @php
+                            $canRejectCar = trim((string) ($notesByOrder[$order->id] ?? '')) !== '';
+                        @endphp
                         <div class="space-y-2 pt-2 border-t border-white/10">
                             <input
                                 type="text"
-                                wire:model.blur="notesByOrder.{{ $order->id }}"
+                                wire:model.live.debounce.250ms="notesByOrder.{{ $order->id }}"
                                 placeholder="Observaciones / motivo técnico (obligatorio para generar CAR)…"
                                 class="{{ Presets::cls('field.control') }} text-sm"
                             />
@@ -143,7 +146,7 @@
                                     Ver ficha 360°
                                 </x-ui.btn>
                                 <div class="flex flex-wrap gap-1.5">
-                                    <x-ui.btn size="sm" variant="danger" icon="state.car" wire:click="releaseModel({{ $order->id }}, false)">
+                                    <x-ui.btn size="sm" variant="danger" icon="state.car" wire:click="releaseModel({{ $order->id }}, false)" :disabled="! $canRejectCar">
                                         No liberar · Generar CAR
                                     </x-ui.btn>
                                     @if (! $released)

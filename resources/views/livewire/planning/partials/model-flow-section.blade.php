@@ -113,7 +113,7 @@
                     name="medidas_bosquejo"
                     label="Medidas y detalles de fabricación"
                     type="textarea"
-                    wire:model.blur="medidas_bosquejo"
+                    wire:model.live.debounce.250ms="medidas_bosquejo"
                     placeholder="Ej. Diámetro ext. 320 mm, barreno central 80 mm, altura total 145 mm, tolerancias…"
                     help="Indispensable si no adjuntas plano técnico."
                     autocomplete="off"
@@ -280,7 +280,7 @@
                     <x-ui.field
                         name="motivo_excepcion_evidencia"
                         :label="$effectiveFlow === 'sin_modelo' ? 'Motivo para continuar sin plano ni medidas' : 'Motivo para continuar sin foto del modelo'"
-                        wire:model.blur="motivo_excepcion_evidencia"
+                        wire:model.live.debounce.250ms="motivo_excepcion_evidencia"
                         placeholder="Ej. El cliente envía el plano mañana a primera hora…"
                         autocomplete="off"
                         required
