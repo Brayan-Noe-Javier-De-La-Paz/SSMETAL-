@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Support\AuditLogPresenter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
@@ -31,14 +32,19 @@ class AuditLogViewer extends Component
     #[Url(as: 'to', except: '')]
     public string $to = '';
 
+    #[Url(as: 'por_pagina', except: 25)]
+    public int $perPage = 25;
+
     public function mount(): void
     {
         abort_unless($this->currentUser()?->canManageUsers(), 403);
     }
 
-    public function updated(): void
+    public function updated(string $property): void
     {
-        $this->resetPage();
+        if (! str_starts_with($property, 'paginators')) {
+            $this->resetPage();
+        }
     }
 
     public function clearFilters(): void
@@ -51,8 +57,10 @@ class AuditLogViewer extends Component
     {
         abort_unless($this->currentUser()?->canManageUsers(), 403);
 
+        $perPage = in_array($this->perPage, [10, 25, 50, 100], true) ? $this->perPage : 25;
+
         $logs = AuditLog::query()
-            ->with('user:id,nombre,usuario')
+            ->with('user:id,nombre,usuario,perfil')
             ->when($this->entity !== '', fn (Builder $q) => $q->where('entidad', $this->entity))
             ->when($this->from !== '' && strtotime($this->from), fn (Builder $q) => $q->whereDate('creado_en', '>=', $this->from))
             ->when($this->to !== '' && strtotime($this->to), fn (Builder $q) => $q->whereDate('creado_en', '<=', $this->to))
@@ -61,22 +69,25 @@ class AuditLogViewer extends Component
                 $q->where(function (Builder $sub) use ($like): void {
                     $sub->where('accion', 'like', $like)
                         ->orWhere('entidad', 'like', $like)
+                        ->orWhere('detalles', 'like', $like)
                         ->orWhereHas('user', fn (Builder $u) => $u->where('nombre', 'like', $like)->orWhere('usuario', 'like', $like));
                 });
             })
             ->orderByDesc('id')
-            ->paginate(30);
+            ->paginate($perPage);
 
         $entities = AuditLog::query()
             ->select('entidad')
             ->distinct()
             ->orderBy('entidad')
-            ->pluck('entidad', 'entidad')
+            ->pluck('entidad')
+            ->mapWithKeys(static fn (string $entity): array => [$entity => AuditLogPresenter::entityLabel($entity)])
             ->all();
 
         return view('livewire.admin.audit-log-viewer', [
             'logs' => $logs,
             'entities' => $entities,
+            'perPageOptions' => [10 => '10 por página', 25 => '25 por página', 50 => '50 por página', 100 => '100 por página'],
             'hasFilters' => $this->search !== '' || $this->entity !== '' || $this->from !== '' || $this->to !== '',
         ]);
     }
