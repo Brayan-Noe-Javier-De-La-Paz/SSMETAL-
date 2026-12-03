@@ -5,8 +5,8 @@
     $panelClass = \App\Support\Ui\Presets::get('modal.panel') . ($maxWidth ? ' ' . $maxWidth : '');
 @endphp
 <div x-data="{ open: false }"
-    x-on:open-modal.window="if ($event.detail === '{{ $name }}' || $event.detail?.name === '{{ $name }}') open = true"
-    x-on:close-modal.window="if ($event.detail === '{{ $name }}' || $event.detail?.name === '{{ $name }}' || !$event.detail) open = false"
+    x-on:open-modal.window="if ($event.detail === '{{ $name }}' || $event.detail?.name === '{{ $name }}' || $event.detail?.[0] === '{{ $name }}') open = true"
+    x-on:close-modal.window="if ($event.detail === '{{ $name }}' || $event.detail?.name === '{{ $name }}' || $event.detail?.[0] === '{{ $name }}' || !$event.detail) open = false"
     x-on:keydown.escape.window="open = false"
     x-show="open"
     x-transition:enter="transition ease-out duration-200"

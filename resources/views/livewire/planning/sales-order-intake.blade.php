@@ -18,6 +18,17 @@
             </x-ui.btn>
         </x-ui.page-header>
 
+        @if ($clients === [] || $materials === [] || $products === [])
+            <x-ui.alert
+                variant="info"
+                title="Catálogo pendiente de captura"
+                actionLabel="Ir a Catálogos"
+                :actionHref="route('catalogs.index', 'clientes')"
+            >
+                Todavía faltan clientes, materiales o productos en el sistema. Puedes darlos de alta aquí mismo con los botones <strong>+ Nuevo</strong> sin salir de esta pantalla, o desde Catálogos.
+            </x-ui.alert>
+        @endif
+
         <x-ui.card title="Registro unificado de compra y pedido" icon="view.order_new" variant="raised">
             <form wire:submit.prevent="createOrder" autocomplete="off" class="space-y-6">
                 @include('livewire.planning.partials.purchase-section')
@@ -54,4 +65,6 @@
     </x-ui.page>
 
     @include('livewire.planning.partials.model-picker-modal')
+
+    <livewire:planning.quick-catalog-modal :key="'quick-catalog-modal'" />
 </div>

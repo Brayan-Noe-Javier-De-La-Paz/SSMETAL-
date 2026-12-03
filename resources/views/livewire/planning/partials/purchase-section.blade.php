@@ -37,7 +37,19 @@
     @if ($poMode === 'nueva')
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <x-ui.field name="po_empresa_id" label="Empresa" :options="$companies" wire:model.live="po_empresa_id" autocomplete="off" required />
-            <x-ui.field name="po_cliente_id" label="Cliente" :options="$clients" wire:model.live="po_cliente_id" autocomplete="off" required />
+            <div class="min-w-0 space-y-1.5">
+                <x-ui.field name="po_cliente_id" label="Cliente" :options="$clients" wire:model.live="po_cliente_id" autocomplete="off" required />
+                <div class="flex justify-start">
+                    <button
+                        type="button"
+                        wire:click="$dispatch('open-quick-catalog', { kind: 'client' })"
+                        class="inline-flex items-center gap-1 text-xs font-medium text-ember-400 hover:text-ember-300 cursor-pointer"
+                    >
+                        <x-ui.icon name="action.add" size="sm" />
+                        <span>Nuevo cliente</span>
+                    </button>
+                </div>
+            </div>
             <x-ui.field
                 name="po_numero_interno"
                 label="Número de compra interno"

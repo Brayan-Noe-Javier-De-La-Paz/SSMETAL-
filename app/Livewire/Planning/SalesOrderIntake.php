@@ -18,6 +18,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -187,6 +188,27 @@ class SalesOrderIntake extends Component
         abort_unless($this->currentUser()?->canManage(), 403);
         $this->modelSearch = '';
         $this->modelLimit = 10;
+    }
+
+    #[On('quick-catalog-created')]
+    public function onQuickCatalogCreated(string $kind, int $id): void
+    {
+        abort_unless($this->currentUser()?->canManage(), 403);
+
+        if ($kind === 'client') {
+            $this->po_cliente_id = (string) $id;
+            $this->resetErrorBag('po_cliente_id');
+        } elseif ($kind === 'material') {
+            $this->material_id = (string) $id;
+            $this->resetErrorBag('material_id');
+        } elseif ($kind === 'product') {
+            $this->producto_id = (string) $id;
+            $this->updatedProductoId((string) $id);
+            $this->resetErrorBag(['producto_id', 'material_id', 'peso_unitario_kg']);
+        } elseif ($kind === 'level') {
+            $this->nivel_fundicion_id = (string) $id;
+            $this->resetErrorBag('nivel_fundicion_id');
+        }
     }
 
     public function updatedProductoId(string $value): void
@@ -407,7 +429,7 @@ class SalesOrderIntake extends Component
             'products' => Product::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
             'selectedProduct' => $selectedProduct,
             'materials' => $materials,
-            'levels' => CastingLevel::query()->orderBy('nivel')->pluck('nombre', 'id')->all(),
+            'levels' => CastingLevel::dropdownOptions(),
             'warehouseModels' => $warehouseModels,
             'warehouseModelsTotal' => $warehouseModelsTotal,
             'hasActiveClient' => $activeClientId !== null,

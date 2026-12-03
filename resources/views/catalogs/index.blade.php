@@ -6,15 +6,19 @@
     <x-ui.page-header
         eyebrow="Administración"
         :title="'Catálogos · ' . $title"
-        subtitle="Clientes, materiales, productos, órdenes de compra y niveles de fundición."
+        subtitle="Clientes, materiales, productos, hornos, órdenes de compra y niveles de fundición."
         icon="view.catalogs"
     />
 
     @php
+        use App\Support\Format;
+        use App\Support\Ui\Presets;
+
         $tabs = [
             'clientes' => 'Clientes',
             'materiales' => 'Materiales',
             'productos' => 'Productos',
+            'hornos' => 'Hornos',
             'purchases' => 'Órdenes de compra',
             'levels' => 'Niveles de fundición',
         ];
@@ -25,11 +29,12 @@
             <a
                 href="{{ route('catalogs.index', $key) }}"
                 @class([
-                    \App\Support\Ui\Presets::get('chip.base'),
-                    \App\Support\Ui\Presets::get($catalog === $key ? 'chip.active' : 'chip.inactive'),
+                    Presets::get('chip.base'),
+                    Presets::get($catalog === $key ? 'chip.active' : 'chip.inactive'),
                 ])
             >
-                {{ $tabLabel }}
+                <span>{{ $tabLabel }}</span>
+                <span class="{{ Presets::get('chip.count') }}">{{ Format::number($counts[$key] ?? 0, 0) }}</span>
             </a>
         @endforeach
     </nav>
@@ -41,50 +46,75 @@
                 :title="$editing->exists ? 'Editar registro' : 'Nuevo registro'"
                 :icon="$editing->exists ? 'action.edit' : 'action.add'"
             >
-                <form class="space-y-4" method="post" action="{{ route('catalogs.save', [$catalog, $editing->id]) }}">
+                <form class="space-y-4" method="post" autocomplete="off" action="{{ route('catalogs.save', [$catalog, $editing->id]) }}">
                     @csrf
-                    @foreach ($fields as $nombre => $label)
-                        @php
-                            $options = match ($nombre) {
-                                'empresa_id' => $empresas->pluck('nombre', 'id')->all(),
-                                'cliente_id' => $clientes->pluck('nombre', 'id')->all(),
-                                'material_id' => $materiales->pluck('nombre', 'id')->all(),
-                                default => null,
-                            };
-                            $value = $editing->$nombre;
-                            if ($value instanceof \DateTimeInterface) {
-                                $value = $value->format('Y-m-d');
-                            }
-                            $tipo = in_array($nombre, ['fecha_compra', 'fecha_compromiso'], true)
-                                ? 'date'
-                                : (in_array($nombre, ['nivel', 'peso_unitario_kg'], true)
-                                    ? 'number'
-                                    : ($nombre === 'correo' ? 'email' : 'text'));
-                        @endphp
+                    @if ($catalog === 'clientes')
+                        @include('catalogs.partials.client-form')
+                    @else
+                        @foreach ($fields as $nombre => $label)
+                            @php
+                                $options = match ($nombre) {
+                                    'empresa_id' => $empresas->pluck('nombre', 'id')->all(),
+                                    'cliente_id' => $clientes->pluck('nombre', 'id')->all(),
+                                    'material_id' => $materiales->pluck('nombre', 'id')->all(),
+                                    'tipo' => $materialKindOptions,
+                                    'estado' => $furnaceStatusOptions,
+                                    default => null,
+                                };
+                                $value = $editing->$nombre;
+                                if ($value instanceof \DateTimeInterface) {
+                                    $value = $value->format('Y-m-d');
+                                } elseif ($nombre === 'tipo' && ! $editing->exists) {
+                                    $value = 'fundicion';
+                                } elseif ($nombre === 'estado' && ! $editing->exists) {
+                                    $value = 'disponible';
+                                }
+                                $tipo = match (true) {
+                                    in_array($nombre, ['fecha_compra', 'fecha_compromiso'], true) => 'date',
+                                    in_array($nombre, ['nivel', 'peso_unitario_kg', 'capacidad_kg', 'temperatura_actual'], true) => 'number',
+                                    $nombre === 'descripcion' => 'textarea',
+                                    $nombre === 'correo' => 'email',
+                                    default => 'text',
+                                };
+                                $isRequired = match ($catalog) {
+                                    'materiales' => in_array($nombre, ['nombre', 'tipo'], true),
+                                    'productos' => in_array($nombre, ['codigo_interno', 'nombre', 'material_id', 'peso_unitario_kg'], true),
+                                    'hornos' => in_array($nombre, ['nombre', 'capacidad_kg', 'estado'], true),
+                                    'purchases' => in_array($nombre, ['empresa_id', 'cliente_id'], true),
+                                    'levels' => $nombre === 'nivel',
+                                    default => false,
+                                };
+                            @endphp
 
-                        @if ($nombre === 'requiere_maquinado')
-                            <label class="inline-flex min-h-11 items-center gap-2.5 text-sm text-slate-200 cursor-pointer">
-                                <input type="hidden" name="requiere_maquinado" value="0">
-                                <input
-                                    type="checkbox"
-                                    name="requiere_maquinado"
-                                    value="1"
-                                    class="size-4 rounded border-white/25 bg-ink-950 text-ember-500 focus:ring-ember-400"
-                                    @checked(old('requiere_maquinado', $editing->requiere_maquinado))
-                                >
-                                <span>{{ $label }}</span>
-                            </label>
-                        @else
-                            <x-ui.field
-                                :name="$nombre"
-                                :label="$label"
-                                :value="$value"
-                                :type="$tipo"
-                                :options="$options"
-                                :step="$nombre === 'peso_unitario_kg' ? '0.001' : null"
-                            />
-                        @endif
-                    @endforeach
+                            @if ($nombre === 'requiere_maquinado')
+                                <label class="inline-flex min-h-11 items-center gap-2.5 text-sm text-slate-200 cursor-pointer">
+                                    <input type="hidden" name="requiere_maquinado" value="0">
+                                    <input
+                                        type="checkbox"
+                                        name="requiere_maquinado"
+                                        value="1"
+                                        class="size-4 rounded border-white/25 bg-ink-950 text-ember-500 focus:ring-ember-400"
+                                        @checked(old('requiere_maquinado', $editing->requiere_maquinado))
+                                    >
+                                    <span>{{ $label }}</span>
+                                </label>
+                            @else
+                                <x-ui.field
+                                    :name="$nombre"
+                                    :label="$label"
+                                    :value="$value"
+                                    :type="$tipo"
+                                    :options="$options"
+                                    :required="$isRequired"
+                                    :min="$catalog === 'levels' && $nombre === 'nivel' ? 1 : null"
+                                    :max="$catalog === 'levels' && $nombre === 'nivel' ? 255 : null"
+                                    :help="$catalog === 'levels' && $nombre === 'nombre' ? 'Opcional: si lo dejas vacío se guarda como «Nivel N».' : null"
+                                    :step="in_array($nombre, ['peso_unitario_kg', 'capacidad_kg'], true) ? '0.001' : null"
+                                    autocomplete="off"
+                                />
+                            @endif
+                        @endforeach
+                    @endif
 
                     <div class="flex flex-wrap items-center gap-2.5 pt-2">
                         <x-ui.btn type="submit" variant="primary" icon="action.save">
@@ -101,9 +131,34 @@
         </div>
 
         <div class="lg:col-span-8 min-w-0 space-y-4">
+            <x-ui.card variant="flat">
+                <form method="get" action="{{ route('catalogs.index', $catalog) }}" class="flex flex-wrap items-end gap-2.5">
+                    <div class="flex-1 min-w-52">
+                        <x-ui.field
+                            name="q"
+                            :label="'Buscar en ' . strtolower($title)"
+                            :value="$q"
+                            placeholder="Filtra por nombre, código o referencia…"
+                            autocomplete="off"
+                        />
+                    </div>
+                    <x-ui.btn type="submit" variant="secondary" icon="action.search">
+                        Buscar
+                    </x-ui.btn>
+                    @if ($q !== '')
+                        <x-ui.btn variant="ghost" icon="action.close" :href="route('catalogs.index', $catalog)">
+                            Limpiar
+                        </x-ui.btn>
+                    @endif
+                </form>
+            </x-ui.card>
+
             @if ($records->isEmpty())
                 <x-ui.card variant="flat">
-                    <x-ui.empty title="Sin registros en este catálogo" hint="Usa el formulario lateral para dar de alta el primer registro." />
+                    <x-ui.empty
+                        :title="$q !== '' ? 'Sin coincidencias en este catálogo' : 'Sin registros en este catálogo'"
+                        :hint="$q !== '' ? 'Prueba con otro término o limpia el filtro.' : 'Usa el formulario lateral para dar de alta el primer registro.'"
+                    />
                 </x-ui.card>
             @else
                 <x-ui.table>
@@ -120,23 +175,31 @@
                             @foreach ($records as $record)
                                 <tr>
                                     @foreach ($fields as $nombre => $label)
-                                        <td @class(['num' => $nombre === 'peso_unitario_kg'])>
+                                        <td @class(['num' => in_array($nombre, ['peso_unitario_kg', 'capacidad_kg', 'temperatura_actual'], true)])>
                                             @if ($nombre === 'requiere_maquinado')
                                                 <x-ui.badge :variant="$record->$nombre ? 'ember' : 'neutral'">
                                                     {{ $record->$nombre ? 'Sí' : 'No' }}
                                                 </x-ui.badge>
+                                            @elseif ($nombre === 'tipo')
+                                                <x-ui.badge group="material_kind" :value="$record->tipo" />
+                                            @elseif ($nombre === 'estado')
+                                                <x-ui.badge group="furnace_status" :value="$record->estado" />
                                             @elseif ($nombre === 'empresa_id')
-                                                {{ $empresas->firstWhere('id', $record->$nombre)?->nombre ?? \App\Support\Format::EMPTY }}
+                                                {{ $empresas->firstWhere('id', $record->$nombre)?->nombre ?? Format::EMPTY }}
                                             @elseif ($nombre === 'cliente_id')
-                                                {{ $clientes->firstWhere('id', $record->$nombre)?->nombre ?? \App\Support\Format::EMPTY }}
+                                                {{ $clientes->firstWhere('id', $record->$nombre)?->nombre ?? Format::EMPTY }}
                                             @elseif ($nombre === 'material_id')
-                                                {{ $materiales->firstWhere('id', $record->$nombre)?->nombre ?? \App\Support\Format::EMPTY }}
+                                                {{ $materiales->firstWhere('id', $record->$nombre)?->nombre ?? Format::EMPTY }}
                                             @elseif ($record->$nombre instanceof \DateTimeInterface)
-                                                {{ \App\Support\Format::date($record->$nombre) }}
+                                                {{ Format::date($record->$nombre) }}
                                             @elseif ($nombre === 'peso_unitario_kg')
-                                                {{ \App\Support\Format::kg($record->$nombre, 3) }}
+                                                {{ Format::kg($record->$nombre, 3) }}
+                                            @elseif ($nombre === 'capacidad_kg')
+                                                {{ Format::kg($record->$nombre, 0) }}
+                                            @elseif ($nombre === 'temperatura_actual')
+                                                {{ $record->$nombre !== null ? Format::number($record->$nombre, 0) . ' °C' : Format::EMPTY }}
                                             @else
-                                                {{ $record->$nombre ?? \App\Support\Format::EMPTY }}
+                                                {{ $record->$nombre ?? Format::EMPTY }}
                                             @endif
                                         </td>
                                     @endforeach
@@ -145,7 +208,7 @@
                                             variant="ghost"
                                             size="sm"
                                             icon="action.edit"
-                                            :href="route('catalogs.index', [$catalog, 'edit' => $record->id])"
+                                            :href="route('catalogs.index', array_filter([$catalog, 'edit' => $record->id, 'q' => $q ?: null]))"
                                         >
                                             Editar
                                         </x-ui.btn>
@@ -165,18 +228,26 @@
                                             <dd class="text-right text-slate-100 font-medium min-w-0 truncate">
                                                 @if ($nombre === 'requiere_maquinado')
                                                     {{ $record->$nombre ? 'Sí' : 'No' }}
+                                                @elseif ($nombre === 'tipo')
+                                                    {{ \App\Support\Labels::get('material_kind', $record->tipo) }}
+                                                @elseif ($nombre === 'estado')
+                                                    {{ \App\Support\Labels::get('furnace_status', $record->estado) }}
                                                 @elseif ($nombre === 'empresa_id')
-                                                    {{ $empresas->firstWhere('id', $record->$nombre)?->nombre ?? \App\Support\Format::EMPTY }}
+                                                    {{ $empresas->firstWhere('id', $record->$nombre)?->nombre ?? Format::EMPTY }}
                                                 @elseif ($nombre === 'cliente_id')
-                                                    {{ $clientes->firstWhere('id', $record->$nombre)?->nombre ?? \App\Support\Format::EMPTY }}
+                                                    {{ $clientes->firstWhere('id', $record->$nombre)?->nombre ?? Format::EMPTY }}
                                                 @elseif ($nombre === 'material_id')
-                                                    {{ $materiales->firstWhere('id', $record->$nombre)?->nombre ?? \App\Support\Format::EMPTY }}
+                                                    {{ $materiales->firstWhere('id', $record->$nombre)?->nombre ?? Format::EMPTY }}
                                                 @elseif ($record->$nombre instanceof \DateTimeInterface)
-                                                    {{ \App\Support\Format::date($record->$nombre) }}
+                                                    {{ Format::date($record->$nombre) }}
                                                 @elseif ($nombre === 'peso_unitario_kg')
-                                                    {{ \App\Support\Format::kg($record->$nombre, 3) }}
+                                                    {{ Format::kg($record->$nombre, 3) }}
+                                                @elseif ($nombre === 'capacidad_kg')
+                                                    {{ Format::kg($record->$nombre, 0) }}
+                                                @elseif ($nombre === 'temperatura_actual')
+                                                    {{ $record->$nombre !== null ? Format::number($record->$nombre, 0) . ' °C' : Format::EMPTY }}
                                                 @else
-                                                    {{ $record->$nombre ?? \App\Support\Format::EMPTY }}
+                                                    {{ $record->$nombre ?? Format::EMPTY }}
                                                 @endif
                                             </dd>
                                         </div>
@@ -187,7 +258,7 @@
                                         variant="ghost"
                                         size="sm"
                                         icon="action.edit"
-                                        :href="route('catalogs.index', [$catalog, 'edit' => $record->id])"
+                                        :href="route('catalogs.index', array_filter([$catalog, 'edit' => $record->id, 'q' => $q ?: null]))"
                                     >
                                         Editar
                                     </x-ui.btn>

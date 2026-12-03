@@ -6,10 +6,14 @@ use App\Models\AuditLog;
 use App\Models\CastingLevel;
 use App\Models\Client;
 use App\Models\Company;
+use App\Models\Furnace;
 use App\Models\Material;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Services\DocumentCode;
+use App\Support\AuditLogPresenter;
+use App\Support\Labels;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -20,8 +24,20 @@ class CatalogController extends Controller
     private function definition(string $catalog): array
     {
         return match ($catalog) {
-            'clientes' => [Client::class, 'Clientes', ['nombre' => 'Nombre', 'rfc' => 'RFC', 'correo' => 'Correo']],
-            'materiales' => [Material::class, 'Materiales', ['nombre' => 'Nombre', 'descripcion' => 'Descripción']],
+            'clientes' => [
+                Client::class,
+                'Clientes',
+                [
+                    'nombre' => 'Nombre comercial',
+                    'contacto_nombre' => 'Contacto',
+                    'telefono' => 'Teléfono',
+                    'rfc' => 'RFC',
+                    'correo' => 'Correo',
+                    'ciudad_estado' => 'Ciudad / Estado',
+                    'condiciones_pago' => 'Condiciones de pago',
+                ],
+            ],
+            'materiales' => [Material::class, 'Materiales', ['nombre' => 'Nombre', 'tipo' => 'Tipo', 'descripcion' => 'Descripción']],
             'productos' => [
                 Product::class,
                 'Productos',
@@ -32,6 +48,16 @@ class CatalogController extends Controller
                     'material_id' => 'Material',
                     'peso_unitario_kg' => 'Peso por pieza (kg)',
                     'requiere_maquinado' => 'Requiere maquinado',
+                ],
+            ],
+            'hornos' => [
+                Furnace::class,
+                'Hornos',
+                [
+                    'nombre' => 'Nombre del horno',
+                    'capacidad_kg' => 'Capacidad (kg)',
+                    'estado' => 'Estado',
+                    'temperatura_actual' => 'Temperatura actual (°C)',
                 ],
             ],
             'purchases' => [
@@ -56,14 +82,31 @@ class CatalogController extends Controller
         abort_unless($r->user()->canManage(), 403);
         [$class, $title, $fields] = $this->definition($catalog);
         $editing = $r->filled('edit') ? $class::findOrFail($r->integer('edit')) : new $class;
+        $q = trim((string) $r->query('q', ''));
+
+        /** @var Builder $query */
+        $query = $class::query();
+        if ($q !== '') {
+            $this->applySearch($query, $catalog, $q);
+        }
 
         return view(
             'catalogs.index',
-            compact('catalog', 'title', 'fields', 'editing') + [
-                'records' => $class::orderByDesc('id')->paginate(30),
+            compact('catalog', 'title', 'fields', 'editing', 'q') + [
+                'records' => $query->orderByDesc('id')->paginate(30)->withQueryString(),
                 'empresas' => Company::all(),
                 'clientes' => Client::orderBy('nombre')->get(),
                 'materiales' => Material::orderBy('nombre')->get(),
+                'materialKindOptions' => Labels::options('material_kind'),
+                'furnaceStatusOptions' => Labels::options('furnace_status'),
+                'counts' => [
+                    'clientes' => Client::count(),
+                    'materiales' => Material::count(),
+                    'productos' => Product::count(),
+                    'hornos' => Furnace::count(),
+                    'purchases' => PurchaseOrder::count(),
+                    'levels' => CastingLevel::count(),
+                ],
             ],
         );
     }
@@ -76,11 +119,21 @@ class CatalogController extends Controller
         $rules = match ($catalog) {
             'clientes' => [
                 'nombre' => ['required', 'string', 'max:255', Rule::unique('clientes')->ignore($id)],
+                'razon_social' => 'nullable|string|max:255',
                 'rfc' => 'nullable|string|max:30',
                 'correo' => 'nullable|email|max:255',
+                'telefono' => 'nullable|string|max:40',
+                'contacto_nombre' => 'nullable|string|max:180',
+                'contacto_puesto' => 'nullable|string|max:120',
+                'direccion_fiscal' => 'nullable|string|max:500',
+                'direccion_entrega' => 'nullable|string|max:500',
+                'ciudad_estado' => 'nullable|string|max:160',
+                'condiciones_pago' => 'nullable|string|max:120',
+                'notas' => 'nullable|string|max:3000',
             ],
             'materiales' => [
                 'nombre' => ['required', 'string', 'max:255', Rule::unique('materiales')->ignore($id)],
+                'tipo' => ['nullable', Rule::in(['fundicion', 'modelo'])],
                 'descripcion' => 'nullable|string|max:3000',
             ],
             'productos' => [
@@ -99,6 +152,12 @@ class CatalogController extends Controller
                 'peso_unitario_kg' => 'required|numeric|min:0|max:999999999',
                 'requiere_maquinado' => 'nullable|boolean',
             ],
+            'hornos' => [
+                'nombre' => ['required', 'string', 'max:120', Rule::unique('hornos')->ignore($id)],
+                'capacidad_kg' => 'required|numeric|min:1|max:999999',
+                'estado' => ['required', Rule::in(array_keys(Labels::options('furnace_status')))],
+                'temperatura_actual' => 'nullable|integer|min:0|max:3000',
+            ],
             'purchases' => [
                 'empresa_id' => 'required|exists:empresas,id',
                 'cliente_id' => 'required|exists:clientes,id',
@@ -114,14 +173,31 @@ class CatalogController extends Controller
                 'fecha_compromiso' => ['nullable', 'date', Rule::when($r->filled('fecha_compra'), 'after_or_equal:fecha_compra')],
             ],
             'levels' => [
-                'nivel' => ['required', 'integer', 'between:1,5', Rule::unique('niveles_fundicion')->ignore($id)],
-                'nombre' => 'required|string|max:255',
+                'nivel' => ['required', 'integer', 'between:1,255'],
+                'nombre' => 'nullable|string|max:255',
             ],
             default => abort(404),
         };
         $data = $r->validate($rules);
         if ($catalog === 'productos') {
             $data['requiere_maquinado'] = $r->boolean('requiere_maquinado');
+        }
+        if ($catalog === 'materiales') {
+            $data['tipo'] = $data['tipo'] ?: 'fundicion';
+        }
+        if ($catalog === 'levels') {
+            $nivelNum = (int) $data['nivel'];
+            $trimmedName = trim((string) ($data['nombre'] ?? ''));
+            $data['nombre'] = $trimmedName !== '' ? $trimmedName : "Nivel {$nivelNum}";
+            $dupQuery = CastingLevel::query()->where('nivel', $nivelNum)->where('nombre', $data['nombre']);
+            if ($id) {
+                $dupQuery->where('id', '!=', $id);
+            }
+            if ($dupQuery->exists()) {
+                throw ValidationException::withMessages([
+                    'nombre' => "Ya existe el nivel {$nivelNum} con ese mismo nombre o descripción.",
+                ]);
+            }
         }
         DB::transaction(function () use ($record, $data, $catalog, $r) {
             if ($catalog === 'purchases' && $record->exists) {
@@ -147,15 +223,47 @@ class CatalogController extends Controller
                     }
                 }
             }
+            $wasNew = ! $record->exists;
             $record->fill($data)->save();
             AuditLog::create([
                 'usuario_id' => $r->user()->id,
                 'accion' => 'catalogo.guardado',
                 'entidad' => $catalog,
                 'entidad_id' => $record->id,
+                'detalles' => AuditLogPresenter::catalogDetails($catalog, $record, $wasNew, 'Catálogos'),
             ]);
         });
 
         return redirect()->route('catalogs.index', $catalog)->with('success', 'Registro guardado.');
+    }
+
+    private function applySearch(Builder $query, string $catalog, string $term): void
+    {
+        $like = "%{$term}%";
+
+        match ($catalog) {
+            'clientes' => $query->where(fn (Builder $q) => $q->where('nombre', 'like', $like)
+                ->orWhere('razon_social', 'like', $like)
+                ->orWhere('rfc', 'like', $like)
+                ->orWhere('correo', 'like', $like)
+                ->orWhere('telefono', 'like', $like)
+                ->orWhere('contacto_nombre', 'like', $like)
+                ->orWhere('ciudad_estado', 'like', $like)),
+            'materiales' => $query->where(fn (Builder $q) => $q->where('nombre', 'like', $like)
+                ->orWhere('tipo', 'like', $like)
+                ->orWhere('descripcion', 'like', $like)),
+            'productos' => $query->where(fn (Builder $q) => $q->where('codigo_interno', 'like', $like)
+                ->orWhere('codigo_cliente', 'like', $like)
+                ->orWhere('nombre', 'like', $like)
+                ->orWhereHas('material', fn (Builder $m) => $m->where('nombre', 'like', $like))),
+            'hornos' => $query->where(fn (Builder $q) => $q->where('nombre', 'like', $like)
+                ->orWhere('estado', 'like', $like)),
+            'purchases' => $query->where(fn (Builder $q) => $q->where('numero_interno', 'like', $like)
+                ->orWhere('numero_externo', 'like', $like)
+                ->orWhereHas('client', fn (Builder $c) => $c->where('nombre', 'like', $like))),
+            'levels' => $query->where(fn (Builder $q) => $q->where('nombre', 'like', $like)
+                ->orWhere('nivel', 'like', $like)),
+            default => null,
+        };
     }
 }

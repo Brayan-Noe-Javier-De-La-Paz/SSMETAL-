@@ -21,24 +21,46 @@
     <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         <div class="min-w-0 space-y-1.5">
             <x-ui.field name="producto_id" label="Producto" :options="$products" wire:model.live="producto_id" autocomplete="off" required />
-            @if ($selectedProduct)
-                <div class="flex flex-wrap items-center gap-1.5">
-                    <x-ui.badge variant="neutral" icon="field.code">Interno: {{ $selectedProduct->codigo_interno }}</x-ui.badge>
-                    @if ($selectedProduct->codigo_cliente)
-                        <x-ui.badge variant="info">Cliente: {{ $selectedProduct->codigo_cliente }}</x-ui.badge>
-                    @endif
-                </div>
-            @endif
+            <div class="flex flex-col items-start gap-1.5">
+                <button
+                    type="button"
+                    wire:click="$dispatch('open-quick-catalog', { kind: 'product' })"
+                    class="inline-flex items-center gap-1 text-xs font-medium text-ember-400 hover:text-ember-300 cursor-pointer"
+                >
+                    <x-ui.icon name="action.add" size="sm" />
+                    <span>Nuevo producto</span>
+                </button>
+                @if ($selectedProduct)
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <x-ui.badge variant="neutral" icon="field.code">Interno: {{ $selectedProduct->codigo_interno }}</x-ui.badge>
+                        @if ($selectedProduct->codigo_cliente)
+                            <x-ui.badge variant="info">Cliente: {{ $selectedProduct->codigo_cliente }}</x-ui.badge>
+                        @endif
+                    </div>
+                @endif
+            </div>
         </div>
 
-        <x-ui.field
-            name="material_id"
-            :label="$isModelOnly ? 'Material del modelo' : 'Material de fundición'"
-            :options="$materials"
-            wire:model.live="material_id"
-            autocomplete="off"
-            required
-        />
+        <div class="min-w-0 space-y-1.5">
+            <x-ui.field
+                name="material_id"
+                :label="$isModelOnly ? 'Material del modelo' : 'Material de fundición'"
+                :options="$materials"
+                wire:model.live="material_id"
+                autocomplete="off"
+                required
+            />
+            <div class="flex justify-start">
+                <button
+                    type="button"
+                    wire:click="$dispatch('open-quick-catalog', { kind: 'material', defaultMaterialKind: '{{ $isModelOnly ? 'modelo' : 'fundicion' }}' })"
+                    class="inline-flex items-center gap-1 text-xs font-medium text-ember-400 hover:text-ember-300 cursor-pointer"
+                >
+                    <x-ui.icon name="action.add" size="sm" />
+                    <span>Nuevo material</span>
+                </button>
+            </div>
+        </div>
 
         <x-ui.field
             name="cantidad"
@@ -63,13 +85,25 @@
         />
 
         @if (! $isModelOnly)
-            <x-ui.field
-                name="nivel_fundicion_id"
-                label="Nivel de fundición (opcional)"
-                :options="$levels"
-                wire:model.live="nivel_fundicion_id"
-                autocomplete="off"
-            />
+            <div class="min-w-0 space-y-1.5">
+                <x-ui.field
+                    name="nivel_fundicion_id"
+                    label="Nivel de fundición (opcional)"
+                    :options="$levels"
+                    wire:model.live="nivel_fundicion_id"
+                    autocomplete="off"
+                />
+                <div class="flex justify-start">
+                    <button
+                        type="button"
+                        wire:click="$dispatch('open-quick-catalog', { kind: 'level' })"
+                        class="inline-flex items-center gap-1 text-xs font-medium text-ember-400 hover:text-ember-300 cursor-pointer"
+                    >
+                        <x-ui.icon name="action.add" size="sm" />
+                        <span>Nuevo nivel</span>
+                    </button>
+                </div>
+            </div>
         @endif
     </div>
 
