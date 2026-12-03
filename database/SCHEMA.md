@@ -35,9 +35,9 @@ erDiagram
 |---|---|
 | `empresas` | SSMF: SS Metal Foundry. SFS: Steel Fused Solutions. Código único. |
 | `usuarios` | Nombre, **usuario único** (identificador de acceso; minúsculas, números, `.`, `-`, `_`), correo opcional y único si se captura, contraseña cifrada con hash, rol (`master`, perfiles exclusivos por departamento y legados), estado activo, preferencia `modo_piso` y adscripción opcional. |
-| `clientes` | Cliente, RFC y correo opcionales. |
+| `clientes` | Nombre comercial único, razón social, RFC, correo, teléfono, contacto (`contacto_nombre`, `contacto_puesto`), direcciones fiscal y de entrega, ciudad/estado, condiciones de pago y notas opcionales. |
 | `materiales` | Nombre único, descripción y `tipo` (`fundicion` \| `modelo`). |
-| `niveles_fundicion` | Cinco filas numeradas 1–5; nombres editables. Nivel opcional hasta que el responsable lo asigne. |
+| `niveles_fundicion` | Niveles numéricos (1–255) con nombre/descripción; se permite repetir número con distinta descripción (`unique(nivel, nombre)`). |
 | `estados_proceso` | Pendiente, modelo faltante, modelado/moldeo, programado, fundición, tratamiento térmico, maquinado, acabados, calidad y terminado. |
 | `productos` | Código interno, `codigo_cliente` opcional, nombre, material por FK, peso sugerido y booleano de maquinado. Variantes por código + nombre + material. |
 | `modelos_almacen` | Catálogo físico de modelos/herramentales: código interno único, nombre, cliente/producto opcionales, propiedad (`cliente` \| `interno`), estado (`en_resguardo`, `en_ingenieria`, `en_produccion`, `entregado_cliente`, `baja`), ubicación (`estante`, `repisa`, `zona`, `descripcion_ubicacion`) y notas. |

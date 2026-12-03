@@ -14,6 +14,8 @@ class LabelsTest extends TestCase
         $this->assertSame('En proceso', Labels::get('furnace_status', 'en_proceso'));
         $this->assertSame('Terminada', Labels::get('work_order_status', 'terminado'));
         $this->assertSame('Administrador', Labels::get('profile', 'administrador'));
+        $this->assertSame('Fundición', Labels::get('material_kind', 'fundicion'));
+        $this->assertSame('Modelo', Labels::get('material_kind', 'modelo'));
     }
 
     public function test_unknown_key_is_humanized_and_empty_is_dash(): void
@@ -36,6 +38,8 @@ class LabelsTest extends TestCase
         $this->assertSame('bad', Labels::badge('car_status', 'abierto'));
         $this->assertSame('warn', Labels::badge('car_status', 'atendido'));
         $this->assertSame('ok', Labels::badge('car_status', 'cerrado'));
+        $this->assertSame('info', Labels::badge('material_kind', 'fundicion'));
+        $this->assertSame('warn', Labels::badge('material_kind', 'modelo'));
         $this->assertSame('neutral', Labels::badge('profile', 'operador'));
     }
 

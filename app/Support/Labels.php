@@ -38,6 +38,10 @@ final class Labels
             'fundicion' => 'Fundición',
             'modelo' => 'Modelo',
         ],
+        'material_kind' => [
+            'fundicion' => 'Fundición',
+            'modelo' => 'Modelo',
+        ],
         'work_order_kind' => [
             'interna' => 'Interna',
             'externa' => 'Externa',
@@ -141,6 +145,10 @@ final class Labels
         'route_flow' => [
             'completa' => 'info',
             'solo_modelo' => 'warn',
+        ],
+        'material_kind' => [
+            'fundicion' => 'info',
+            'modelo' => 'warn',
         ],
     ];
 
