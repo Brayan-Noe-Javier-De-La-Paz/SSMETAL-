@@ -5,7 +5,7 @@ description: >-
   tocar cualquier archivo. Define el protocolo de inicio, el stack oficial, el índice de todas las skills (qué
   skill leer según la tarea), el flujo de trabajo obligatorio, el estado de la migración de diseño y cómo
   crear o actualizar skills.
-version: 1.0.0
+version: 1.1.0
 ---
 
 # SSMF · SFS — Skill Maestra
@@ -55,6 +55,20 @@ Node/npm sirven **solo para compilar**. `public/build/` se versiona en Git para 
 | Reglas de negocio: pedidos, OTs, hornos, folios, roles, calidad, vocabulario | `ssmf-business-context` |
 | Armar una pantalla completa: listado con filtros, tablero Kanban, ficha en drawer, dashboard | `ssmf-pattern-data-views` |
 | Probar, compilar, comandos de PowerShell, cierre de tarea, commits | `ssmf-verification-and-workflow` |
+
+### Ingeniería, calidad, seguridad y operación (Skills v1.1+)
+
+| Skill | Leer obligatoriamente cuando... |
+| :--- | :--- |
+| `ssmf-debugging-root-cause` | Hay un error, excepción, fallo en tests, bug de Livewire o datos descuadrados. |
+| `ssmf-database-and-concurrency` | Hay migraciones, índices, generación de folios, coladas parciales o fusiones concurrentes. |
+| `ssmf-state-machines-and-audit` | Se tocan transiciones de las 13 etapas, Enums de estado, franjas o bitácora de auditoría. |
+| `ssmf-security-and-livewire-perf` | Se crea/edita cualquier componente Livewire 4, `#[Locked]`, polling en vivo o blur en listas. |
+| `ssmf-ux-edge-states-and-feedback` | Se implementan acciones interactivas, carga/vacío/error, anti-doble clic o confirmaciones críticas. |
+| `ssmf-testing-strategy` | Se agregan o corrigen Services, transiciones, permisos o componentes Livewire críticos. |
+| `ssmf-spec-and-git-workflow` | La tarea toca > 3 archivos (plan previo) o se preparan ramas, commits y PRs en GitHub. |
+| `ssmf-deploy-and-cleanup` | Se preparan despliegues, migraciones sobre datos vivos, seeders o retiro de legado (`foundry.css`). |
+| `ssmf-reports-and-files` | Se construyen exportaciones PDF/Excel/CSV o carga/descarga segura de evidencias. |
 
 ## 4. Flujo de trabajo para una funcionalidad completa
 
