@@ -62,10 +62,11 @@ Aplica `tabular-nums` (`font-variant-numeric: tabular-nums`) a **todos los núme
 
 | Nivel | Utilidad | Tamaño | Peso | Line-height | Color / Extra |
 |---|---|---|---|---|---|
-| KPI / Métrica | `text-kpi` | `1.75rem – 2rem` (28–32 px) | `700` | `1.1` | `slate-50` + `tabular-nums` |
-| Título vista (H1) | `text-h1` | `1.5rem` (24 px) | `700` | `1.2` | `slate-50` |
-| Subtítulo / Sección / Modal (H2) | `text-h2` | `1.125rem` (18 px) | `600` | `1.3` | `slate-100` |
-| Título de tarjeta (H3) | `text-h3` | `0.9375rem – 1rem` (15–16 px) | `600` | `1.4` | `slate-100` |
+| KPI / Métrica | `text-kpi` | `1.875rem – 2.35rem` (30–38 px) | `700` | `1.1` | `slate-50` + `tabular-nums` |
+| Título vista (H1) | `text-h1` | `1.75rem – 2.25rem` (28–36 px) | `800` | `1.15` | `slate-50`, `-0.02em` |
+| Subtítulo / Sección / Modal (H2) | `text-h2` | `1.3125rem – 1.625rem` (21–26 px) | `700` | `1.25` | `slate-50`, `-0.015em` |
+| Título de tarjeta (H3) | `text-h3` | `1.125rem – 1.3125rem` (18–21 px) | `700` | `1.3` | `slate-50`, `-0.01em` |
+| Encabezado de bloque / paso | `text-section` | `1rem – 1.125rem` (16–18 px) | `700` | `1.3` | `slate-50`, `0.01em` |
 | Cuerpo y filas de tabla | `text-body` | `0.875rem` (14 px) | `400/500` | `1.5` | `slate-100` / `slate-300` |
 | Cabeceras de tabla / Labels | `text-label` | `0.75rem` (12 px) | `600` | `1.2` | `slate-400` + `uppercase` + `0.05em` |
 | Metadatos y Badges | `text-meta` | `0.75rem` (12 px) | `500` | `1.2` | `slate-400` (o color estado) |

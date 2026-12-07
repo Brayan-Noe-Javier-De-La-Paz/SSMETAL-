@@ -69,6 +69,7 @@ Node/npm sirven **solo para compilar**. `public/build/` se versiona en Git para 
 | `ssmf-spec-and-git-workflow` | La tarea toca > 3 archivos (plan previo) o se preparan ramas, commits y PRs en GitHub. |
 | `ssmf-deploy-and-cleanup` | Se preparan despliegues, migraciones sobre datos vivos, seeders o retiro de legado (`foundry.css`). |
 | `ssmf-reports-and-files` | Se construyen exportaciones PDF/Excel/CSV o carga/descarga segura de evidencias. |
+| `ssmf-active-scope` | Se tocan menús, navegación, botones de flujo o se pregunta qué módulos están activos vs pausados. |
 
 ## 4. Flujo de trabajo para una funcionalidad completa
 
