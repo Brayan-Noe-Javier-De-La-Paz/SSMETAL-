@@ -2,17 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
+    use HasFactory, HasUuid, Notifiable;
     public const CREATED_AT = 'creado_en';
 
     public const UPDATED_AT = 'actualizado_en';
-
-    use HasFactory, Notifiable;
 
     protected $table = 'usuarios';
 

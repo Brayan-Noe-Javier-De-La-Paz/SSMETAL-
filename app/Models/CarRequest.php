@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasUuid;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 
@@ -31,6 +32,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CarRequest extends Model
 {
+    use HasUuid;
     public const CREATED_AT = 'creado_en';
 
     public const UPDATED_AT = 'actualizado_en';

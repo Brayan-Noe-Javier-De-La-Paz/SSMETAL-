@@ -8,6 +8,7 @@ use App\Models\WarehouseModel;
 use App\Models\WorkOrder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Livewire\Component;
 
 class GlobalSearch extends Component
@@ -43,11 +44,17 @@ class GlobalSearch extends Component
 
     private function searchOrders(string $term): Collection
     {
+        $query = Order::query()
+            ->select(['id', 'uuid', 'codigo', 'tipo_pedido', 'producto_id', 'peso_por_fundir_kg'])
+            ->with('product:id,nombre');
+
+        if (Str::isUuid($term)) {
+            return $query->where('uuid', $term)->limit(5)->get();
+        }
+
         $like = "%{$term}%";
 
-        return Order::query()
-            ->select(['id', 'codigo', 'tipo_pedido', 'producto_id', 'peso_por_fundir_kg'])
-            ->with('product:id,nombre')
+        return $query
             ->where('codigo', 'like', $like)
             ->orWhereHas('product', fn ($q) => $q->where('nombre', 'like', $like)->orWhere('codigo_interno', 'like', $like))
             ->limit(5)
@@ -56,8 +63,14 @@ class GlobalSearch extends Component
 
     private function searchWorkOrders(string $term): Collection
     {
-        return WorkOrder::query()
-            ->select(['id', 'codigo', 'tipo', 'estado', 'avance'])
+        $query = WorkOrder::query()
+            ->select(['id', 'uuid', 'codigo', 'tipo', 'estado', 'avance']);
+
+        if (Str::isUuid($term)) {
+            return $query->where('uuid', $term)->limit(5)->get();
+        }
+
+        return $query
             ->where('codigo', 'like', "%{$term}%")
             ->limit(5)
             ->get();
@@ -65,10 +78,16 @@ class GlobalSearch extends Component
 
     private function searchClients(string $term): Collection
     {
+        $query = Client::query()
+            ->select(['id', 'uuid', 'nombre', 'rfc']);
+
+        if (Str::isUuid($term)) {
+            return $query->where('uuid', $term)->limit(5)->get();
+        }
+
         $like = "%{$term}%";
 
-        return Client::query()
-            ->select(['id', 'nombre', 'rfc'])
+        return $query
             ->where('nombre', 'like', $like)
             ->orWhere('rfc', 'like', $like)
             ->limit(5)
@@ -77,10 +96,16 @@ class GlobalSearch extends Component
 
     private function searchModels(string $term): Collection
     {
+        $query = WarehouseModel::query()
+            ->select(['id', 'uuid', 'codigo_interno', 'nombre', 'zona', 'estante', 'repisa', 'estado']);
+
+        if (Str::isUuid($term)) {
+            return $query->where('uuid', $term)->limit(5)->get();
+        }
+
         $like = "%{$term}%";
 
-        return WarehouseModel::query()
-            ->select(['id', 'codigo_interno', 'nombre', 'zona', 'estante', 'repisa', 'estado'])
+        return $query
             ->where('codigo_interno', 'like', $like)
             ->orWhere('nombre', 'like', $like)
             ->limit(5)

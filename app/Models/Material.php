@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasUuid;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Material extends Model
 {
+    use HasUuid;
+
     public const CREATED_AT = 'creado_en';
 
     public const UPDATED_AT = 'actualizado_en';
@@ -19,7 +23,11 @@ class Material extends Model
         return $this->hasMany(Product::class, 'material_id');
     }
 
-    public function scopeForKind($query, string $kind)
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeForKind(Builder $query, string $kind): Builder
     {
         $type = $kind === 'modelo' ? 'modelo' : 'fundicion';
 

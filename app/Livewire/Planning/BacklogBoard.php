@@ -13,6 +13,7 @@ use App\Support\Labels;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
@@ -214,14 +215,19 @@ class BacklogBoard extends Component
             $query->whereDate('inicio_programacion', '<=', $this->to);
         }
         if (trim($this->search) !== '') {
-            $term = '%'.trim($this->search).'%';
-            $query->where(function (Builder $q) use ($term): void {
-                $q->where('codigo', 'like', $term)
-                    ->orWhereHas('product', fn ($p) => $p->where('nombre', 'like', $term)->orWhere('codigo_interno', 'like', $term))
-                    ->orWhereHas('purchaseOrder', fn ($p) => $p->where('numero_interno', 'like', $term)
-                        ->orWhere('numero_externo', 'like', $term)
-                        ->orWhereHas('client', fn ($c) => $c->where('nombre', 'like', $term)));
-            });
+            $raw = trim($this->search);
+            if (Str::isUuid($raw)) {
+                $query->where('uuid', $raw);
+            } else {
+                $term = '%'.$raw.'%';
+                $query->where(function (Builder $q) use ($term): void {
+                    $q->where('codigo', 'like', $term)
+                        ->orWhereHas('product', fn ($p) => $p->where('nombre', 'like', $term)->orWhere('codigo_interno', 'like', $term))
+                        ->orWhereHas('purchaseOrder', fn ($p) => $p->where('numero_interno', 'like', $term)
+                            ->orWhere('numero_externo', 'like', $term)
+                            ->orWhereHas('client', fn ($c) => $c->where('nombre', 'like', $term)));
+                });
+            }
         }
 
         return $query;
