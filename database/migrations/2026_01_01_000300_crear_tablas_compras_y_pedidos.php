@@ -1,0 +1,110 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        if (! Schema::hasTable('ordenes_compra')) {
+            Schema::create('ordenes_compra', function (Blueprint $table): void {
+                $table->id();
+                $table->uuid('uuid')->unique('ordenes_compra_uuid_unico');
+                $table->foreignId('empresa_id')->constrained('empresas')->restrictOnDelete();
+                $table->foreignId('cliente_id')->constrained('clientes')->restrictOnDelete();
+                $table->string('numero_interno')->nullable();
+                $table->string('numero_externo')->nullable();
+                $table->date('fecha_compra')->nullable();
+                $table->date('fecha_compromiso')->nullable();
+                $table->timestamp('creado_en')->nullable();
+                $table->timestamp('actualizado_en')->nullable();
+                $table->unique(['empresa_id', 'numero_interno'], 'ordenes_compra_empresa_id_numero_interno_unico');
+                $table->index(['empresa_id', 'numero_externo'], 'ordenes_compra_empresa_id_numero_externo_indice');
+                $table->index('fecha_compromiso', 'ordenes_compra_fecha_compromiso_indice');
+                $table->index('numero_interno', 'ordenes_compra_numero_interno_indice');
+                $table->index('numero_externo', 'ordenes_compra_numero_externo_indice');
+            });
+        }
+
+        if (! Schema::hasTable('pedidos')) {
+            Schema::create('pedidos', function (Blueprint $table): void {
+                $table->id();
+                $table->uuid('uuid')->unique('pedidos_uuid_unico');
+                $table->string('codigo')->unique('pedidos_codigo_unico');
+                $table->string('clave_origen')->nullable()->unique('pedidos_clave_origen_unico');
+                $table->foreignId('orden_compra_id')->constrained('ordenes_compra')->restrictOnDelete();
+                $table->foreignId('producto_id')->constrained('productos')->restrictOnDelete();
+                $table->foreignId('material_id')->constrained('materiales')->restrictOnDelete();
+                $table->foreignId('nivel_fundicion_id')->nullable()->constrained('niveles_fundicion')->restrictOnDelete();
+                $table->foreignId('estado_proceso_id')->constrained('estados_proceso')->restrictOnDelete();
+                $table->foreignId('modelo_almacen_id')->nullable()->constrained('modelos_almacen')->restrictOnDelete();
+                $table->foreignId('pedido_padre_id')->nullable()->constrained('pedidos')->restrictOnDelete();
+                $table->string('tipo_pedido', 20)->default('fundicion');
+                $table->string('flujo_entrada', 20)->default('con_modelo');
+                $table->string('ruta_flujo', 30)->default('completa');
+                $table->unsignedInteger('cantidad');
+                $table->unsignedInteger('cantidad_pendiente')->default(0);
+                $table->decimal('peso_unitario_kg', 12, 3);
+                $table->decimal('peso_por_fundir_kg', 14, 3);
+                $table->boolean('requiere_maquinado')->default(false);
+                $table->boolean('maquinado_confirmado')->nullable();
+                $table->boolean('modelo_recibido')->default(true);
+                $table->unsignedSmallInteger('anio_programacion')->nullable();
+                $table->unsignedTinyInteger('semana_programacion')->nullable();
+                $table->date('inicio_programacion')->nullable();
+                $table->date('fin_programacion')->nullable();
+                $table->text('observaciones')->nullable();
+                $table->string('bloqueo_motivo', 140)->nullable();
+                $table->timestamp('bloqueo_desde')->nullable();
+                $table->text('medidas_bosquejo')->nullable();
+                $table->text('acreditacion_visual_notas')->nullable();
+                $table->text('excepcion_evidencia_motivo')->nullable();
+                $table->foreignId('excepcion_evidencia_usuario_id')->nullable()->constrained('usuarios')->restrictOnDelete();
+                $table->timestamp('excepcion_evidencia_en')->nullable();
+                $table->json('hoja_proceso_datos')->nullable();
+                $table->timestamp('hoja_proceso_generada_en')->nullable();
+                $table->timestamp('creado_en')->nullable();
+                $table->timestamp('actualizado_en')->nullable();
+                $table->index(['tipo_pedido', 'inicio_programacion'], 'pedidos_tipo_pedido_inicio_programacion_indice');
+                $table->index(['estado_proceso_id', 'fin_programacion'], 'pedidos_estado_proceso_id_fin_programacion_indice');
+                $table->index(['tipo_pedido', 'modelo_recibido'], 'pedidos_tipo_modelo_recibido_indice');
+                $table->index(['flujo_entrada', 'ruta_flujo'], 'pedidos_flujo_ruta_indice');
+                $table->index('cantidad_pendiente', 'pedidos_cantidad_pendiente_indice');
+                $table->index(['anio_programacion', 'semana_programacion'], 'pedidos_anio_semana_indice');
+                $table->index(['requiere_maquinado', 'maquinado_confirmado'], 'pedidos_maquinado_indice');
+                $table->index('creado_en', 'pedidos_creado_en_indice');
+            });
+        }
+
+        if (! Schema::hasTable('checklist_procesos')) {
+            Schema::create('checklist_procesos', function (Blueprint $table): void {
+                $table->id();
+                $table->uuid('uuid')->unique('checklist_procesos_uuid_unico');
+                $table->foreignId('pedido_id')->constrained('pedidos')->restrictOnDelete();
+                $table->unsignedTinyInteger('numero');
+                $table->string('codigo_etapa', 40);
+                $table->string('nombre', 120);
+                $table->string('area', 30);
+                $table->string('estado', 20)->default('pendiente');
+                $table->foreignId('responsable_id')->nullable()->constrained('usuarios')->restrictOnDelete();
+                $table->timestamp('completado_en')->nullable();
+                $table->text('notas')->nullable();
+                $table->timestamp('creado_en')->nullable();
+                $table->timestamp('actualizado_en')->nullable();
+                $table->unique(['pedido_id', 'numero']);
+                $table->index(['area', 'estado'], 'checklist_procesos_area_estado_indice');
+                $table->index(['codigo_etapa', 'estado'], 'checklist_procesos_etapa_estado_indice');
+            });
+        }
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('checklist_procesos');
+        Schema::dropIfExists('pedidos');
+        Schema::dropIfExists('ordenes_compra');
+    }
+};
+

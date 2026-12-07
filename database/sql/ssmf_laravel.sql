@@ -3,8 +3,32 @@
 -- Importar en una base nueva; para actualizar una instalación usa php artisan migrate.
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS=0;
+CREATE TABLE IF NOT EXISTS `archivos_adjuntos` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
+  `entidad_tipo` varchar(60) NOT NULL,
+  `entidad_id` bigint(20) unsigned NOT NULL,
+  `subido_por` bigint(20) unsigned NOT NULL,
+  `categoria` varchar(30) NOT NULL DEFAULT 'plano',
+  `nombre_original` varchar(255) NOT NULL,
+  `ruta_storage` varchar(255) NOT NULL,
+  `extension` varchar(15) NOT NULL,
+  `mime_type` varchar(120) DEFAULT NULL,
+  `tamano_bytes` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `notas` text DEFAULT NULL,
+  `creado_en` timestamp NULL DEFAULT NULL,
+  `actualizado_en` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `archivos_adjuntos_uuid_unico` (`uuid`),
+  KEY `archivos_adjuntos_subido_por_foreign` (`subido_por`),
+  KEY `archivos_adjuntos_entidad_tipo_entidad_id_index` (`entidad_tipo`,`entidad_id`),
+  KEY `archivos_adjuntos_entidad_categoria_indice` (`entidad_tipo`,`entidad_id`,`categoria`),
+  CONSTRAINT `archivos_adjuntos_subido_por_foreign` FOREIGN KEY (`subido_por`) REFERENCES `usuarios` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `bitacora_sistema` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
   `usuario_id` bigint(20) unsigned DEFAULT NULL,
   `accion` varchar(255) NOT NULL,
   `entidad` varchar(255) NOT NULL,
@@ -13,9 +37,14 @@ CREATE TABLE IF NOT EXISTS `bitacora_sistema` (
   `creado_en` timestamp NULL DEFAULT NULL,
   `actualizado_en` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `bitacora_sistema_uuid_unico` (`uuid`),
   KEY `bitacora_sistema_usuario_id_indice` (`usuario_id`),
+  KEY `bitacora_sistema_entidad_id_indice` (`entidad`,`entidad_id`),
+  KEY `bitacora_sistema_entidad_creado_en_indice` (`entidad`,`creado_en`),
+  KEY `bitacora_sistema_accion_indice` (`accion`),
+  KEY `bitacora_sistema_creado_en_indice` (`creado_en`),
   CONSTRAINT `bitacora_sistema_usuario_id_foranea` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `bloqueos_cache` (
   `clave` varchar(255) NOT NULL,
@@ -25,16 +54,54 @@ CREATE TABLE IF NOT EXISTS `bloqueos_cache` (
   KEY `bloqueos_cache_expira_en_indice` (`expira_en`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `clientes` (
+CREATE TABLE IF NOT EXISTS `checklist_procesos` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-  `nombre` varchar(255) NOT NULL,
-  `rfc` varchar(255) DEFAULT NULL,
-  `correo` varchar(255) DEFAULT NULL,
+  `uuid` char(36) NOT NULL,
+  `pedido_id` bigint(20) unsigned NOT NULL,
+  `numero` tinyint(3) unsigned NOT NULL,
+  `codigo_etapa` varchar(40) NOT NULL,
+  `nombre` varchar(120) NOT NULL,
+  `area` varchar(30) NOT NULL,
+  `estado` varchar(20) NOT NULL DEFAULT 'pendiente',
+  `responsable_id` bigint(20) unsigned DEFAULT NULL,
+  `completado_en` timestamp NULL DEFAULT NULL,
+  `notas` text DEFAULT NULL,
   `creado_en` timestamp NULL DEFAULT NULL,
   `actualizado_en` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `clientes_nombre_unico` (`nombre`)
-) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  UNIQUE KEY `checklist_procesos_pedido_id_numero_unique` (`pedido_id`,`numero`),
+  UNIQUE KEY `checklist_procesos_uuid_unico` (`uuid`),
+  KEY `checklist_procesos_responsable_id_foreign` (`responsable_id`),
+  KEY `checklist_procesos_area_estado_indice` (`area`,`estado`),
+  KEY `checklist_procesos_etapa_estado_indice` (`codigo_etapa`,`estado`),
+  CONSTRAINT `checklist_procesos_pedido_id_foreign` FOREIGN KEY (`pedido_id`) REFERENCES `pedidos` (`id`),
+  CONSTRAINT `checklist_procesos_responsable_id_foreign` FOREIGN KEY (`responsable_id`) REFERENCES `usuarios` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `clientes` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
+  `nombre` varchar(255) NOT NULL,
+  `razon_social` varchar(255) DEFAULT NULL,
+  `rfc` varchar(255) DEFAULT NULL,
+  `correo` varchar(255) DEFAULT NULL,
+  `telefono` varchar(40) DEFAULT NULL,
+  `contacto_nombre` varchar(180) DEFAULT NULL,
+  `contacto_puesto` varchar(120) DEFAULT NULL,
+  `direccion_fiscal` varchar(500) DEFAULT NULL,
+  `direccion_entrega` varchar(500) DEFAULT NULL,
+  `ciudad_estado` varchar(160) DEFAULT NULL,
+  `condiciones_pago` varchar(120) DEFAULT NULL,
+  `notas` text DEFAULT NULL,
+  `creado_en` timestamp NULL DEFAULT NULL,
+  `actualizado_en` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `clientes_nombre_unico` (`nombre`),
+  UNIQUE KEY `clientes_uuid_unico` (`uuid`),
+  KEY `clientes_rfc_indice` (`rfc`),
+  KEY `clientes_razon_social_indice` (`razon_social`),
+  KEY `clientes_ciudad_estado_indice` (`ciudad_estado`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `consecutivos_documentos` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -45,7 +112,7 @@ CREATE TABLE IF NOT EXISTS `consecutivos_documentos` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `consecutivos_documentos_empresa_id_serie_anio_unico` (`empresa_id`,`serie`,`anio`),
   CONSTRAINT `consecutivos_documentos_empresa_id_foranea` FOREIGN KEY (`empresa_id`) REFERENCES `empresas` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=71 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `datos_cache` (
   `clave` varchar(255) NOT NULL,
@@ -57,27 +124,105 @@ CREATE TABLE IF NOT EXISTS `datos_cache` (
 
 CREATE TABLE IF NOT EXISTS `empresas` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
   `codigo` varchar(10) NOT NULL,
   `nombre` varchar(255) NOT NULL,
   `creado_en` timestamp NULL DEFAULT NULL,
   `actualizado_en` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `empresas_codigo_unico` (`codigo`)
+  UNIQUE KEY `empresas_codigo_unico` (`codigo`),
+  UNIQUE KEY `empresas_uuid_unico` (`uuid`)
 ) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `estados_proceso` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
   `codigo` varchar(255) NOT NULL,
   `nombre` varchar(255) NOT NULL,
   `posicion` smallint(5) unsigned NOT NULL DEFAULT 0,
   `creado_en` timestamp NULL DEFAULT NULL,
   `actualizado_en` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `estados_proceso_codigo_unico` (`codigo`)
+  UNIQUE KEY `estados_proceso_codigo_unico` (`codigo`),
+  UNIQUE KEY `estados_proceso_uuid_unico` (`uuid`),
+  KEY `estados_proceso_posicion_indice` (`posicion`)
 ) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `fusion_hornos` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `fusion_id` bigint(20) unsigned NOT NULL,
+  `horno_id` bigint(20) unsigned NOT NULL,
+  `capacidad_kg` decimal(12,3) NOT NULL,
+  `creado_en` timestamp NULL DEFAULT NULL,
+  `actualizado_en` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `fusion_hornos_fusion_id_horno_id_unique` (`fusion_id`,`horno_id`),
+  KEY `fusion_hornos_horno_id_foreign` (`horno_id`),
+  CONSTRAINT `fusion_hornos_fusion_id_foreign` FOREIGN KEY (`fusion_id`) REFERENCES `fusiones` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fusion_hornos_horno_id_foreign` FOREIGN KEY (`horno_id`) REFERENCES `hornos` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `fusion_partidas` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
+  `fusion_id` bigint(20) unsigned NOT NULL,
+  `pedido_id` bigint(20) unsigned NOT NULL,
+  `orden_trabajo_id` bigint(20) unsigned DEFAULT NULL,
+  `piezas_programadas` int(10) unsigned NOT NULL DEFAULT 1,
+  `piezas_moldeadas` int(10) unsigned NOT NULL DEFAULT 0,
+  `piezas_vaciadas` int(10) unsigned NOT NULL DEFAULT 0,
+  `peso_unitario_kg` decimal(12,3) NOT NULL DEFAULT 0.000,
+  `peso_total_kg` decimal(14,3) NOT NULL DEFAULT 0.000,
+  `fecha_moldeo` date DEFAULT NULL,
+  `alerta_mismo_dia` tinyint(1) NOT NULL DEFAULT 0,
+  `motivo_mismo_dia` text DEFAULT NULL,
+  `moldeado_en` timestamp NULL DEFAULT NULL,
+  `vaciado_en` timestamp NULL DEFAULT NULL,
+  `creado_en` timestamp NULL DEFAULT NULL,
+  `actualizado_en` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `fusion_partidas_uuid_unico` (`uuid`),
+  KEY `fusion_partidas_fusion_id_foreign` (`fusion_id`),
+  KEY `fusion_partidas_orden_trabajo_id_foreign` (`orden_trabajo_id`),
+  KEY `fusion_partidas_pedido_fusion_indice` (`pedido_id`,`fusion_id`),
+  KEY `fusion_partidas_fecha_moldeo_indice` (`fecha_moldeo`),
+  CONSTRAINT `fusion_partidas_fusion_id_foreign` FOREIGN KEY (`fusion_id`) REFERENCES `fusiones` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fusion_partidas_orden_trabajo_id_foreign` FOREIGN KEY (`orden_trabajo_id`) REFERENCES `ordenes_trabajo` (`id`),
+  CONSTRAINT `fusion_partidas_pedido_id_foreign` FOREIGN KEY (`pedido_id`) REFERENCES `pedidos` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `fusiones` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
+  `codigo` varchar(40) NOT NULL,
+  `material_id` bigint(20) unsigned NOT NULL,
+  `creado_por` bigint(20) unsigned NOT NULL,
+  `fecha` date NOT NULL,
+  `hora_inicio` varchar(5) NOT NULL,
+  `hora_fin` varchar(5) NOT NULL,
+  `franja` varchar(15) NOT NULL DEFAULT 'verde',
+  `estado` varchar(20) NOT NULL DEFAULT 'programada',
+  `capacidad_total_kg` decimal(14,3) NOT NULL DEFAULT 0.000,
+  `peso_asignado_kg` decimal(14,3) NOT NULL DEFAULT 0.000,
+  `alerta_subcarga` tinyint(1) NOT NULL DEFAULT 0,
+  `motivo_excepcion` text DEFAULT NULL,
+  `notas` text DEFAULT NULL,
+  `creado_en` timestamp NULL DEFAULT NULL,
+  `actualizado_en` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `fusiones_codigo_unique` (`codigo`),
+  UNIQUE KEY `fusiones_uuid_unico` (`uuid`),
+  KEY `fusiones_material_id_foreign` (`material_id`),
+  KEY `fusiones_creado_por_foreign` (`creado_por`),
+  KEY `fusiones_fecha_estado_index` (`fecha`,`estado`),
+  KEY `fusiones_fecha_franja_indice` (`fecha`,`franja`),
+  CONSTRAINT `fusiones_creado_por_foreign` FOREIGN KEY (`creado_por`) REFERENCES `usuarios` (`id`),
+  CONSTRAINT `fusiones_material_id_foreign` FOREIGN KEY (`material_id`) REFERENCES `materiales` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `historial_ordenes_trabajo` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
   `orden_trabajo_id` bigint(20) unsigned NOT NULL,
   `usuario_id` bigint(20) unsigned NOT NULL,
   `avance` tinyint(3) unsigned NOT NULL,
@@ -86,14 +231,17 @@ CREATE TABLE IF NOT EXISTS `historial_ordenes_trabajo` (
   `creado_en` timestamp NULL DEFAULT NULL,
   `actualizado_en` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `historial_ordenes_trabajo_uuid_unico` (`uuid`),
   KEY `historial_ordenes_trabajo_orden_trabajo_id_indice` (`orden_trabajo_id`),
   KEY `historial_ordenes_trabajo_usuario_id_indice` (`usuario_id`),
+  KEY `historial_ot_orden_creado_indice` (`orden_trabajo_id`,`creado_en`),
   CONSTRAINT `historial_ordenes_trabajo_orden_trabajo_id_foranea` FOREIGN KEY (`orden_trabajo_id`) REFERENCES `ordenes_trabajo` (`id`),
   CONSTRAINT `historial_ordenes_trabajo_usuario_id_foranea` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `hornos` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
   `nombre` varchar(255) NOT NULL,
   `capacidad_kg` decimal(12,3) NOT NULL,
   `estado` varchar(30) NOT NULL DEFAULT 'disponible',
@@ -102,11 +250,14 @@ CREATE TABLE IF NOT EXISTS `hornos` (
   `creado_en` timestamp NULL DEFAULT NULL,
   `actualizado_en` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `hornos_nombre_unico` (`nombre`)
+  UNIQUE KEY `hornos_nombre_unico` (`nombre`),
+  UNIQUE KEY `hornos_uuid_unico` (`uuid`),
+  KEY `hornos_estado_indice` (`estado`)
 ) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `inspecciones_calidad` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
   `orden_trabajo_id` bigint(20) unsigned NOT NULL,
   `usuario_id` bigint(20) unsigned NOT NULL,
   `carbono` decimal(7,4) DEFAULT NULL,
@@ -120,8 +271,11 @@ CREATE TABLE IF NOT EXISTS `inspecciones_calidad` (
   `creado_en` timestamp NULL DEFAULT NULL,
   `actualizado_en` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `inspecciones_calidad_uuid_unico` (`uuid`),
   KEY `inspecciones_calidad_orden_trabajo_id_indice` (`orden_trabajo_id`),
   KEY `inspecciones_calidad_usuario_id_indice` (`usuario_id`),
+  KEY `inspecciones_calidad_ot_dictamen_indice` (`orden_trabajo_id`,`dictamen`),
+  KEY `inspecciones_calidad_dictamen_creado_indice` (`dictamen`,`creado_en`),
   CONSTRAINT `inspecciones_calidad_orden_trabajo_id_foranea` FOREIGN KEY (`orden_trabajo_id`) REFERENCES `ordenes_trabajo` (`id`),
   CONSTRAINT `inspecciones_calidad_usuario_id_foranea` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -142,33 +296,88 @@ CREATE TABLE IF NOT EXISTS `lotes_trabajos` (
 
 CREATE TABLE IF NOT EXISTS `materiales` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
   `nombre` varchar(255) NOT NULL,
   `descripcion` text DEFAULT NULL,
   `creado_en` timestamp NULL DEFAULT NULL,
   `actualizado_en` timestamp NULL DEFAULT NULL,
+  `tipo` varchar(20) NOT NULL DEFAULT 'fundicion',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `materiales_nombre_unico` (`nombre`)
-) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  UNIQUE KEY `materiales_nombre_unico` (`nombre`),
+  UNIQUE KEY `materiales_uuid_unico` (`uuid`),
+  KEY `materiales_tipo_index` (`tipo`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `migraciones` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `nombre` varchar(255) NOT NULL,
   `lote` int(11) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `modelos_almacen` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
+  `codigo_interno` varchar(60) NOT NULL,
+  `nombre` varchar(180) NOT NULL,
+  `cliente_id` bigint(20) unsigned DEFAULT NULL,
+  `producto_id` bigint(20) unsigned DEFAULT NULL,
+  `propiedad` varchar(20) NOT NULL DEFAULT 'cliente',
+  `estado` varchar(30) NOT NULL DEFAULT 'en_resguardo',
+  `estante` varchar(40) DEFAULT NULL,
+  `repisa` varchar(40) DEFAULT NULL,
+  `zona` varchar(60) DEFAULT NULL,
+  `descripcion_ubicacion` text DEFAULT NULL,
+  `notas` text DEFAULT NULL,
+  `creado_en` timestamp NULL DEFAULT NULL,
+  `actualizado_en` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `modelos_almacen_codigo_interno_unique` (`codigo_interno`),
+  UNIQUE KEY `modelos_almacen_uuid_unico` (`uuid`),
+  KEY `modelos_almacen_cliente_id_foreign` (`cliente_id`),
+  KEY `modelos_almacen_producto_id_foreign` (`producto_id`),
+  KEY `modelos_almacen_nombre_indice` (`nombre`),
+  KEY `modelos_almacen_estado_indice` (`estado`),
+  KEY `modelos_almacen_ubicacion_indice` (`zona`,`estante`,`repisa`),
+  CONSTRAINT `modelos_almacen_cliente_id_foreign` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`),
+  CONSTRAINT `modelos_almacen_producto_id_foreign` FOREIGN KEY (`producto_id`) REFERENCES `productos` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `movimientos_modelos` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
+  `modelo_id` bigint(20) unsigned NOT NULL,
+  `usuario_id` bigint(20) unsigned NOT NULL,
+  `tipo` varchar(30) NOT NULL,
+  `ubicacion_anterior` varchar(160) DEFAULT NULL,
+  `ubicacion_nueva` varchar(160) DEFAULT NULL,
+  `notas` text DEFAULT NULL,
+  `creado_en` timestamp NULL DEFAULT NULL,
+  `actualizado_en` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `movimientos_modelos_uuid_unico` (`uuid`),
+  KEY `movimientos_modelos_usuario_id_foreign` (`usuario_id`),
+  KEY `movimientos_modelos_modelo_creado_indice` (`modelo_id`,`creado_en`),
+  KEY `movimientos_modelos_tipo_indice` (`tipo`),
+  CONSTRAINT `movimientos_modelos_modelo_id_foreign` FOREIGN KEY (`modelo_id`) REFERENCES `modelos_almacen` (`id`),
+  CONSTRAINT `movimientos_modelos_usuario_id_foreign` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `niveles_fundicion` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
   `nivel` tinyint(3) unsigned NOT NULL,
   `nombre` varchar(255) NOT NULL,
   `creado_en` timestamp NULL DEFAULT NULL,
   `actualizado_en` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `niveles_fundicion_nivel_unico` (`nivel`)
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  UNIQUE KEY `niveles_fundicion_nivel_nombre_unico` (`nivel`,`nombre`),
+  UNIQUE KEY `niveles_fundicion_uuid_unico` (`uuid`)
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `ordenes_compra` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
   `empresa_id` bigint(20) unsigned NOT NULL,
   `cliente_id` bigint(20) unsigned NOT NULL,
   `numero_interno` varchar(255) DEFAULT NULL,
@@ -178,15 +387,20 @@ CREATE TABLE IF NOT EXISTS `ordenes_compra` (
   `creado_en` timestamp NULL DEFAULT NULL,
   `actualizado_en` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `ordenes_compra_uuid_unico` (`uuid`),
   UNIQUE KEY `ordenes_compra_empresa_id_numero_interno_unico` (`empresa_id`,`numero_interno`),
   KEY `ordenes_compra_cliente_id_indice` (`cliente_id`),
   KEY `ordenes_compra_empresa_id_numero_externo_indice` (`empresa_id`,`numero_externo`),
+  KEY `ordenes_compra_fecha_compromiso_indice` (`fecha_compromiso`),
+  KEY `ordenes_compra_numero_interno_indice` (`numero_interno`),
+  KEY `ordenes_compra_numero_externo_indice` (`numero_externo`),
   CONSTRAINT `ordenes_compra_cliente_id_foranea` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`),
   CONSTRAINT `ordenes_compra_empresa_id_foranea` FOREIGN KEY (`empresa_id`) REFERENCES `empresas` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=34 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `ordenes_trabajo` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
   `codigo` varchar(255) NOT NULL,
   `pedido_id` bigint(20) unsigned NOT NULL,
   `horno_id` bigint(20) unsigned DEFAULT NULL,
@@ -206,10 +420,13 @@ CREATE TABLE IF NOT EXISTS `ordenes_trabajo` (
   `cantidad` int(10) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `ordenes_trabajo_codigo_unico` (`codigo`),
+  UNIQUE KEY `ordenes_trabajo_uuid_unico` (`uuid`),
   KEY `ordenes_trabajo_creado_por_indice` (`creado_por`),
   KEY `ordenes_trabajo_horno_id_indice` (`horno_id`),
   KEY `ordenes_trabajo_pedido_id_indice` (`pedido_id`),
   KEY `ordenes_trabajo_estado_tipo_indice` (`estado`,`tipo`),
+  KEY `ordenes_trabajo_pedido_estado_indice` (`pedido_id`,`estado`),
+  KEY `ordenes_trabajo_terminado_en_indice` (`terminado_en`),
   CONSTRAINT `ordenes_trabajo_creado_por_foranea` FOREIGN KEY (`creado_por`) REFERENCES `usuarios` (`id`),
   CONSTRAINT `ordenes_trabajo_horno_id_foranea` FOREIGN KEY (`horno_id`) REFERENCES `hornos` (`id`),
   CONSTRAINT `ordenes_trabajo_pedido_id_foranea` FOREIGN KEY (`pedido_id`) REFERENCES `pedidos` (`id`)
@@ -217,6 +434,7 @@ CREATE TABLE IF NOT EXISTS `ordenes_trabajo` (
 
 CREATE TABLE IF NOT EXISTS `pedidos` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
   `codigo` varchar(255) NOT NULL,
   `clave_origen` varchar(255) DEFAULT NULL,
   `orden_compra_id` bigint(20) unsigned NOT NULL,
@@ -235,11 +453,26 @@ CREATE TABLE IF NOT EXISTS `pedidos` (
   `inicio_programacion` date DEFAULT NULL,
   `fin_programacion` date DEFAULT NULL,
   `observaciones` text DEFAULT NULL,
+  `bloqueo_motivo` varchar(140) DEFAULT NULL,
+  `bloqueo_desde` timestamp NULL DEFAULT NULL,
   `creado_en` timestamp NULL DEFAULT NULL,
   `actualizado_en` timestamp NULL DEFAULT NULL,
   `cantidad_pendiente` int(10) unsigned NOT NULL DEFAULT 0,
+  `modelo_almacen_id` bigint(20) unsigned DEFAULT NULL,
+  `flujo_entrada` varchar(20) NOT NULL DEFAULT 'con_modelo',
+  `maquinado_confirmado` tinyint(1) DEFAULT NULL,
+  `medidas_bosquejo` text DEFAULT NULL,
+  `acreditacion_visual_notas` text DEFAULT NULL,
+  `excepcion_evidencia_motivo` text DEFAULT NULL,
+  `hoja_proceso_datos` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`hoja_proceso_datos`)),
+  `hoja_proceso_generada_en` timestamp NULL DEFAULT NULL,
+  `ruta_flujo` varchar(30) NOT NULL DEFAULT 'completa',
+  `pedido_padre_id` bigint(20) unsigned DEFAULT NULL,
+  `excepcion_evidencia_usuario_id` bigint(20) unsigned DEFAULT NULL,
+  `excepcion_evidencia_en` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `pedidos_codigo_unico` (`codigo`),
+  UNIQUE KEY `pedidos_uuid_unico` (`uuid`),
   UNIQUE KEY `pedidos_clave_origen_unico` (`clave_origen`),
   KEY `pedidos_tipo_pedido_inicio_programacion_indice` (`tipo_pedido`,`inicio_programacion`),
   KEY `pedidos_estado_proceso_id_fin_programacion_indice` (`estado_proceso_id`,`fin_programacion`),
@@ -247,15 +480,28 @@ CREATE TABLE IF NOT EXISTS `pedidos` (
   KEY `pedidos_nivel_fundicion_id_indice` (`nivel_fundicion_id`),
   KEY `pedidos_orden_compra_id_indice` (`orden_compra_id`),
   KEY `pedidos_producto_id_indice` (`producto_id`),
+  KEY `pedidos_modelo_almacen_id_foreign` (`modelo_almacen_id`),
+  KEY `pedidos_pedido_padre_id_foreign` (`pedido_padre_id`),
+  KEY `pedidos_excepcion_evidencia_usuario_id_foreign` (`excepcion_evidencia_usuario_id`),
+  KEY `pedidos_tipo_modelo_recibido_indice` (`tipo_pedido`,`modelo_recibido`),
+  KEY `pedidos_flujo_ruta_indice` (`flujo_entrada`,`ruta_flujo`),
+  KEY `pedidos_cantidad_pendiente_indice` (`cantidad_pendiente`),
+  KEY `pedidos_anio_semana_indice` (`anio_programacion`,`semana_programacion`),
+  KEY `pedidos_maquinado_indice` (`requiere_maquinado`,`maquinado_confirmado`),
+  KEY `pedidos_creado_en_indice` (`creado_en`),
   CONSTRAINT `pedidos_estado_proceso_id_foranea` FOREIGN KEY (`estado_proceso_id`) REFERENCES `estados_proceso` (`id`),
+  CONSTRAINT `pedidos_excepcion_evidencia_usuario_id_foreign` FOREIGN KEY (`excepcion_evidencia_usuario_id`) REFERENCES `usuarios` (`id`),
   CONSTRAINT `pedidos_material_id_foranea` FOREIGN KEY (`material_id`) REFERENCES `materiales` (`id`),
+  CONSTRAINT `pedidos_modelo_almacen_id_foreign` FOREIGN KEY (`modelo_almacen_id`) REFERENCES `modelos_almacen` (`id`),
   CONSTRAINT `pedidos_nivel_fundicion_id_foranea` FOREIGN KEY (`nivel_fundicion_id`) REFERENCES `niveles_fundicion` (`id`),
   CONSTRAINT `pedidos_orden_compra_id_foranea` FOREIGN KEY (`orden_compra_id`) REFERENCES `ordenes_compra` (`id`),
+  CONSTRAINT `pedidos_pedido_padre_id_foreign` FOREIGN KEY (`pedido_padre_id`) REFERENCES `pedidos` (`id`),
   CONSTRAINT `pedidos_producto_id_foranea` FOREIGN KEY (`producto_id`) REFERENCES `productos` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=71 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `productos` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
   `codigo_interno` varchar(255) NOT NULL,
   `nombre` varchar(500) NOT NULL,
   `material_id` bigint(20) unsigned NOT NULL,
@@ -263,12 +509,16 @@ CREATE TABLE IF NOT EXISTS `productos` (
   `requiere_maquinado` tinyint(1) NOT NULL DEFAULT 0,
   `creado_en` timestamp NULL DEFAULT NULL,
   `actualizado_en` timestamp NULL DEFAULT NULL,
+  `codigo_cliente` varchar(120) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `productos_codigo_interno_nombre_material_id_unico` (`codigo_interno`,`nombre`,`material_id`),
+  UNIQUE KEY `productos_uuid_unico` (`uuid`),
   KEY `productos_material_id_indice` (`material_id`),
   KEY `productos_codigo_interno_indice` (`codigo_interno`),
+  KEY `productos_codigo_cliente_indice` (`codigo_cliente`),
+  KEY `productos_nombre_indice` (`nombre`),
   CONSTRAINT `productos_material_id_foranea` FOREIGN KEY (`material_id`) REFERENCES `materiales` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=68 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `sesiones` (
   `id` varchar(255) NOT NULL,
@@ -280,6 +530,38 @@ CREATE TABLE IF NOT EXISTS `sesiones` (
   PRIMARY KEY (`id`),
   KEY `sesiones_ultima_actividad_indice` (`ultima_actividad`),
   KEY `sesiones_usuario_id_indice` (`usuario_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `solicitudes_car` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
+  `codigo` varchar(40) NOT NULL,
+  `pedido_id` bigint(20) unsigned NOT NULL,
+  `numero_ciclo` tinyint(3) unsigned NOT NULL DEFAULT 1,
+  `origen` varchar(30) NOT NULL DEFAULT 'liberacion_modelo',
+  `estado` varchar(20) NOT NULL DEFAULT 'abierto',
+  `motivo` text NOT NULL,
+  `accion_requerida` text DEFAULT NULL,
+  `solucion_aplicada` text DEFAULT NULL,
+  `creado_por` bigint(20) unsigned NOT NULL,
+  `atendido_por` bigint(20) unsigned DEFAULT NULL,
+  `cerrado_por` bigint(20) unsigned DEFAULT NULL,
+  `atendido_en` timestamp NULL DEFAULT NULL,
+  `cerrado_en` timestamp NULL DEFAULT NULL,
+  `creado_en` timestamp NULL DEFAULT NULL,
+  `actualizado_en` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `solicitudes_car_codigo_unique` (`codigo`),
+  UNIQUE KEY `solicitudes_car_uuid_unico` (`uuid`),
+  KEY `solicitudes_car_creado_por_foreign` (`creado_por`),
+  KEY `solicitudes_car_atendido_por_foreign` (`atendido_por`),
+  KEY `solicitudes_car_cerrado_por_foreign` (`cerrado_por`),
+  KEY `solicitudes_car_pedido_id_estado_index` (`pedido_id`,`estado`),
+  KEY `solicitudes_car_estado_origen_indice` (`estado`,`origen`),
+  CONSTRAINT `solicitudes_car_atendido_por_foreign` FOREIGN KEY (`atendido_por`) REFERENCES `usuarios` (`id`),
+  CONSTRAINT `solicitudes_car_cerrado_por_foreign` FOREIGN KEY (`cerrado_por`) REFERENCES `usuarios` (`id`),
+  CONSTRAINT `solicitudes_car_creado_por_foreign` FOREIGN KEY (`creado_por`) REFERENCES `usuarios` (`id`),
+  CONSTRAINT `solicitudes_car_pedido_id_foreign` FOREIGN KEY (`pedido_id`) REFERENCES `pedidos` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `tokens_recuperacion_contrasena` (
@@ -315,6 +597,7 @@ CREATE TABLE IF NOT EXISTS `trabajos_fallidos` (
 
 CREATE TABLE IF NOT EXISTS `usuarios` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
   `nombre` varchar(255) NOT NULL,
   `usuario` varchar(50) NOT NULL,
   `correo` varchar(255) DEFAULT NULL,
@@ -326,260 +609,49 @@ CREATE TABLE IF NOT EXISTS `usuarios` (
   `empresa_id` bigint(20) unsigned DEFAULT NULL,
   `perfil` varchar(20) NOT NULL DEFAULT 'consulta',
   `activo` tinyint(1) NOT NULL DEFAULT 1,
+  `modo_piso` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `usuarios_correo_unico` (`correo`),
   UNIQUE KEY `usuarios_usuario_unico` (`usuario`),
+  UNIQUE KEY `usuarios_uuid_unico` (`uuid`),
+  UNIQUE KEY `usuarios_correo_unico` (`correo`),
   KEY `usuarios_empresa_id_indice` (`empresa_id`),
+  KEY `usuarios_perfil_activo_indice` (`perfil`,`activo`),
+  KEY `usuarios_nombre_indice` (`nombre`),
   CONSTRAINT `usuarios_empresa_id_foranea` FOREIGN KEY (`empresa_id`) REFERENCES `empresas` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT IGNORE INTO `migraciones` (`id`,`nombre`,`lote`) VALUES ('1','0001_01_01_000000_create_users_table','1');
-INSERT IGNORE INTO `migraciones` (`id`,`nombre`,`lote`) VALUES ('2','0001_01_01_000001_create_cache_table','1');
-INSERT IGNORE INTO `migraciones` (`id`,`nombre`,`lote`) VALUES ('3','0001_01_01_000002_create_jobs_table','1');
-INSERT IGNORE INTO `migraciones` (`id`,`nombre`,`lote`) VALUES ('4','2026_11_27_000100_create_foundry_tables','1');
-INSERT IGNORE INTO `migraciones` (`id`,`nombre`,`lote`) VALUES ('5','2026_11_27_000200_preserve_product_variants_and_model_quantities','1');
-INSERT IGNORE INTO `migraciones` (`id`,`nombre`,`lote`) VALUES ('6','2026_11_27_000300_traducir_base_de_datos_al_espanol','1');
-INSERT IGNORE INTO `migraciones` (`id`,`nombre`,`lote`) VALUES ('7','2026_11_30_000100_agregar_usuario_de_acceso_a_usuarios','2');
+INSERT IGNORE INTO `migraciones` (`id`,`nombre`,`lote`) VALUES ('14','0001_01_01_000001_crear_tablas_infraestructura_laravel','1');
+INSERT IGNORE INTO `migraciones` (`id`,`nombre`,`lote`) VALUES ('15','2026_01_01_000100_crear_tablas_empresas_y_usuarios','1');
+INSERT IGNORE INTO `migraciones` (`id`,`nombre`,`lote`) VALUES ('16','2026_01_01_000200_crear_tablas_catalogos_y_almacen_modelos','1');
+INSERT IGNORE INTO `migraciones` (`id`,`nombre`,`lote`) VALUES ('17','2026_01_01_000300_crear_tablas_compras_y_pedidos','1');
+INSERT IGNORE INTO `migraciones` (`id`,`nombre`,`lote`) VALUES ('18','2026_01_01_000400_crear_tablas_produccion_y_fusiones','1');
+INSERT IGNORE INTO `migraciones` (`id`,`nombre`,`lote`) VALUES ('19','2026_01_01_000500_crear_tablas_calidad_car_y_adjuntos','1');
 
-INSERT IGNORE INTO `empresas` (`id`,`codigo`,`nombre`,`creado_en`,`actualizado_en`) VALUES ('1','SSMF','SS Metal Foundry','2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `empresas` (`id`,`codigo`,`nombre`,`creado_en`,`actualizado_en`) VALUES ('2','SFS','Steel Fused Solutions','2026-11-30 08:39:13','2026-11-30 08:39:13');
+INSERT IGNORE INTO `empresas` (`id`,`uuid`,`codigo`,`nombre`,`creado_en`,`actualizado_en`) VALUES ('1','01a25136-04c9-7051-bd46-6eb6b9e3c088','SSMF','SS Metal Foundry','2026-11-30 08:39:13','2026-11-30 08:39:13');
+INSERT IGNORE INTO `empresas` (`id`,`uuid`,`codigo`,`nombre`,`creado_en`,`actualizado_en`) VALUES ('2','01a25136-04cd-711e-9538-7ac165603446','SFS','Steel Fused Solutions','2026-11-30 08:39:13','2026-11-30 08:39:13');
 
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('1','TRITURACIÓN',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('2','CHISPAS',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('3','LA GUITARRA',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('4','TRITURACIÓN Y DISEÑO',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('5','BLACO. RENT',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('6','ELIZABETH',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('7','CRIBAMEX',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('8','ZILAR',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('9','LA CONCHA',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('10','MARTÍN QUINTERO',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('11','XANIK',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('12','BOLAÑITOS',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('13','CARLOS OCAMPO',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('14','AGASSINI',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('15','FABRICA DE EQUIPOS',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('16','GUITARRA',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('17','IMISA',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('18','ENGRANES NACIONALES',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `clientes` (`id`,`nombre`,`rfc`,`correo`,`creado_en`,`actualizado_en`) VALUES ('19','PINGUICO',NULL,NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
 
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('1','Acero al Carbón',NULL,'2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('2','Chatarra de Retorno',NULL,'2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('3','Ferroaleaciones',NULL,'2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('4','Aleación Especial',NULL,'2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('5','Hierro Gris',NULL,'2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('6','Hierro Nodular',NULL,'2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('7','Acero Inoxidable 316',NULL,'2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('8','NI HARD 3B M',NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('9','AC MN SS17',NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('10','AC MN SS14',NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('11','HG',NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('12','NI HARD 3AM',NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('13','410',NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('14','4140',NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('15','WCB',NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('16','NI HARD 3B',NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('17','MADERA',NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('18','NODULAR',NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `materiales` (`id`,`nombre`,`descripcion`,`creado_en`,`actualizado_en`) VALUES ('19','ALUMINIO',NULL,'2026-11-30 08:39:14','2026-11-30 08:39:14');
 
-INSERT IGNORE INTO `niveles_fundicion` (`id`,`nivel`,`nombre`,`creado_en`,`actualizado_en`) VALUES ('1','1','Nivel 1','2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `niveles_fundicion` (`id`,`nivel`,`nombre`,`creado_en`,`actualizado_en`) VALUES ('2','2','Nivel 2','2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `niveles_fundicion` (`id`,`nivel`,`nombre`,`creado_en`,`actualizado_en`) VALUES ('3','3','Nivel 3','2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `niveles_fundicion` (`id`,`nivel`,`nombre`,`creado_en`,`actualizado_en`) VALUES ('4','4','Nivel 4','2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `niveles_fundicion` (`id`,`nivel`,`nombre`,`creado_en`,`actualizado_en`) VALUES ('5','5','Nivel 5','2026-11-30 08:39:13','2026-11-30 08:39:13');
+INSERT IGNORE INTO `niveles_fundicion` (`id`,`uuid`,`nivel`,`nombre`,`creado_en`,`actualizado_en`) VALUES ('1','01a25136-060e-7ff7-987e-8b822238f3ef','1','Nivel 1','2026-12-03 14:55:56','2026-12-03 14:55:56');
 
-INSERT IGNORE INTO `estados_proceso` (`id`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('1','pendiente','Por fundir / pendiente','0','2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `estados_proceso` (`id`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('2','modelo_pendiente','Modelo faltante','1','2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `estados_proceso` (`id`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('3','moldeo','Modelado / moldeo','2','2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `estados_proceso` (`id`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('4','programado','Programado','3','2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `estados_proceso` (`id`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('5','fusion','Fundición en proceso','4','2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `estados_proceso` (`id`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('6','tratamiento_termico','Tratamiento térmico','5','2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `estados_proceso` (`id`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('7','maquinado','Maquinado','6','2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `estados_proceso` (`id`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('8','acabados','Acabados','7','2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `estados_proceso` (`id`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('9','calidad','Inspección de calidad','8','2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `estados_proceso` (`id`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('10','terminado','Terminado','9','2026-11-30 08:39:13','2026-11-30 08:39:13');
+INSERT IGNORE INTO `estados_proceso` (`id`,`uuid`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('1','01a25136-064c-77db-9615-661a75b086e7','pendiente','Por fundir / pendiente','0','2026-11-30 08:39:13','2026-11-30 08:39:13');
+INSERT IGNORE INTO `estados_proceso` (`id`,`uuid`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('2','01a25136-064e-7781-ae4f-45847fc4c7bd','modelo_pendiente','Modelo faltante','1','2026-11-30 08:39:13','2026-11-30 08:39:13');
+INSERT IGNORE INTO `estados_proceso` (`id`,`uuid`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('3','01a25136-0650-7a31-9e28-e0ed2ba9d085','moldeo','Modelado / moldeo','2','2026-11-30 08:39:13','2026-11-30 08:39:13');
+INSERT IGNORE INTO `estados_proceso` (`id`,`uuid`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('4','01a25136-0652-77f3-aec5-62ee01e9d764','programado','Programado','3','2026-11-30 08:39:13','2026-11-30 08:39:13');
+INSERT IGNORE INTO `estados_proceso` (`id`,`uuid`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('5','01a25136-0654-7620-844c-aaab21795bdf','fusion','Fundición en proceso','4','2026-11-30 08:39:13','2026-11-30 08:39:13');
+INSERT IGNORE INTO `estados_proceso` (`id`,`uuid`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('6','01a25136-0656-7a08-8aed-8aa69b85321e','tratamiento_termico','Tratamiento térmico','5','2026-11-30 08:39:13','2026-11-30 08:39:13');
+INSERT IGNORE INTO `estados_proceso` (`id`,`uuid`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('7','01a25136-0658-786e-913c-60daee041880','maquinado','Maquinado','6','2026-11-30 08:39:13','2026-11-30 08:39:13');
+INSERT IGNORE INTO `estados_proceso` (`id`,`uuid`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('8','01a25136-065a-77b6-98cd-d765d870a157','acabados','Acabados','7','2026-11-30 08:39:13','2026-11-30 08:39:13');
+INSERT IGNORE INTO `estados_proceso` (`id`,`uuid`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('9','01a25136-065c-78ed-8eb2-3ded19834424','calidad','Inspección de calidad','8','2026-11-30 08:39:13','2026-11-30 08:39:13');
+INSERT IGNORE INTO `estados_proceso` (`id`,`uuid`,`codigo`,`nombre`,`posicion`,`creado_en`,`actualizado_en`) VALUES ('10','01a25136-065e-782d-899d-5910741748f9','terminado','Terminado','9','2026-11-30 08:39:13','2026-11-30 08:39:13');
 
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('1','QLLX6412-A-47M','LISTÓN PARA QUEB. DE LISTONES GENÉRICA SIN NÚMERO','8','390.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('2','QMMMC106-A-17','MUELA MÓVIL METSO C106 3/6','9','1080.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('3','QCEC3-A-17','PLATO DISTRIBUIDOR PARA QUEB. SYMONS 3 FT SH','10','302.000','1','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('4','110926001-A-10','BUJE CÓNICO B1310-5M','11','35.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('5','QLLAMC13-A-45 M','LISTÓN EXTEC C-13','12','285.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('6','LEGACY-B45-04','CUCHARAS ESCOREADORAS CON MANGO (SOLDADAS)','13','10.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('7','DEL CLIENTE','CUÑA PARA MUELA MÓVIL','10','20.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('8','QMFP2436-F-17','MUELA FIJA PETTIBONE 24X36 PERFIL GRUESO','9','815.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('9','QMMP2436-F-17','MUELA MÓVIL PETTIBONE 24X36 PERFIL GRUESO','9','870.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('10','311025001-A-22','BUJE BALERO DE CRIBA','14','190.000','1','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('11','QMFMC80-B-17','MUELA FIJA METSO C80','9','590.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('12','QMFMC106-A-17','MUELA FIJA METSO C106 4/6','9','1050.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('13','QMMMC106-A-17','MUELA MÓVIL METSO C106 4/6','9','1080.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('14','QMAMC106-B-14','BLINDAJE INFERIOR IZQUIERDO PARA METSO C106 4/6','10','70.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('15','QMTMC106-A-22','TOGGLE PARA METSO C106 4/6','14','120.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('16','LEGACY-B46-10','CUÑA PARA LISTÓN DE IMPACTOR 1','10','6.250','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('17','LEGACY-B46-11','CUCHARAS ESCOREADORAS CON MANGO (SOLDADAS)','13','10.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('18','40029-A','PTE 12-150','15','16.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('19','QLLX4040-A-17','LISTÓN PARA QUEBRADORA 4040','9','90.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('20','160323001-A-13','CUADROS DE DESGASTE','9','20.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('21','MMN107-B-47','LAINA MÓVIL JCT 105 (SMOOTH)','16','15.000','1','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('22','LEGACY-B47-04','PANTALLA IMPACTOR HARTL 1060 IC/ROSCA P/TORNILLO DE 15/16','9','70.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('23','XO-MF-30X42','MODELO MUELA FIJA PERFIL MEDIO GRUESO PARA QUEB. TELSMITH 30X42','17','0.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('24','QMFMC106-A-17','MUELA FIJA METSO C106 5/6','9','1050.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('25','QMMMC106-A-17','MUELA MÓVIL METSO C106 5/6','9','1080.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('26','QMDMC106-A-14','BLINDAJE SUP DERECHO PARA METSO C106 5/6','10','90.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('27','QMZMC106-A-14','BLINDAJE SUP IZQUIERDO PARA METSO C106 5/6','10','90.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('28','QMDMC106-B-14','BLINDAJE INFERIOR DERECHO PARA METSO C106 5/6','10','70.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('29','QMZMC106-B-14','BLINDAJE INFERIOR IZQUIERDO PARA METSO C106 5/6','10','70.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('30','QMTMC106-A-22','TOGGLE PARA METSO C106 5/6','14','120.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('31','LEGACY-B47-13','PARRILLA DE TRITURACIÓN DE CALIZA SISTEMA I Y II','9','825.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('32','SP70914','CARCAZA AM','11','4.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('33','SP70367','CARCAZA AP','11','10.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('34','2 BANDAS 10 HP','POLEA DE 2 BANDAS (10 HP)','11','15.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('35','41450','CPO 12-300','15','192.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('36','41450','BTE 12-300','15','192.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('37','42305','DCO 12-300','15','105.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('38','41482','VTE 24\"','15','25.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('39','41483','BUJE 24\"','15','7.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('40','41425','PTE 2, 3-1500','15','15.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('41','QMFX1030-A-17','MUELA FIJA 10X36','9','280.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('42','QMMX1030-A-17','MUELA MÓVIL 10X36','9','305.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('43','QMDX1030-A-17','BLINDAJE 10X36','10','45.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('44','QMFMC106-A-17','MUELA FIJA METSO C106 6/6','9','1050.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('45','QMMMC106-A-17','MUELA MÓVIL METSO C106 6/6','9','1080.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('46','QMDMC106-A-14','BLINDAJE SUP DERECHO PARA METSO C106 6/6','10','90.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('47','QMZMC106-A-14','BLINDAJE SUP IZQUIERDO PARA METSO C106 6/6','10','90.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('48','QMDMC106-B-14','BLINDAJE INFERIOR DERECHO PARA METSO C106 6/6','10','70.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('49','QMZMC106-B-14','BLINDAJE INFERIOR IZQUIERDO PARA METSO C106 6/6','10','70.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('50','QMTMC106-A-22','TOGGLE PARA METSO C106 6/6','14','120.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('51','XO-MF-30X42','MUELA FIJA PERFIL MEDIO GRUESO PARA QUEB. TELSMITH 30X42','9','1120.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('52','BLVBXHD100-A-47','VOLUTA PARA BOMBA GOULDS XHD 100','16','150.000','1','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('53','BLPBXHD100-A-47','PLATO DE SUCCIÓN BOMBA GOULDS XHD 100','16','80.000','1','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('54','BLIBXCH100-A-47','IMPULSOR BOMBA GOULDS XHD 100','16','60.000','1','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('55','BLVBXHD80-A-47','VOLUTA PARA BOMBA GOULDS XHD 80','16','60.000','1','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('56','BLPBXHD80-A-47','PLATO DE SUCCIÓN PARA BOMBA XHD 80','16','26.000','1','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('57','BLIBXHD80-A-47','IMPULSOR PARA BOMBA XHD 80','16','25.000','1','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('58','41928','VTE 10\" CIEGO','15','3.300','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('59','24532','BUJE IMPACTOR 16\" DIAM.','15','60.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('60','24531','VTE 16\" HEX','15','14.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('61','QLPD5048-A-17','PLACA 16 x 11 x 1 1/2 C/4 BARRENOS STD 3/4\" IMPACTOR 50X48','9','35.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('62','Z=80','ENGRANE Z=80','18','660.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('63','QMST3042-B-17','CUÑA WEDGE FOR SWING JAW DIE (LH) IZQ PARA QUEB. TRIO 30X42','9','26.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('64','QMST3042-A-17','CUÑA WEDGE FOR SWING JAW DIE (RH) DER PARA QUEB. TRIO 30X42','9','26.000','0','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('65','BLVW86-A-47','VOLUTA PARA QUEB. WARMAN 8X6','19','250.000','1','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('66','BLPW86-A-47','PLATO DE SUCCIÓN PARA QUEB. WARMAN 8X6','19','115.000','1','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `productos` (`id`,`codigo_interno`,`nombre`,`material_id`,`peso_unitario_kg`,`requiere_maquinado`,`creado_en`,`actualizado_en`) VALUES ('67','BLLW86-A-47','FRAME PLATE WARMAN 8X6','19','82.000','1','2026-11-30 08:39:14','2026-11-30 08:39:14');
 
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('1','1','1',NULL,'REP. OC130','2026-09-24','2026-10-05','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('2','1','2','250626-137','26097','2026-06-25','2026-08-14','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('3','1','3','091026-223','4133','2026-10-09','2026-11-29','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('4','1','4','090926-203','090926-203','2026-09-09','2026-09-30','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('5','1','5','090926-204','090926-204','2026-09-09','2026-10-12','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('6','1','6','280926-215','26469','2026-09-28','2026-11-01','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('7','1','7','301026-243','301026-243','2026-10-30','2026-11-12','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('8','1','8','071026-221','4200002021','2026-10-07','2026-11-09','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('9','1','9','061026-222','061026-221','2026-10-06','2026-11-16','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('10','1','2','161026-231','27611','2026-10-16','2026-11-13','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('11','1','10','240926-212','240926-212','2026-09-23','2026-10-23','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('12','1','11','301026-237','45921-2','2026-10-30','2026-11-09','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('13','1','7','300926-217-300926-218','300926-217','2026-09-30','2026-11-02','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('14','1','7','290926-216','290926-216','2026-09-29','2026-10-30','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('15','1','12','031126-241','906167','2026-11-03','2026-11-16','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('16','1','13','301026-239','301026-239','2026-10-30','2026-11-19','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('17','1','13','141026-225','141026-225','2026-10-14','2026-11-16','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('18','1','14','161026-230','P00431','2026-10-16','2026-11-19','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('19','1','15','141026-226','53152','2026-10-14','2026-11-09','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('20','1','15','211026-233','53195','2026-10-21','2026-11-18','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('21','1','11','260826-194','44466-2','2026-08-25','2026-10-02','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('22','1','11','230926-209','45024-1','2026-09-23','2026-10-23','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('23','1','11','061026-220','45383-1','2026-10-06','2026-11-06','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('24','1','13','211026-232','211026-232','2026-10-21','2026-11-04','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('25','1','16','031126-242','X ENVIAR','2026-11-03','2026-11-26','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('26','1','11','141026-227','45550-1','2026-10-14','2026-11-09','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('27','1','11','141026-228','45502-2','2026-10-14','2026-11-09','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('28','1','11','161026-229','45600-2','2026-10-16','2026-11-13','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('29','1','15','271026-235','53305','2026-10-27','2026-11-27','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('30','1','17','291026-236','291026-236','2026-10-29','2026-11-27','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('31','1','18','231026-234','19373','2026-10-23','2026-11-20','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('32','1','19','301026-238','120597','2026-11-06','2026-12-03','2026-11-30 08:39:14','2026-11-30 08:39:14');
-INSERT IGNORE INTO `ordenes_compra` (`id`,`empresa_id`,`cliente_id`,`numero_interno`,`numero_externo`,`fecha_compra`,`fecha_compromiso`,`creado_en`,`actualizado_en`) VALUES ('33','1','12',NULL,'GEISH','2026-05-25','2026-07-10','2026-11-30 08:39:14','2026-11-30 08:39:14');
 
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('1','SSMF-PF-2026-00001','B44-01','1','1','8',NULL,'1','fundicion','3','390.000','0.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 44. Estado original: 2 OK, 1 PENDIENTE. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','0');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('2','SSMF-PF-2026-00002','B44-02','2','2','9',NULL,'1','fundicion','1','1080.000','0.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 44. Estado original: 03/11/2026. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','0');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('3','SSMF-PF-2026-00003','B45-01','3','3','10',NULL,'7','fundicion','1','302.000','0.000','1','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 45. Estado original: MAQUINADOS. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','0');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('4','SSMF-PF-2026-00004','B45-02','4','4','11',NULL,'8','fundicion','2','35.000','0.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 45. Estado original: ACABADOS. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','0');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('5','SSMF-PF-2026-00005','B45-03','5','5','12',NULL,'8','fundicion','4','285.000','0.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 45. Estado original: ACABADOS. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','0');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('6','SSMF-PF-2026-00006','B45-04','6','6','13',NULL,'8','fundicion','50','10.000','0.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 45. Estado original: ACABADOS. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','0');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('7','SSMF-PF-2026-00007','B46-01','7','7','10',NULL,'8','fundicion','1','20.000','0.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 46 (ACTIVA). Estado original: ACABADOS. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','0');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('8','SSMF-PF-2026-00008','B46-02','8','8','9',NULL,'4','fundicion','1','815.000','815.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 46 (ACTIVA). Estado original: PROG 46. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('9','SSMF-PF-2026-00009','B46-03','8','9','9',NULL,'4','fundicion','1','870.000','870.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 46 (ACTIVA). Estado original: PROG 46. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('10','SSMF-PF-2026-00010','B46-04','9','10','14',NULL,'8','fundicion','1','190.000','0.000','1','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 46 (ACTIVA). Estado original: ACABADOS. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','0');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('11','SSMF-PF-2026-00011','B46-05','10','11','9',NULL,'4','fundicion','3','590.000','1770.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 46 (ACTIVA). Estado original: PROG 46. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','3');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('12','SSMF-PF-2026-00012','B46-06','2','12','9',NULL,'1','fundicion','1','1050.000','0.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 46 (ACTIVA). Estado original: EN ESPERA. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','0');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('13','SSMF-PF-2026-00013','B46-07','2','13','9',NULL,'1','fundicion','1','1080.000','0.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 46 (ACTIVA). Estado original: EN ESPERA. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','0');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('14','SSMF-PF-2026-00014','B46-08','2','14','10',NULL,'8','fundicion','1','70.000','0.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 46 (ACTIVA). Estado original: ACABADOS. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','0');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('15','SSMF-PF-2026-00015','B46-09','2','15','14',NULL,'8','fundicion','1','120.000','0.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 46 (ACTIVA). Estado original: ACABADOS. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','0');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('16','SSMF-PF-2026-00016','B46-10','11','16','10',NULL,'4','fundicion','8','6.250','50.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 46 (ACTIVA). Estado original: PROG 46. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','8');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('17','SSMF-PF-2026-00017','B46-11','6','17','13',NULL,'8','fundicion','50','10.000','0.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 46 (ACTIVA). Estado original: ACABADOS. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','0');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('18','SSMF-PF-2026-00018','B46-12','12','18','15',NULL,'8','fundicion','2','16.000','0.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 46 (ACTIVA). Estado original: ACABADOS. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','0');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('19','SSMF-PF-2026-00019','B47-01','13','19','9',NULL,'8','fundicion','8','90.000','540.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: 2 ACABADOS, 4 PROG 46. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','6');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('20','SSMF-PF-2026-00020','B47-02','14','20','9',NULL,'3','fundicion','22','20.000','440.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: MOLDEO. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','22');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('21','SSMF-PF-2026-00021','B47-03','15','21','16',NULL,'4','fundicion','2','15.000','30.000','1','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: PROG 46. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','2');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('22','SSMF-PF-2026-00022','B47-04','16','22','9',NULL,'1','fundicion','2','70.000','140.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: PENDIENTE. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','2');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('23','SSMF-PM-2026-00001','B47-05','17','23','17',NULL,'2','modelo','1','0.000','0.000','0','0',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: MODELO FALTANTE. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('24','SSMF-PF-2026-00023','B47-06','2','24','9',NULL,'4','fundicion','1','1050.000','1050.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: PROGRAMAR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('25','SSMF-PF-2026-00024','B47-07','2','25','9',NULL,'4','fundicion','1','1080.000','1080.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: PROGRAMAR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('26','SSMF-PF-2026-00025','B47-08','2','26','10',NULL,'4','fundicion','1','90.000','90.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: PROGRAMAR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('27','SSMF-PF-2026-00026','B47-09','2','27','10',NULL,'4','fundicion','1','90.000','90.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: PROGRAMAR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('28','SSMF-PF-2026-00027','B47-10','2','28','10',NULL,'4','fundicion','1','70.000','70.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: PROGRAMAR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('29','SSMF-PF-2026-00028','B47-11','2','29','10',NULL,'4','fundicion','1','70.000','70.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: PROGRAMAR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('30','SSMF-PF-2026-00029','B47-12','2','30','14',NULL,'4','fundicion','1','120.000','120.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: PROGRAMAR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('31','SSMF-PF-2026-00030','B47-13','18','31','9',NULL,'3','fundicion','2','825.000','1650.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: MOLDEO. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','2');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('32','SSMF-PF-2026-00031','B47-14','19','32','11',NULL,'3','fundicion','10','4.000','40.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: MOLDEO. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','10');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('33','SSMF-PF-2026-00032','B47-15','19','33','11',NULL,'3','fundicion','10','10.000','100.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: MOLDEO. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','10');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('34','SSMF-PF-2026-00033','B47-16','20','34','11',NULL,'3','fundicion','6','15.000','90.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: MOLDEO. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','6');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('35','SSMF-PF-2026-00034','B47-17','21','35','15',NULL,'4','fundicion','1','192.000','192.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: PROG 46. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('36','SSMF-PF-2026-00035','B47-18','21','36','15',NULL,'8','fundicion','1','192.000','0.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: ACABADOS. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','0');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('37','SSMF-PF-2026-00036','B47-19','21','37','15',NULL,'8','fundicion','1','105.000','0.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: ACABADOS. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','0');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('38','SSMF-PF-2026-00037','B47-20','22','38','15',NULL,'4','fundicion','10','25.000','250.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: PROG 46. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','10');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('39','SSMF-PF-2026-00038','B47-21','22','39','15',NULL,'4','fundicion','10','7.000','70.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: PROG 46. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','10');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('40','SSMF-PF-2026-00039','B47-22','23','40','15',NULL,'4','fundicion','4','15.000','60.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 47. Estado original: PROG 46. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','4');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('41','SSMF-PF-2026-00040','B48-01','24','41','9',NULL,'1','fundicion','1','280.000','280.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: POR FUNDIR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('42','SSMF-PF-2026-00041','B48-02','24','42','9',NULL,'1','fundicion','1','305.000','305.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: POR FUNDIR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('43','SSMF-PF-2026-00042','B48-03','24','43','10',NULL,'1','fundicion','2','45.000','90.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: POR FUNDIR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','2');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('44','SSMF-PF-2026-00043','B48-04','2','44','9',NULL,'1','fundicion','1','1050.000','1050.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: POR FUNDIR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('45','SSMF-PF-2026-00044','B48-05','2','45','9',NULL,'1','fundicion','1','1080.000','1080.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: POR FUNDIR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('46','SSMF-PF-2026-00045','B48-06','2','46','10',NULL,'1','fundicion','1','90.000','90.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: POR FUNDIR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('47','SSMF-PF-2026-00046','B48-07','2','47','10',NULL,'1','fundicion','1','90.000','90.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: POR FUNDIR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('48','SSMF-PF-2026-00047','B48-08','2','48','10',NULL,'1','fundicion','1','70.000','70.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: POR FUNDIR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('49','SSMF-PF-2026-00048','B48-09','2','49','10',NULL,'1','fundicion','1','70.000','70.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: POR FUNDIR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('50','SSMF-PF-2026-00049','B48-10','2','50','14',NULL,'1','fundicion','1','120.000','120.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: POR FUNDIR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('51','SSMF-PF-2026-00050','B48-11','17','51','9',NULL,'2','fundicion','1','1120.000','1120.000','0','0',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: MODELO FALTANTE. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('52','SSMF-PF-2026-00051','B48-12','25','52','16',NULL,'7','fundicion','2','150.000','300.000','1','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: MAQUINADO. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','2');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('53','SSMF-PF-2026-00052','B48-13','25','53','16',NULL,'7','fundicion','2','80.000','160.000','1','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: MAQUINADO. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','2');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('54','SSMF-PF-2026-00053','B48-14','25','54','16',NULL,'7','fundicion','2','60.000','120.000','1','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: MAQUINADO. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','2');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('55','SSMF-PF-2026-00054','B48-15','25','55','16',NULL,'7','fundicion','2','60.000','120.000','1','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: MAQUINADO. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','2');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('56','SSMF-PF-2026-00055','B48-16','25','56','16',NULL,'7','fundicion','2','26.000','52.000','1','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: MAQUINADO. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','2');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('57','SSMF-PF-2026-00056','B48-17','25','57','16',NULL,'7','fundicion','2','25.000','50.000','1','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: MAQUINADO. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','2');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('58','SSMF-PF-2026-00057','B48-18','26','40','15',NULL,'4','fundicion','2','15.000','30.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: PROG 46. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','2');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('59','SSMF-PF-2026-00058','B48-19','27','58','15',NULL,'4','fundicion','50','3.300','165.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: PROG 46. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','50');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('60','SSMF-PF-2026-00059','B48-20','28','59','15',NULL,'4','fundicion','10','60.000','600.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: PROG 46. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','10');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('61','SSMF-PF-2026-00060','B48-21','28','60','15',NULL,'4','fundicion','10','14.000','140.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: PROG 46. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','10');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('62','SSMF-PF-2026-00061','B48-22','29','32','11',NULL,'1','fundicion','5','4.000','20.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: POR FUNDIR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','5');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('63','SSMF-PF-2026-00062','B48-23','29','33','11',NULL,'1','fundicion','5','10.000','50.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: POR FUNDIR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','5');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('64','SSMF-PF-2026-00063','B48-24','30','61','9',NULL,'1','fundicion','5','35.000','175.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: POR FUNDIR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','5');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('65','SSMF-PF-2026-00064','B48-25','31','62','18',NULL,'1','fundicion','1','660.000','660.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 48. Estado original: PRIORIDAD ALTA. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('66','SSMF-PF-2026-00065','B49-01','32','63','9',NULL,'1','fundicion','2','26.000','52.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 49. Estado original: POR FUNDIR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','2');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('67','SSMF-PF-2026-00066','B49-02','32','64','9',NULL,'1','fundicion','2','26.000','52.000','0','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: SEMANA 49. Estado original: POR FUNDIR. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','2');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('68','SSMF-PF-2026-00067','BSP-01','33','65','19',NULL,'1','fundicion','1','250.000','250.000','1','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: PEDIDOS ESPECIALES / GEISH. Estado original: ESPECIAL GEISH. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('69','SSMF-PF-2026-00068','BSP-02','33','66','19',NULL,'1','fundicion','1','115.000','115.000','1','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: PEDIDOS ESPECIALES / GEISH. Estado original: ESPECIAL GEISH. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
-INSERT IGNORE INTO `pedidos` (`id`,`codigo`,`clave_origen`,`orden_compra_id`,`producto_id`,`material_id`,`nivel_fundicion_id`,`estado_proceso_id`,`tipo_pedido`,`cantidad`,`peso_unitario_kg`,`peso_por_fundir_kg`,`requiere_maquinado`,`modelo_recibido`,`anio_programacion`,`semana_programacion`,`inicio_programacion`,`fin_programacion`,`observaciones`,`creado_en`,`actualizado_en`,`cantidad_pendiente`) VALUES ('70','SSMF-PF-2026-00069','BSP-03','33','67','19',NULL,'1','fundicion','1','82.000','82.000','1','1',NULL,NULL,NULL,NULL,'Importado del archivo original. Grupo de origen: PEDIDOS ESPECIALES / GEISH. Estado original: ESPECIAL GEISH. La programación queda pendiente de asignación manual.','2026-11-30 08:39:14','2026-11-30 08:39:14','1');
 
-INSERT IGNORE INTO `hornos` (`id`,`nombre`,`capacidad_kg`,`estado`,`temperatura_actual`,`observaciones`,`creado_en`,`actualizado_en`) VALUES ('1','HORNO A','1500.000','disponible',NULL,'Temperatura pendiente de captura manual. Sin conexión a sensores.','2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `hornos` (`id`,`nombre`,`capacidad_kg`,`estado`,`temperatura_actual`,`observaciones`,`creado_en`,`actualizado_en`) VALUES ('2','HORNO B','1800.000','disponible',NULL,'Temperatura pendiente de captura manual. Sin conexión a sensores.','2026-11-30 08:39:13','2026-11-30 08:39:13');
-INSERT IGNORE INTO `hornos` (`id`,`nombre`,`capacidad_kg`,`estado`,`temperatura_actual`,`observaciones`,`creado_en`,`actualizado_en`) VALUES ('3','HORNO C','2000.000','mantenimiento',NULL,'Temperatura pendiente de captura manual. Sin conexión a sensores.','2026-11-30 08:39:13','2026-11-30 08:39:13');
+INSERT IGNORE INTO `hornos` (`id`,`uuid`,`nombre`,`capacidad_kg`,`estado`,`temperatura_actual`,`observaciones`,`creado_en`,`actualizado_en`) VALUES ('1','01a25136-06f2-774b-b5f5-e3330d76adb2','HORNO A','1500.000','disponible',NULL,'Temperatura pendiente de captura manual. Sin conexión a sensores.','2026-11-30 08:39:13','2026-11-30 08:39:13');
+INSERT IGNORE INTO `hornos` (`id`,`uuid`,`nombre`,`capacidad_kg`,`estado`,`temperatura_actual`,`observaciones`,`creado_en`,`actualizado_en`) VALUES ('2','01a25136-06f4-7f3f-88e7-52059c4d8ac0','HORNO B','1800.000','disponible',NULL,'Temperatura pendiente de captura manual. Sin conexión a sensores.','2026-11-30 08:39:13','2026-11-30 08:39:13');
+INSERT IGNORE INTO `hornos` (`id`,`uuid`,`nombre`,`capacidad_kg`,`estado`,`temperatura_actual`,`observaciones`,`creado_en`,`actualizado_en`) VALUES ('3','01a25136-06f7-74a7-8d0c-105f5945f855','HORNO C','2000.000','disponible',NULL,'Temperatura pendiente de captura manual. Sin conexión a sensores.','2026-11-30 08:39:13','2026-11-30 08:39:13');
 
-INSERT IGNORE INTO `consecutivos_documentos` (`id`,`empresa_id`,`serie`,`anio`,`ultimo_numero`) VALUES ('1','1','PF','2026','69');
-INSERT IGNORE INTO `consecutivos_documentos` (`id`,`empresa_id`,`serie`,`anio`,`ultimo_numero`) VALUES ('23','1','PM','2026','1');
 
 CREATE ALGORITHM=MERGE SQL SECURITY INVOKER VIEW `adaptador_sesiones` AS SELECT `id` AS `id`, `usuario_id` AS `user_id`, `direccion_ip` AS `ip_address`, `agente_usuario` AS `user_agent`, `contenido` AS `payload`, `ultima_actividad` AS `last_activity` FROM `sesiones`;
 CREATE ALGORITHM=MERGE SQL SECURITY INVOKER VIEW `adaptador_tokens_recuperacion_contrasena` AS SELECT `correo` AS `email`, `token` AS `token`, `creado_en` AS `created_at` FROM `tokens_recuperacion_contrasena`;

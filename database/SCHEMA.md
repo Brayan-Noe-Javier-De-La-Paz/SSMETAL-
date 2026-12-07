@@ -62,6 +62,7 @@ erDiagram
 ## Identificadores
 
 - Claves primarias numéricas para relaciones; el folio visible es una columna única independiente.
+- Las 21 tablas de entidades de negocio incluyen una columna `uuid` (`CHAR(36)` `UNIQUE`, UUIDv7 ordenado por tiempo generado automáticamente mediante el trait `App\Models\Concerns\HasUuid`) para búsquedas indexadas rápidas (`Model::findByUuid()`, `whereUuid()`, búsqueda global y backlog) y referencias externas, además de índices simples y compuestos sobre columnas frecuentes de filtro y orden.
 - `SSMF-PF-2026-00001`: pedido de fundición.
 - `SFS-PM-2026-00001`: pedido de modelo.
 - `SSMF-OTI-2026-00001`: OT interna.
@@ -79,7 +80,7 @@ Las compras se consideran cabeceras: sus fechas se comparten entre sus partidas.
 
 ## Idioma y compatibilidad con Laravel
 
-Las 30 tablas físicas (23 iniciales + 7 del Plan v3), sus columnas, índices y llaves foráneas tienen nombres en español, sin tildes en los identificadores SQL. Se conservan `id`, `uuid`, `token` y unidades como `kg`, por ser identificadores técnicos. Los códigos de documento y los nombres de las empresas se conservan.
+Las 31 tablas físicas (incluyendo `migraciones` y `solicitudes_car`), sus columnas, índices y llaves foráneas tienen nombres en español, sin tildes en los identificadores SQL. Se conservan `id`, `uuid`, `token` y unidades como `kg`, por ser identificadores técnicos. Los códigos de documento y los nombres de las empresas se conservan.
 
 Ejemplos de campos: `clientes.nombre`, `usuarios.usuario`, `usuarios.correo`, `usuarios.contrasena`, `usuarios.modo_piso`, `pedidos.cantidad`, `pedidos.modelo_recibido`, `pedidos.peso_unitario_kg`, `pedidos.peso_por_fundir_kg`, `pedidos.flujo_entrada`, `ordenes_trabajo.avance`, `fusiones.franja`, `modelos_almacen.codigo_interno`, `sesiones.ultima_actividad` y `migraciones.nombre`.
 
@@ -101,4 +102,4 @@ Estas vistas no duplican información. Exponen alias técnicos al framework y es
 
 El despliegue de la aplicación utiliza MySQL/MariaDB. SQLite en memoria se utiliza para probar los flujos de negocio; los servicios internos con vistas actualizables se verifican sobre MySQL.
 
-La traducción se aplica con una migración incremental. Las migraciones históricas conservan sus nombres y reproducen el esquema anterior antes de aplicar la traducción en una instalación nueva; no deben editarse ni ejecutarse manualmente fuera de Artisan.
+Las 6 migraciones consolidadas crean desde cero el esquema completo en español (incluyendo las 7 vistas `adaptador_*` generadas por `VistasLaravel::crear()`). Cualquier cambio futuro al esquema debe realizarse mediante nuevas migraciones incrementales sin alterar las tablas existentes.
