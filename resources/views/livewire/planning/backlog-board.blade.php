@@ -1,5 +1,6 @@
 @php
     use App\Support\Format;
+    use App\Support\Modules;
 @endphp
 
 <div class="space-y-5 min-w-0 w-full">
@@ -8,19 +9,19 @@
             title="Backlog de pedidos"
             eyebrow="01 · Comercial y Planeación"
             icon="view.orders"
-            subtitle="Revisa qué pedidos faltan por producir, asigna su semana y mándalos a OT o fusión"
+            subtitle="Revisa los pedidos pendientes, asigna su semana de programación y consulta o edita su progreso"
             :help-steps="[
-                'Usa los chips rápidos de abajo para ver al instante lo urgente, sin programar o listo para OT.',
+                'Usa los chips rápidos de abajo para ver al instante lo urgente, sin programar o sin modelo.',
                 'Haz clic en la semana de cualquier pedido para programarla directamente sin salir de la tabla.',
-                'Presiona «Levantar OT» o «Checklist» en la última columna para avanzar el pedido al siguiente paso.',
+                'Presiona «Ver progreso» en la última columna para avanzar o editar sus etapas.',
             ]"
         >
-            @if ($canOperate)
+            @if ($canOperate && Modules::enabled('melting_planner'))
                 <x-ui.btn variant="ghost" icon="nav.melting_planner" :href="route('melts.planner')">
                     Armador de fusiones
                 </x-ui.btn>
             @endif
-            @if ($canManage)
+            @if ($canManage && Modules::enabled('sales_intake'))
                 <x-ui.btn variant="primary" icon="action.add" :href="route('sales.intake')">
                     Nuevo pedido
                 </x-ui.btn>

@@ -1,5 +1,6 @@
 @php
     use App\Support\Format;
+    use App\Support\Modules;
 
     $counters = $data['counters'];
     $canOperate = auth()->user()?->canOperate() ?? false;
@@ -18,10 +19,12 @@
                 'Atiende primero la sección inferior de colas accionables (sin programar, sin modelo o con retraso).',
             ]"
         >
-            <x-ui.btn variant="ghost" icon="nav.furnaces" :href="route('process')">
-                Proceso de fundición
-            </x-ui.btn>
-            @if ($canOperate)
+            @if (Modules::enabled('casting_process'))
+                <x-ui.btn variant="ghost" icon="nav.furnaces" :href="route('process')">
+                    Proceso de fundición
+                </x-ui.btn>
+            @endif
+            @if ($canOperate && Modules::enabled('production_ots'))
                 <x-ui.btn variant="primary" icon="view.work_order_new" :href="route('work-orders.create')">
                     Nueva orden de trabajo
                 </x-ui.btn>

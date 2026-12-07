@@ -1,13 +1,14 @@
 @php
+    use App\Support\Modules;
     use App\Support\Ui\Presets;
 
-    $chips = [
-        ['key' => '', 'label' => 'Todos', 'count' => $quickCounts['all'] ?? 0],
-        ['key' => 'ready_ot', 'label' => 'Listos para OT', 'count' => $quickCounts['ready_ot'] ?? 0],
-        ['key' => 'unscheduled', 'label' => 'Sin programar', 'count' => $quickCounts['unscheduled'] ?? 0],
-        ['key' => 'missing_model', 'label' => 'Sin modelo', 'count' => $quickCounts['missing_model'] ?? 0],
-        ['key' => 'urgent', 'label' => 'Urgentes (≤ 7d)', 'count' => $quickCounts['urgent'] ?? 0],
-    ];
+    $chips = array_values(array_filter([
+        ['key' => '', 'label' => 'Todos', 'count' => $quickCounts['all'] ?? 0, 'visible' => true],
+        ['key' => 'ready_ot', 'label' => 'Listos para OT', 'count' => $quickCounts['ready_ot'] ?? 0, 'visible' => Modules::enabled('production_ots')],
+        ['key' => 'unscheduled', 'label' => 'Sin programar', 'count' => $quickCounts['unscheduled'] ?? 0, 'visible' => true],
+        ['key' => 'missing_model', 'label' => 'Sin modelo', 'count' => $quickCounts['missing_model'] ?? 0, 'visible' => true],
+        ['key' => 'urgent', 'label' => 'Urgentes (≤ 7d)', 'count' => $quickCounts['urgent'] ?? 0, 'visible' => true],
+    ], fn (array $chip): bool => $chip['visible']));
 @endphp
 
 <x-ui.card variant="flat" class="space-y-4">

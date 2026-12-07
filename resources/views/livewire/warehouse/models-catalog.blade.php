@@ -1,5 +1,6 @@
 @php
     use App\Support\Format;
+    use App\Support\Modules;
     use App\Support\Ui\Presets;
 @endphp
 
@@ -7,13 +8,12 @@
     <x-ui.page>
         <x-ui.page-header
             title="Almacén de modelos"
-            eyebrow="02 · Modelos e Ingeniería"
+            eyebrow="02 · Modelos, Calidad e Ingeniería"
             icon="view.warehouse"
-            subtitle="Gestiona fabricación de modelos y CARs (Etapa 2), resguardo físico (Etapa 3) y embarques (Etapa 13)"
+            subtitle="Gestiona fabricación de modelos y CARs (Etapa 2), resguardo físico (Etapa 3)"
             :help-steps="[
                 '1. Fabricación / CAR: fabrica modelos solicitados por Ventas o atiende CARs devueltos por Calidad antes de reenviar.',
                 '2. Por recibir modelo / Catálogo: registra el código interno y ubicación física (estante/repisa).',
-                '3. Logística y embarque: cuando Calidad aprueba la Compuerta 2, aquí confirmas el envío final.',
             ]"
         >
             @if ($canManageWarehouse)
@@ -57,16 +57,18 @@
                         <x-ui.icon name="nav.warehouse" size="sm" />
                         <span>Catálogo de modelos ({{ $models->count() }})</span>
                     </button>
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected="{{ $tab === 'embarques' ? 'true' : 'false' }}"
-                        wire:click="setTab('embarques')"
-                        class="{{ Presets::get('tabs.tab') }} {{ $tab === 'embarques' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
-                    >
-                        <x-ui.icon name="nav.logistics" size="sm" />
-                        <span>Logística y embarque ({{ $shippingOrders->count() }})</span>
-                    </button>
+                    @if (Modules::enabled('warehouse_shipping'))
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected="{{ $tab === 'embarques' ? 'true' : 'false' }}"
+                            wire:click="setTab('embarques')"
+                            class="{{ Presets::get('tabs.tab') }} {{ $tab === 'embarques' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
+                        >
+                            <x-ui.icon name="nav.logistics" size="sm" />
+                            <span>Logística y embarque ({{ $shippingOrders->count() }})</span>
+                        </button>
+                    @endif
                 </div>
 
                 @if ($tab === 'modelos')

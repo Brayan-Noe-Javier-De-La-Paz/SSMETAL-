@@ -1,4 +1,6 @@
 @php
+    use App\Support\Modules;
+
     $user = auth()->user();
     $counts = $navCounts ?? [];
 
@@ -8,13 +10,13 @@
             'title' => 'Tableros',
             'items' => array_values(array_filter([
                 [
-                    'label' => 'Dashboard ejecutivo',
+                    'label' => 'Panel general',
                     'route' => 'dashboard.executive',
                     'href' => route('dashboard.executive'),
                     'active' => request()->routeIs('dashboard.executive'),
                     'icon' => 'view.executive',
                     'count' => 0,
-                    'visible' => $user?->canViewExecutive() ?? false,
+                    'visible' => Modules::enabled('executive_dashboard') && ($user?->canViewExecutive() ?? false),
                 ],
                 [
                     'label' => 'Producción hoy',
@@ -23,7 +25,16 @@
                     'active' => request()->routeIs('dashboard.operations'),
                     'icon' => 'view.operations',
                     'count' => 0,
-                    'visible' => true,
+                    'visible' => Modules::enabled('operations_dashboard'),
+                ],
+                [
+                    'label' => 'Progreso de pedidos',
+                    'route' => 'orders.progress.index',
+                    'href' => route('orders.progress.index'),
+                    'active' => request()->routeIs('orders.progress*'),
+                    'icon' => 'nav.order_progress',
+                    'count' => 0,
+                    'visible' => Modules::enabled('order_progress'),
                 ],
             ], fn (array $item): bool => $item['visible'])),
         ],
@@ -32,29 +43,29 @@
             'title' => 'Comercial y Planeación',
             'items' => array_values(array_filter([
                 [
+                    'label' => 'Backlog de pedidos',
+                    'route' => 'backlog',
+                    'href' => route('backlog'),
+                    'active' => request()->routeIs('backlog', 'orders.create', 'orders.edit'),
+                    'icon' => 'nav.orders',
+                    'count' => (int) ($counts['backlog'] ?? 0),
+                    'visible' => Modules::enabled('backlog'),
+                ],
+                [
                     'label' => 'Nuevo pedido',
                     'route' => 'sales.intake',
                     'href' => route('sales.intake'),
                     'active' => request()->routeIs('sales.*'),
                     'icon' => 'view.order_new',
                     'count' => 0,
-                    'visible' => $user?->canManage() ?? false,
-                ],
-                [
-                    'label' => 'Backlog de pedidos',
-                    'route' => 'backlog',
-                    'href' => route('backlog'),
-                    'active' => request()->routeIs('backlog', 'orders.*'),
-                    'icon' => 'nav.orders',
-                    'count' => (int) ($counts['backlog'] ?? 0),
-                    'visible' => true,
+                    'visible' => Modules::enabled('sales_intake') && ($user?->canManage() ?? false),
                 ],
             ], fn (array $item): bool => $item['visible'])),
         ],
         [
             'step' => '02',
-            'title' => 'Modelos e Ingeniería',
-            'items' => [
+            'title' => 'Modelos, Calidad e Ingeniería',
+            'items' => array_values(array_filter([
                 [
                     'label' => 'Almacén de modelos',
                     'route' => 'warehouse.models',
@@ -62,6 +73,16 @@
                     'active' => request()->routeIs('warehouse.*'),
                     'icon' => 'nav.warehouse',
                     'count' => (int) ($counts['warehouse'] ?? 0),
+                    'visible' => Modules::enabled('warehouse_models'),
+                ],
+                [
+                    'label' => 'Control de calidad',
+                    'route' => 'quality.center',
+                    'href' => route('quality.center'),
+                    'active' => request()->routeIs('quality.center'),
+                    'icon' => 'nav.quality',
+                    'count' => (int) ($counts['quality'] ?? 0),
+                    'visible' => Modules::anyEnabled(['quality_gate1', 'quality_gate2']),
                 ],
                 [
                     'label' => 'Hoja de proceso',
@@ -70,8 +91,9 @@
                     'active' => request()->routeIs('engineering.*'),
                     'icon' => 'nav.engineering',
                     'count' => (int) ($counts['engineering'] ?? 0),
+                    'visible' => Modules::enabled('engineering_sheet'),
                 ],
-            ],
+            ], fn (array $item): bool => $item['visible'])),
         ],
         [
             'step' => '03',
@@ -84,7 +106,7 @@
                     'active' => request()->routeIs('work-orders.create'),
                     'icon' => 'view.work_order_new',
                     'count' => 0,
-                    'visible' => $user?->canOperate() ?? false,
+                    'visible' => Modules::enabled('production_ots') && ($user?->canOperate() ?? false),
                 ],
                 [
                     'label' => 'Armador de fusiones',
@@ -93,7 +115,7 @@
                     'active' => request()->routeIs('melts.*'),
                     'icon' => 'nav.melting_planner',
                     'count' => (int) ($counts['melts_today'] ?? 0),
-                    'visible' => true,
+                    'visible' => Modules::enabled('melting_planner'),
                 ],
                 [
                     'label' => 'Moldeo y Vaciado',
@@ -102,7 +124,7 @@
                     'active' => request()->routeIs('floor.*'),
                     'icon' => 'nav.molding',
                     'count' => 0,
-                    'visible' => true,
+                    'visible' => Modules::enabled('floor_board'),
                 ],
                 [
                     'label' => 'Proceso de fundición',
@@ -111,7 +133,7 @@
                     'active' => request()->routeIs('process'),
                     'icon' => 'nav.furnaces',
                     'count' => (int) ($counts['process'] ?? 0),
-                    'visible' => true,
+                    'visible' => Modules::enabled('casting_process'),
                 ],
                 [
                     'label' => 'Maquinados',
@@ -120,7 +142,7 @@
                     'active' => request()->routeIs('machining.*'),
                     'icon' => 'nav.machining',
                     'count' => (int) ($counts['machining'] ?? 0),
-                    'visible' => true,
+                    'visible' => Modules::enabled('machining'),
                 ],
                 [
                     'label' => 'Órdenes terminadas',
@@ -129,22 +151,14 @@
                     'active' => request()->routeIs('terminado'),
                     'icon' => 'nav.completed',
                     'count' => 0,
-                    'visible' => true,
+                    'visible' => Modules::enabled('completed_orders'),
                 ],
             ], fn (array $item): bool => $item['visible'])),
         ],
         [
             'step' => '04',
-            'title' => 'Calidad y Reportes',
-            'items' => [
-                [
-                    'label' => 'Control de calidad',
-                    'route' => 'quality.center',
-                    'href' => route('quality.center'),
-                    'active' => request()->routeIs('quality.center'),
-                    'icon' => 'nav.quality',
-                    'count' => (int) ($counts['quality'] ?? 0),
-                ],
+            'title' => 'Reportes',
+            'items' => array_values(array_filter([
                 [
                     'label' => 'Reportes',
                     'route' => 'reports.index',
@@ -152,8 +166,9 @@
                     'active' => request()->routeIs('reports.*'),
                     'icon' => 'nav.reports',
                     'count' => 0,
+                    'visible' => Modules::enabled('reports'),
                 ],
-            ],
+            ], fn (array $item): bool => $item['visible'])),
         ],
         [
             'step' => null,
@@ -166,7 +181,7 @@
                     'active' => request()->routeIs('catalogs.*'),
                     'icon' => 'nav.catalogs',
                     'count' => 0,
-                    'visible' => $user?->canManage() ?? false,
+                    'visible' => Modules::enabled('admin') && ($user?->canManage() ?? false),
                 ],
                 [
                     'label' => 'Usuarios',
@@ -175,7 +190,7 @@
                     'active' => request()->routeIs('users.*'),
                     'icon' => 'nav.users',
                     'count' => 0,
-                    'visible' => $user?->canManageUsers() ?? false,
+                    'visible' => Modules::enabled('admin') && ($user?->canManageUsers() ?? false),
                 ],
                 [
                     'label' => 'Bitácora',
@@ -184,7 +199,7 @@
                     'active' => request()->routeIs('admin.audit'),
                     'icon' => 'nav.audit',
                     'count' => 0,
-                    'visible' => $user?->canManageUsers() ?? false,
+                    'visible' => Modules::enabled('admin') && ($user?->canManageUsers() ?? false),
                 ],
                 [
                     'label' => 'Sistema UI',

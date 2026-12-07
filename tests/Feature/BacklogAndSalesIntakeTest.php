@@ -349,6 +349,7 @@ class BacklogAndSalesIntakeTest extends TestCase
 
     public function test_backlog_shows_multi_week_remaining_pieces_filters_by_flow_and_assigns_week(): void
     {
+        config()->set('ssmf_modules.melting_planner', true);
         $planner = $this->user('master');
         $company = Company::where('codigo', 'SSMF')->firstOrFail();
         $client = Client::create(['nombre' => 'Cliente Multi Semana']);
