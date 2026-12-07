@@ -41,8 +41,8 @@ Archivos: [`Format`](../../../app/Support/Format.php) · [`Labels`](../../../app
 | `x-ui.empty`           | `title`, `icon`, `hint` · slot = acción                                                        | Úsalo cuando una lista no tiene registros.                                   |
 | `x-ui.progress`        | `value` (0–100), `label`                                                                       | Accesible. `@style` solo para ancho dinámico.                                |
 | `x-ui.icon`            | `name` (clave de `ui_icons`), `size` (`sm` `md` `lg` `xl`)                                     | Decorativo (`aria-hidden`).                                                  |
-| `x-ui.modal`           | `name`, `title`, `subtitle`, `icon`, `maxWidth` · slot `footer`                                | Usa `glass-modal`, cierra con `Esc` y clic fuera.                            |
-| `x-ui.drawer`          | `name`, `title`, `subtitle`, `icon` · slot `footer`                                            | Panel lateral derecho con `glass-modal` (ficha de OT).                       |
+| `x-ui.modal`           | `name`, `title`, `subtitle`, `icon`, `maxWidth`, `closeButton` (`true`) · slot `footer`       | Usa `glass-modal`, cierra con `Esc` y clic fuera.                            |
+| `x-ui.drawer`          | `name`, `title`, `subtitle`, `icon`, `closeButton` (`true`) · slot `footer`                   | Panel lateral derecho con `glass-modal` (ficha de OT).                       |
 | `x-ui.confirm-warning` | `name`, `title`, `message`, `confirmLabel`, `requireReason`                                    | Advertencia con motivo obligatorio (subcarga o moldear/vaciar mismo día).    |
 | `x-ui.tabs`            | `tabs` (`['clave' => ['label', 'icon']]`), `active`                                            | Pestañas accesibles con Alpine (`x-show="tab === 'clave'"`).                 |
 | `x-ui.checklist`       | `steps` (array de etapas `number`, `title`, `area`, `status`, `owner`, `date`, `note`)         | Ruta de 13 etapas SSMETAL (`done`, `active`, `pending`, `skipped`).          |
@@ -120,6 +120,9 @@ Reglas de tabla:
 - Accesibilidad: solo icono → `aria-label`; estados con texto (no solo color); foco visible (ya en `Presets`).
 - Sin colores hex ni `style=` (excepción: ancho dinámico de `x-ui.progress`).
 - Cuando se instale `tailwind-merge-laravel` (Fase 1), cambiar `->class()` por `->twMerge()` para que una clase externa pise a la base.
+- **Cierre de modales y drawers (regla única, nunca duplicar `X` + `Cancelar`):**
+  - Modales/drawers de formulario, captura, confirmación o selector que ya incluyen botón `Cancelar` o `Cerrar` en el footer: pasar `:close-button="false"` para ocultar la `X` superior derecha (preferir solo `Cancelar`).
+  - Modales informativos o de notificación: usar solo `Aceptar` (`:close-button="false"`) o `Aceptar` + `X` (`closeButton` en `true`). Modales/drawers de solo consulta o búsqueda sin footer usan únicamente la `X`.
 
 ## 6. Anti-patrones
 

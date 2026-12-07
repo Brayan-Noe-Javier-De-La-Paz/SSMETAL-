@@ -22,7 +22,7 @@
     </x-ui.card>
 
     <x-ui.modal name="demo-modal" title="Programar fusión multi-horno"
-        subtitle="Combina Horno A (1,000 kg) + Horno B (500 kg)" icon="nav.melting_planner">
+        subtitle="Combina Horno A (1,000 kg) + Horno B (500 kg)" icon="nav.melting_planner" :close-button="false">
         <div class="space-y-3">
             <p class="text-body text-slate-300">
                 Este modal usa <code class="text-ember-400">glass-modal</code> (86 % de opacidad sobre
@@ -42,7 +42,7 @@
     </x-ui.modal>
 
     <x-ui.drawer name="demo-drawer" title="SSMF-OTI-2026-00014"
-        subtitle="Minera del Norte S.A. · Muela trituradora 1400" icon="view.process">
+        subtitle="Minera del Norte S.A. · Muela trituradora 1400" icon="view.process" :close-button="false">
         <div class="space-y-4">
             <div class="flex flex-wrap gap-2">
                 <x-ui.badge variant="info" icon="state.in_progress">Vaciado</x-ui.badge>

@@ -8,6 +8,7 @@
     subtitle="Busca por código, nombre, cliente, producto o ubicación física y selecciona con un clic"
     icon="nav.warehouse"
     max-width="max-w-2xl"
+    :close-button="false"
 >
     <div class="space-y-4">
         <div class="flex flex-wrap items-end gap-2">

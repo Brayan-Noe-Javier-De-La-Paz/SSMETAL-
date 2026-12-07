@@ -1,5 +1,5 @@
-@props(['name', 'title', 'subtitle' => null, 'icon' => null, 'maxWidth' => null])
-{{-- Modal glass-modal: escucha open-modal / close-modal por $name, cierra con Esc o clic fuera. --}}
+@props(['name', 'title', 'subtitle' => null, 'icon' => null, 'maxWidth' => null, 'closeButton' => true])
+{{-- Modal glass-modal: escucha open-modal / close-modal por $name, cierra con Esc o clic fuera. Usa :close-button="false" cuando el footer ya tiene Cancelar/Cerrar. --}}
 @php
     $titleId = 'modal-title-' . $name;
     $panelClass = \App\Support\Ui\Presets::get('modal.panel') . ($maxWidth ? ' ' . $maxWidth : '');
@@ -41,8 +41,10 @@
                     <p class="text-meta mt-1">{{ $subtitle }}</p>
                 @endif
             </div>
-            <x-ui.btn size="icon" variant="ghost" icon="action.close" aria-label="Cerrar modal"
-                x-on:click="open = false" />
+            @if ($closeButton)
+                <x-ui.btn size="icon" variant="ghost" icon="action.close" aria-label="Cerrar modal"
+                    x-on:click="open = false" />
+            @endif
         </header>
         <div class="{{ \App\Support\Ui\Presets::get('modal.body') }}">{{ $slot }}</div>
         @isset($footer)

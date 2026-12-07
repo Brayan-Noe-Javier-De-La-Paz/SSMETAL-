@@ -1,4 +1,4 @@
-<x-ui.drawer name="advance-ot" title="Registrar avance de OT" subtitle="Actualiza el porcentaje real o finaliza la colada" icon="action.advance">
+<x-ui.drawer name="advance-ot" title="Registrar avance de OT" subtitle="Actualiza el porcentaje real o finaliza la colada" icon="action.advance" :close-button="false">
     <form method="post" :action="actionUrl" class="space-y-4">
         @csrf
         @method('PUT')

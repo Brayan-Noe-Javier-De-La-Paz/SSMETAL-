@@ -29,7 +29,6 @@
                         </h2>
                         <p class="text-meta mt-1">{{ $meta['subtitle'] }}</p>
                     </div>
-                    <x-ui.btn size="icon" variant="ghost" icon="action.close" aria-label="Cerrar modal" wire:click="close" />
                 </header>
 
                 <div class="{{ Presets::get('modal.body') }}">

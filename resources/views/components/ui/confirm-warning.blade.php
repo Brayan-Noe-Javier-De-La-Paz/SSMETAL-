@@ -9,7 +9,7 @@
     'reasonPlaceholder' => 'Escribe el motivo operativo de la excepción…',
 ])
 {{-- Modal de advertencia con motivo obligatorio (subcarga de horno o moldear/vaciar mismo día). --}}
-<x-ui.modal :name="$name" :title="$title" icon="action.confirm_override" {{ $attributes }}
+<x-ui.modal :name="$name" :title="$title" icon="action.confirm_override" :close-button="false" {{ $attributes }}
     x-data="{ open: false, reason: '', error: '' }"
     x-on:open-modal.window="if ($event.detail === '{{ $name }}' || $event.detail?.name === '{{ $name }}') { open = true; reason = ''; error = ''; }">
     <div class="space-y-4">

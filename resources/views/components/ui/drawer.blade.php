@@ -1,4 +1,4 @@
-@props(['name', 'title', 'subtitle' => null, 'icon' => null])
+@props(['name', 'title', 'subtitle' => null, 'icon' => null, 'closeButton' => true])
 {{-- Drawer lateral derecho con glass-modal (ideal para ficha de OT sobre tablas). --}}
 @php
     $titleId = 'drawer-title-' . $name;
@@ -40,8 +40,10 @@
                     <p class="text-meta mt-1">{{ $subtitle }}</p>
                 @endif
             </div>
-            <x-ui.btn size="icon" variant="ghost" icon="action.close" aria-label="Cerrar panel"
-                x-on:click="open = false" />
+            @if ($closeButton)
+                <x-ui.btn size="icon" variant="ghost" icon="action.close" aria-label="Cerrar panel"
+                    x-on:click="open = false" />
+            @endif
         </header>
         <div class="{{ \App\Support\Ui\Presets::get('drawer.body') }}">{{ $slot }}</div>
         @isset($footer)
