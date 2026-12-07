@@ -2,10 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Shared\GlobalSearch;
+use App\Models\Client;
+use App\Models\Company;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class EsquemaEspanolTest extends TestCase
@@ -24,7 +29,16 @@ class EsquemaEspanolTest extends TestCase
                 }
             }
         }
-        $this->assertGreaterThanOrEqual(6, count($this->app['migration.repository']->getRan()));
+        $this->assertSame(6, count($this->app['migration.repository']->getRan()));
+
+        foreach (['modelos_almacen', 'fusiones', 'solicitudes_car', 'archivos_adjuntos', 'checklist_procesos'] as $tabla) {
+            $this->assertTrue(Schema::hasTable($tabla), $tabla);
+        }
+
+        $this->assertTrue(Schema::hasColumns('usuarios', ['usuario', 'modo_piso']));
+        $this->assertTrue(Schema::hasColumns('clientes', ['razon_social', 'telefono', 'condiciones_pago']));
+        $this->assertTrue(Schema::hasColumns('pedidos', ['bloqueo_motivo', 'ruta_flujo', 'hoja_proceso_datos']));
+        $this->assertTrue(Schema::hasColumn('materiales', 'tipo'));
     }
 
     public function test_factory_y_autenticacion_utilizan_las_columnas_traducidas(): void
@@ -37,5 +51,48 @@ class EsquemaEspanolTest extends TestCase
             'contrasena' => 'Contrasena-prueba-2026',
         ])->assertRedirect('/backlog');
         $this->assertAuthenticatedAs($usuario);
+    }
+
+    public function test_entidades_de_negocio_generan_uuid_e_indices_de_busqueda(): void
+    {
+        $tablas = [
+            'empresas', 'usuarios', 'bitacora_sistema',
+            'clientes', 'materiales', 'niveles_fundicion', 'estados_proceso',
+            'productos', 'hornos', 'modelos_almacen', 'movimientos_modelos',
+            'ordenes_compra', 'pedidos', 'checklist_procesos',
+            'ordenes_trabajo', 'historial_ordenes_trabajo', 'fusiones', 'fusion_partidas',
+            'inspecciones_calidad', 'solicitudes_car', 'archivos_adjuntos',
+        ];
+
+        foreach ($tablas as $tabla) {
+            $this->assertTrue(Schema::hasColumn($tabla, 'uuid'), "Falta uuid en {$tabla}");
+        }
+
+        $this->assertContains('pedidos_tipo_modelo_recibido_indice', array_column(Schema::getIndexes('pedidos'), 'name'));
+        $this->assertContains('ordenes_compra_fecha_compromiso_indice', array_column(Schema::getIndexes('ordenes_compra'), 'name'));
+        $this->assertContains('ordenes_trabajo_pedido_estado_indice', array_column(Schema::getIndexes('ordenes_trabajo'), 'name'));
+        $this->assertContains('bitacora_sistema_entidad_id_indice', array_column(Schema::getIndexes('bitacora_sistema'), 'name'));
+        $this->assertContains('clientes_rfc_indice', array_column(Schema::getIndexes('clientes'), 'name'));
+        $this->assertContains('modelos_almacen_ubicacion_indice', array_column(Schema::getIndexes('modelos_almacen'), 'name'));
+        $this->assertContains('archivos_adjuntos_entidad_categoria_indice', array_column(Schema::getIndexes('archivos_adjuntos'), 'name'));
+
+        /** @var User $usuario */
+        $usuario = User::factory()->create(['activo' => true]);
+        $empresa = Company::create(['codigo' => 'UUIDT', 'nombre' => 'Empresa UUID']);
+        $cliente = Client::create(['nombre' => 'Cliente UUID Test', 'rfc' => 'CUT010203XYZ']);
+
+        $this->assertTrue(Str::isUuid((string) $usuario->uuid));
+        $this->assertTrue(Str::isUuid((string) $empresa->uuid));
+        $this->assertTrue(Str::isUuid((string) $cliente->uuid));
+
+        $this->assertSame($cliente->id, Client::findByUuid($cliente->uuid)?->id);
+        $this->assertSame($empresa->id, Company::query()->whereUuid($empresa->uuid)->value('id'));
+
+        $this->actingAs($usuario);
+
+        Livewire::test(GlobalSearch::class)
+            ->call('openModal')
+            ->set('q', $cliente->uuid)
+            ->assertSee('Cliente UUID Test');
     }
 }

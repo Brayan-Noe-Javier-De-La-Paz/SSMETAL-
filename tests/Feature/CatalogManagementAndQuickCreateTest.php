@@ -304,4 +304,17 @@ class CatalogManagementAndQuickCreateTest extends TestCase
             ->assertSee('Roberto Salazar')
             ->assertSee('Crédito 45 días');
     }
+
+    public function test_quick_catalog_modal_shows_only_cancel_button_without_header_close_x(): void
+    {
+        $sales = $this->user('ventas');
+        $this->actingAs($sales);
+
+        Livewire::test(QuickCatalogModal::class)
+            ->call('open', 'product')
+            ->assertSet('open', true)
+            ->assertSee('Nuevo producto')
+            ->assertSee('Cancelar')
+            ->assertDontSee('Cerrar modal');
+    }
 }

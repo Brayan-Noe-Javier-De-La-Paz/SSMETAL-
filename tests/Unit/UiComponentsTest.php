@@ -137,4 +137,20 @@ class UiComponentsTest extends TestCase
         $this->assertStringContainsString('livewire-upload-error', $html);
         $this->assertStringContainsString('Arrastra tu archivo aquí', $html);
     }
+
+    public function test_modal_and_drawer_close_button_prop_and_confirm_warning_hides_x(): void
+    {
+        $modalInfo = Blade::render('<x-ui.modal name="m-info" title="Aviso">Mensaje</x-ui.modal>');
+        $modalForm = Blade::render('<x-ui.modal name="m-form" title="Nuevo" :close-button="false">Campos</x-ui.modal>');
+        $drawerInfo = Blade::render('<x-ui.drawer name="d-info" title="Ficha">Detalle</x-ui.drawer>');
+        $drawerForm = Blade::render('<x-ui.drawer name="d-form" title="Avance" :close-button="false">Campos</x-ui.drawer>');
+        $warning = Blade::render('<x-ui.confirm-warning name="w-no-x" title="Subcarga" message="Carga al 60%" />');
+
+        $this->assertStringContainsString('Cerrar modal', $modalInfo);
+        $this->assertStringNotContainsString('Cerrar modal', $modalForm);
+        $this->assertStringContainsString('Cerrar panel', $drawerInfo);
+        $this->assertStringNotContainsString('Cerrar panel', $drawerForm);
+        $this->assertStringContainsString('Cancelar', $warning);
+        $this->assertStringNotContainsString('Cerrar modal', $warning);
+    }
 }
