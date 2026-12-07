@@ -9,6 +9,11 @@
         subtitle="Compra, producto y material vinculados por catálogo."
         :icon="$order->exists ? 'view.order_edit' : 'view.order_new'"
     >
+        @if ($order->exists)
+            <x-ui.btn variant="secondary" icon="view.order_progress" :href="route('orders.progress', $order)">
+                Ver progreso
+            </x-ui.btn>
+        @endif
         <x-ui.btn variant="ghost" icon="action.back" :href="route('backlog')">
             Volver al backlog
         </x-ui.btn>

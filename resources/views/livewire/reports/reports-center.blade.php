@@ -75,14 +75,13 @@
                                 <td class="sticky-col">
                                     <div class="font-bold text-slate-50 num whitespace-nowrap">{{ $wo->codigo }}</div>
                                     @if ($order)
-                                        <button
-                                            type="button"
-                                            title="Ver ficha 360°"
-                                            x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })"
-                                            class="text-meta text-ember-400 hover:underline num cursor-pointer text-left"
+                                        <a
+                                            href="{{ route('orders.progress', $order) }}"
+                                            title="Ver progreso del pedido"
+                                            class="text-meta text-ember-400 hover:underline num text-left"
                                         >
                                             {{ $order->codigo }}
-                                        </button>
+                                        </a>
                                     @else
                                         <div class="text-meta num">{{ Format::EMPTY }}</div>
                                     @endif
@@ -145,14 +144,13 @@
                                 <div>
                                     <div class="font-bold text-slate-50 num">{{ $wo->codigo }}</div>
                                     @if ($wo->order)
-                                        <button
-                                            type="button"
-                                            title="Ver ficha 360°"
-                                            x-on:click="$dispatch('open-order-360', { orderId: {{ $wo->order->id }} })"
-                                            class="text-xs font-semibold text-ember-400 hover:underline num cursor-pointer text-left"
+                                        <a
+                                            href="{{ route('orders.progress', $wo->order) }}"
+                                            title="Ver progreso del pedido"
+                                            class="text-xs font-semibold text-ember-400 hover:underline num text-left"
                                         >
                                             {{ $wo->order->codigo }}
-                                        </button>
+                                        </a>
                                     @endif
                                     <div class="text-meta">{{ $wo->order?->purchaseOrder?->client?->nombre ?? Format::EMPTY }}</div>
                                 </div>

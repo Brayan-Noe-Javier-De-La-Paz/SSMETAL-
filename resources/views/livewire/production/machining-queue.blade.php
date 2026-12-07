@@ -83,14 +83,13 @@
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
                                 @if ($order)
-                                    <button
-                                        type="button"
-                                        title="Ver ficha 360°"
-                                        x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })"
-                                        class="text-body font-bold text-slate-50 hover:text-ember-400 num cursor-pointer underline-offset-2 hover:underline text-left"
+                                    <a
+                                        href="{{ route('orders.progress', $order) }}"
+                                        title="Ver progreso del pedido"
+                                        class="text-body font-bold text-slate-50 hover:text-ember-400 num underline-offset-2 hover:underline text-left"
                                     >
                                         {{ $order->codigo }}
-                                    </button>
+                                    </a>
                                 @else
                                     <div class="text-body font-bold text-slate-50 num">{{ Format::EMPTY }}</div>
                                 @endif
@@ -116,8 +115,8 @@
                                     class="{{ Presets::cls('field.control') }} text-sm"
                                 />
                                 <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <x-ui.btn size="sm" variant="ghost" icon="misc.rules" x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })">
-                                        Ver ficha 360°
+                                    <x-ui.btn size="sm" variant="ghost" icon="misc.rules" :href="route('orders.progress', $order)">
+                                        Ver progreso
                                     </x-ui.btn>
                                     <div class="flex flex-wrap gap-1.5">
                                         @if ($status !== 'en_curso')
@@ -134,8 +133,8 @@
                         @else
                             <div class="flex items-center justify-between gap-2 pt-1">
                                 <span class="text-meta truncate">{{ $row['step']?->notas ?: 'Sin observaciones' }}</span>
-                                <x-ui.btn size="sm" variant="ghost" icon="misc.rules" x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })">
-                                    Ver ficha 360°
+                                <x-ui.btn size="sm" variant="ghost" icon="misc.rules" :href="route('orders.progress', $order)">
+                                    Ver progreso
                                 </x-ui.btn>
                             </div>
                         @endif

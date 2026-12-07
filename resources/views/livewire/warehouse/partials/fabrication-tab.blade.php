@@ -26,11 +26,10 @@
                     class="space-y-3 {{ $openCar ? 'row-accent-bad' : 'row-accent-ember' }} surface-interactive">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0">
-                            <button type="button" title="Ver ficha 360°"
-                                x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })"
-                                class="text-body font-bold text-slate-50 hover:text-ember-400 num cursor-pointer underline-offset-2 hover:underline text-left">
+                            <a href="{{ route('orders.progress', $order) }}" title="Ver progreso del pedido"
+                                class="text-body font-bold text-slate-50 hover:text-ember-400 num underline-offset-2 hover:underline text-left">
                                 {{ $order->codigo }}
-                            </button>
+                            </a>
                             <div class="text-meta truncate">
                                 {{ $order->purchaseOrder?->company?->codigo ?? Format::EMPTY }} ·
                                 {{ $order->purchaseOrder?->client?->nombre ?? Format::EMPTY }}
@@ -118,8 +117,8 @@
 
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <x-ui.btn size="sm" variant="ghost" icon="misc.rules"
-                                    x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })">
-                                    Ver ficha 360°
+                                    :href="route('orders.progress', $order)">
+                                    Ver progreso
                                 </x-ui.btn>
                                 <x-ui.btn size="sm" variant="primary" icon="action.check_off"
                                     wire:click="finishFabrication({{ $order->id }})"

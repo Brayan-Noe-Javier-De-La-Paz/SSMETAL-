@@ -24,14 +24,13 @@
         <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
                 @if ($order)
-                    <button
-                        type="button"
-                        title="Ver ficha 360°"
-                        x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })"
-                        class="text-body font-bold text-slate-50 hover:text-ember-400 num cursor-pointer underline-offset-2 hover:underline text-left"
+                    <a
+                        href="{{ route('orders.progress', $order) }}"
+                        title="Ver progreso del pedido"
+                        class="text-body font-bold text-slate-50 hover:text-ember-400 num underline-offset-2 hover:underline text-left"
                     >
                         {{ $order->codigo }}
-                    </button>
+                    </a>
                 @else
                     <span class="text-body font-bold text-slate-50 num">{{ Format::EMPTY }}</span>
                 @endif
@@ -77,8 +76,8 @@
     @endif
 
     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
-        <x-ui.btn size="sm" variant="ghost" icon="misc.rules" x-on:click="$dispatch('open-order-360', { orderId: {{ $item->pedido_id }} })">
-            Ficha 360° ({{ $checklistDone }}/13)
+        <x-ui.btn size="sm" variant="ghost" icon="misc.rules" :href="route('orders.progress', $item->pedido_id)">
+            Progreso ({{ $checklistDone }}/13)
         </x-ui.btn>
 
         @if ($canOperate)

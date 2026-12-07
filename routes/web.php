@@ -15,6 +15,8 @@ use App\Livewire\Admin\AuditLogViewer;
 use App\Livewire\Dashboard\ExecutiveDashboard;
 use App\Livewire\Dashboard\OperationsDashboard;
 use App\Livewire\Engineering\TechnicalValidation;
+use App\Livewire\Orders\OrderProgress;
+use App\Livewire\Orders\OrderProgressIndex;
 use App\Livewire\Planning\BacklogBoard;
 use App\Livewire\Planning\SalesOrderIntake;
 use App\Livewire\Production\FloorBoard;
@@ -47,6 +49,8 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/adjuntos/temporal/{filename}', [AttachmentController::class, 'previewTemp'])
         ->name('attachments.preview-temp');
     Route::get('/backlog', BacklogBoard::class)->name('backlog');
+    Route::get('/pedidos/progreso', OrderProgressIndex::class)->name('orders.progress.index');
+    Route::get('/pedidos/{order}/progreso', OrderProgress::class)->whereNumber('order')->name('orders.progress');
     Route::get('/comercial/alta', SalesOrderIntake::class)->name('sales.intake');
     Route::get('/pedidos/nuevo', [BacklogController::class, 'create'])->name('orders.create');
     Route::post('/pedidos', [BacklogController::class, 'store'])->name('orders.store');

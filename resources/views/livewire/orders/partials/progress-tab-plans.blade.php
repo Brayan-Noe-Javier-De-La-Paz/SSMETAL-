@@ -7,20 +7,17 @@
     $sheet = $order->hoja_proceso_datos ?? [];
 @endphp
 
-<div class="space-y-4">
+<div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
     {{-- Hoja de Proceso (Ingeniería) --}}
-    <div class="rounded-xl border border-white/10 bg-white/4 p-4 space-y-2.5">
+    <x-ui.card variant="solid" title="Hoja de proceso · Ingeniería" icon="nav.engineering" class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-                <div class="text-label">Hoja de proceso · Ingeniería</div>
-                <p class="text-meta">
-                    @if ($order->hoja_proceso_generada_en)
-                        Aprobada el {{ Format::dateTime($order->hoja_proceso_generada_en) }}
-                    @else
-                        Se habilita en Ingeniería tras la liberación del modelo por Calidad.
-                    @endif
-                </p>
-            </div>
+            <p class="text-meta">
+                @if ($order->hoja_proceso_generada_en)
+                    Aprobada el {{ Format::dateTime($order->hoja_proceso_generada_en) }}
+                @else
+                    Se habilita en Ingeniería tras la liberación del modelo por Calidad.
+                @endif
+            </p>
             <div class="flex flex-wrap items-center gap-2">
                 <x-ui.btn size="sm" variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.process-sheet', $order)">
                     PDF Hoja de proceso
@@ -30,37 +27,37 @@
                 </x-ui.btn>
             </div>
         </div>
+
         @if (count(array_filter($sheet)) > 0)
-            <dl class="grid gap-2 sm:grid-cols-2 text-xs pt-2 border-t border-white/10">
+            <dl class="grid gap-3 sm:grid-cols-2 text-xs pt-3 border-t border-white/10">
                 @if (! empty($sheet['alimentacion']))
-                    <div><dt class="text-meta">Alimentación</dt><dd class="text-slate-100">{{ $sheet['alimentacion'] }}</dd></div>
+                    <div><dt class="text-meta">Alimentación</dt><dd class="text-slate-100 mt-0.5">{{ $sheet['alimentacion'] }}</dd></div>
                 @endif
                 @if (! empty($sheet['camisa']))
-                    <div><dt class="text-meta">Camisa</dt><dd class="text-slate-100">{{ $sheet['camisa'] }}</dd></div>
+                    <div><dt class="text-meta">Camisa</dt><dd class="text-slate-100 mt-0.5">{{ $sheet['camisa'] }}</dd></div>
                 @endif
                 @if (! empty($sheet['metodo_moldeo']))
-                    <div><dt class="text-meta">Método de moldeo</dt><dd class="text-slate-100">{{ $sheet['metodo_moldeo'] }}</dd></div>
+                    <div><dt class="text-meta">Método de moldeo</dt><dd class="text-slate-100 mt-0.5">{{ $sheet['metodo_moldeo'] }}</dd></div>
                 @endif
                 @if (! empty($sheet['temperatura_vaciado']))
-                    <div><dt class="text-meta">Temperatura de vaciado</dt><dd class="text-slate-100">{{ $sheet['temperatura_vaciado'] }}</dd></div>
+                    <div><dt class="text-meta">Temperatura de vaciado</dt><dd class="text-slate-100 mt-0.5">{{ $sheet['temperatura_vaciado'] }}</dd></div>
                 @endif
             </dl>
         @endif
-    </div>
+    </x-ui.card>
 
     {{-- Ubicación física del modelo --}}
-    <div class="rounded-xl border border-white/10 bg-white/4 p-4 space-y-3">
+    <x-ui.card variant="solid" title="Modelo físico en Almacén" icon="nav.warehouse" class="space-y-3">
         <div class="flex flex-wrap items-start justify-between gap-2">
-            <div>
-                <div class="text-label">Modelo físico en Almacén</div>
+            <div class="min-w-0">
                 @if ($model)
-                    <div class="text-body font-bold text-slate-50 num mt-0.5">{{ $model->codigo_interno }} · {{ $model->nombre }}</div>
+                    <div class="text-body font-bold text-slate-50 num">{{ $model->codigo_interno }} · {{ $model->nombre }}</div>
                     <div class="text-meta flex items-center gap-1.5 mt-1">
                         <x-ui.icon name="field.location" size="sm" class="text-ember-400" />
                         <span>{{ collect([$model->zona, $model->estante, $model->repisa])->filter()->implode(' / ') ?: 'Sin ubicación asignada' }}</span>
                     </div>
                 @else
-                    <p class="text-sm text-slate-300 mt-1">Este pedido aún no tiene un modelo físico asignado en Almacén.</p>
+                    <p class="text-sm text-slate-300">Este pedido aún no tiene un modelo físico asignado en Almacén.</p>
                 @endif
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -73,12 +70,11 @@
                 </x-ui.btn>
             </div>
         </div>
-    </div>
+    </x-ui.card>
 
     {{-- Dibujos, acreditación visual y planos PDF / DWG --}}
-    <div class="rounded-xl border border-white/10 bg-white/4 p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="text-label">Dibujos, acreditación visual y planos ({{ $attachments->count() }})</div>
+    <x-ui.card variant="solid" title="Dibujos, acreditación visual y planos ({{ $attachments->count() }})" icon="field.attachment" class="space-y-3 lg:col-span-2">
+        <div class="flex justify-end">
             <x-ui.btn size="sm" variant="secondary" icon="nav.engineering" :href="route('engineering.index', ['q' => $order->codigo])">
                 Ir a Ingeniería →
             </x-ui.btn>
@@ -97,7 +93,7 @@
         @else
             <ul class="space-y-2">
                 @foreach ($attachments as $att)
-                    <li wire:key="d360-att-{{ $att->id }}" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/3 px-3.5 py-2.5 text-xs">
+                    <li wire:key="op-att-{{ $att->id }}" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/3 px-3.5 py-2.5 text-xs">
                         <div class="min-w-0">
                             <div class="font-semibold text-slate-100 truncate">{{ $att->nombre_original }}</div>
                             <div class="text-meta">
@@ -119,5 +115,6 @@
                 @endforeach
             </ul>
         @endif
-    </div>
+    </x-ui.card>
 </div>
+

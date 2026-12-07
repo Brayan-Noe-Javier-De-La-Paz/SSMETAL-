@@ -50,13 +50,8 @@
                             <section class="space-y-1.5">
                                 <h3 class="text-label px-2">Pedidos</h3>
                                 @foreach ($orders as $order)
-                                    @php
-                                        $href = auth()->user()->canManage()
-                                            ? route('orders.edit', $order)
-                                            : route('backlog', ['q' => $order->codigo]);
-                                    @endphp
                                     <a
-                                        href="{{ $href }}"
+                                        href="{{ route('orders.progress', $order) }}"
                                         class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 transition-colors"
                                     >
                                         <div class="min-w-0">

@@ -22,10 +22,12 @@ class ViewMetaTest extends TestCase
     public function test_resolves_specific_routes_and_falls_back_cleanly(): void
     {
         $this->assertSame('view.executive', ViewMeta::icon('dashboard.executive'));
-        $this->assertSame('Dashboard ejecutivo', ViewMeta::title('dashboard.executive'));
+        $this->assertSame('Panel general', ViewMeta::title('dashboard.executive'));
 
         $this->assertSame('Nuevo pedido', ViewMeta::title('sales.intake'));
         $this->assertSame('Backlog de pedidos', ViewMeta::title('backlog'));
+        $this->assertSame('Progreso de pedidos', ViewMeta::title('orders.progress.index'));
+        $this->assertSame('Progreso del pedido', ViewMeta::title('orders.progress'));
         $this->assertSame('Nueva orden de trabajo', ViewMeta::title('work-orders.create'));
         $this->assertSame('Hoja de proceso', ViewMeta::title('engineering.index'));
         $this->assertSame('Control de calidad', ViewMeta::title('quality.center'));

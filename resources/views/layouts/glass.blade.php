@@ -79,7 +79,6 @@
 
     @auth
         <livewire:shared.global-search />
-        <livewire:shared.order-drawer-360 />
     @endauth
     <x-ui.toast />
     @livewireScripts

@@ -14,9 +14,11 @@ final class ViewMeta
 
     /** @var array<string, array{icon: string, title: string}> */
     private const ROUTES = [
-        'dashboard.executive' => ['icon' => 'view.executive', 'title' => 'Dashboard ejecutivo'],
+        'dashboard.executive' => ['icon' => 'view.executive', 'title' => 'Panel general'],
         'dashboard.operations' => ['icon' => 'view.operations', 'title' => 'Producción hoy'],
         'backlog' => ['icon' => 'view.orders', 'title' => 'Backlog de pedidos'],
+        'orders.progress.index' => ['icon' => 'view.order_progress', 'title' => 'Progreso de pedidos'],
+        'orders.progress' => ['icon' => 'view.order_progress', 'title' => 'Progreso del pedido'],
         'sales.intake' => ['icon' => 'view.order_new', 'title' => 'Nuevo pedido'],
         'orders.create' => ['icon' => 'view.order_new', 'title' => 'Nuevo pedido'],
         'orders.edit' => ['icon' => 'view.order_edit', 'title' => 'Editar pedido'],

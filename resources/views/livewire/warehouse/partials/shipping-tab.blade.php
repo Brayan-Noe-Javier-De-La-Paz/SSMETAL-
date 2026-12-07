@@ -36,8 +36,8 @@
                     @endif
 
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
-                        <x-ui.btn size="sm" variant="ghost" icon="misc.rules" x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })">
-                            Ver ficha 360°
+                        <x-ui.btn size="sm" variant="ghost" icon="misc.rules" :href="route('orders.progress', $order)">
+                            Ver progreso
                         </x-ui.btn>
 
                         @if ($canManageWarehouse && ! $shipped)

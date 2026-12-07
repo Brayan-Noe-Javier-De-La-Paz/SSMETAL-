@@ -1,16 +1,15 @@
 @php
     use App\Support\Format;
-    use App\Support\Labels;
 
     $g1Step = $steps->firstWhere('numero', 4);
     $cars = $order->carRequests ?? collect();
 @endphp
 
 <div class="space-y-4">
-    {{-- Estado de Compuerta 1 --}}
-    <div class="rounded-xl border border-white/10 bg-white/4 p-4 flex flex-wrap items-center justify-between gap-3">
+    {{-- Compuerta 1 --}}
+    <x-ui.card variant="solid" class="flex flex-wrap items-center justify-between gap-3">
         <div>
-            <div class="text-label">Compuerta 1 · Liberación de modelo</div>
+            <div class="text-section text-slate-100">Compuerta 1 · Liberación de modelo</div>
             <p class="text-meta">Aprobación de Calidad antes de generar la Hoja de proceso.</p>
         </div>
         <div class="flex items-center gap-2">
@@ -21,15 +20,14 @@
                 Ir a Calidad →
             </x-ui.btn>
         </div>
-    </div>
+    </x-ui.card>
 
     {{-- Historial de CARs --}}
     @if ($cars->isNotEmpty())
-        <div class="rounded-xl border border-bad/30 bg-bad/5 p-4 space-y-2.5">
-            <div class="text-label text-bad">Solicitudes de Acción Correctiva · CAR ({{ $cars->count() }})</div>
+        <x-ui.card variant="solid" title="Solicitudes de Acción Correctiva · CAR ({{ $cars->count() }})" icon="state.car" class="space-y-2.5 border-bad/30">
             <ul class="space-y-2">
                 @foreach ($cars as $car)
-                    <li wire:key="d360-car-{{ $car->id }}" class="rounded-xl border border-white/10 bg-white/4 p-3 text-xs space-y-1">
+                    <li wire:key="op-car-{{ $car->id }}" class="rounded-xl border border-white/10 bg-white/4 p-3 text-xs space-y-1">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <span class="font-mono font-bold text-slate-100">{{ $car->codigo }} · Ciclo #{{ $car->numero_ciclo }}</span>
                             <x-ui.badge group="car_status" :value="$car->estado" />
@@ -47,13 +45,12 @@
                     </li>
                 @endforeach
             </ul>
-        </div>
+        </x-ui.card>
     @endif
 
     {{-- Historial de Compuerta 2 --}}
-    <div class="rounded-xl border border-white/10 bg-white/4 p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="text-label">Compuerta 2 · Inspección final ({{ $inspections->count() }})</div>
+    <x-ui.card variant="solid" title="Compuerta 2 · Inspección final ({{ $inspections->count() }})" icon="view.quality" class="space-y-3">
+        <div class="flex justify-end">
             <x-ui.btn size="sm" variant="ghost" icon="action.inspect" :href="route('quality.center', ['compuerta' => 'inspecciones', 'q' => $order->codigo])">
                 Ir a Compuerta 2 →
             </x-ui.btn>
@@ -72,7 +69,7 @@
         @else
             <ul class="space-y-2">
                 @foreach ($inspections as $ins)
-                    <li wire:key="d360-ins-{{ $ins->id }}" class="rounded-xl border border-white/10 bg-white/3 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <li wire:key="op-ins-{{ $ins->id }}" class="rounded-xl border border-white/10 bg-white/3 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div class="min-w-0 space-y-0.5">
                             <div class="flex items-center gap-2">
                                 <strong class="font-mono text-slate-100">{{ $ins->workOrder?->codigo ?? Format::EMPTY }}</strong>
@@ -94,5 +91,6 @@
                 @endforeach
             </ul>
         @endif
-    </div>
+    </x-ui.card>
 </div>
+

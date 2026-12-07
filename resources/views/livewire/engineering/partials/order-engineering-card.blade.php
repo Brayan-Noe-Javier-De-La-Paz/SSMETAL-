@@ -16,14 +16,13 @@
 <x-ui.card wire:key="eng-order-{{ $order->id }}" variant="solid" class="space-y-4 {{ $sheetDone ? 'row-accent-ok' : ($gateReleased ? 'row-accent-ember' : 'row-accent-warn') }} surface-interactive">
     <div class="flex flex-wrap items-start justify-between gap-2">
         <div class="min-w-0">
-            <button
-                type="button"
-                title="Ver ficha 360°"
-                x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })"
-                class="text-body font-bold text-slate-50 hover:text-ember-400 num cursor-pointer underline-offset-2 hover:underline text-left"
+            <a
+                href="{{ route('orders.progress', $order) }}"
+                title="Ver progreso del pedido"
+                class="text-body font-bold text-slate-50 hover:text-ember-400 num underline-offset-2 hover:underline text-left"
             >
                 {{ $order->codigo }}
-            </button>
+            </a>
             <div class="text-meta truncate">
                 {{ $order->purchaseOrder?->company?->codigo ?? Format::EMPTY }} · {{ $order->purchaseOrder?->client?->nombre ?? Format::EMPTY }}
             </div>
@@ -166,8 +165,8 @@
 
             <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <div class="flex flex-wrap gap-1.5">
-                    <x-ui.btn size="sm" variant="ghost" icon="misc.rules" x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })">
-                        Ficha 360°
+                    <x-ui.btn size="sm" variant="ghost" icon="misc.rules" :href="route('orders.progress', $order)">
+                        Progreso
                     </x-ui.btn>
                     <x-ui.btn size="sm" variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.process-sheet', $order)">
                         PDF Hoja
@@ -191,8 +190,8 @@
             <x-ui.btn size="sm" variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.process-sheet', $order)">
                 PDF Hoja de Proceso
             </x-ui.btn>
-            <x-ui.btn size="sm" variant="ghost" icon="misc.rules" x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })">
-                Ver ficha 360°
+            <x-ui.btn size="sm" variant="ghost" icon="misc.rules" :href="route('orders.progress', $order)">
+                Ver progreso
             </x-ui.btn>
         </div>
     @endif

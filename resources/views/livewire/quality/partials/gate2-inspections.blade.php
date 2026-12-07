@@ -79,8 +79,8 @@
 
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                         @if ($wo->order)
-                            <x-ui.btn size="sm" variant="ghost" icon="misc.rules" x-on:click="$dispatch('open-order-360', { orderId: {{ $wo->pedido_id }} })">
-                                Ver ficha 360°
+                            <x-ui.btn size="sm" variant="ghost" icon="misc.rules" :href="route('orders.progress', $wo->pedido_id)">
+                                Ver progreso
                             </x-ui.btn>
                         @endif
                         @if ($canInspect)

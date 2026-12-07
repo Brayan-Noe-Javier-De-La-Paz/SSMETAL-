@@ -9,12 +9,11 @@
         @else
             <div class="divide-y divide-white/10">
                 @foreach ($unscheduledOrders as $order)
-                    <button
-                        type="button"
+                    <a
+                        href="{{ route('orders.progress', $order) }}"
                         wire:key="unscheduled-{{ $order->id }}"
-                        title="Ver ficha 360°"
-                        x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }} })"
-                        class="w-full text-left flex items-center justify-between gap-3 py-2.5 hover:bg-white/5 rounded-lg px-2 -mx-2 transition-colors cursor-pointer"
+                        title="Ver progreso del pedido"
+                        class="w-full text-left flex items-center justify-between gap-3 py-2.5 hover:bg-white/5 rounded-lg px-2 -mx-2 transition-colors"
                     >
                         <div class="min-w-0">
                             <div class="text-body font-semibold text-slate-100 hover:text-ember-400 num truncate">{{ $order->codigo }}</div>
@@ -25,7 +24,7 @@
                         <span class="text-meta num shrink-0">
                             {{ $order->tipo_pedido === 'fundicion' ? Format::kg($order->peso_por_fundir_kg, 0) : Format::pieces($order->cantidad_pendiente) }}
                         </span>
-                    </button>
+                    </a>
                 @endforeach
             </div>
         @endif
@@ -37,12 +36,11 @@
         @else
             <div class="divide-y divide-white/10">
                 @foreach ($missingModelOrders as $order)
-                    <button
-                        type="button"
+                    <a
+                        href="{{ route('orders.progress', ['order' => $order, 'tab' => 'planos']) }}"
                         wire:key="missing-model-{{ $order->id }}"
-                        title="Ver ficha 360°"
-                        x-on:click="$dispatch('open-order-360', { orderId: {{ $order->id }}, tab: 'planos' })"
-                        class="w-full text-left flex items-center justify-between gap-3 py-2.5 hover:bg-white/5 rounded-lg px-2 -mx-2 transition-colors cursor-pointer"
+                        title="Ver progreso del pedido"
+                        class="w-full text-left flex items-center justify-between gap-3 py-2.5 hover:bg-white/5 rounded-lg px-2 -mx-2 transition-colors"
                     >
                         <div class="min-w-0">
                             <div class="text-body font-semibold text-bad num truncate">{{ $order->codigo }}</div>
@@ -51,7 +49,7 @@
                             </div>
                         </div>
                         <x-ui.badge variant="bad" icon="state.model_pending">Falta</x-ui.badge>
-                    </button>
+                    </a>
                 @endforeach
             </div>
         @endif
@@ -63,12 +61,11 @@
         @else
             <div class="divide-y divide-white/10">
                 @foreach ($delayedWos as $wo)
-                    <button
-                        type="button"
+                    <a
+                        href="{{ route('orders.progress', ['order' => $wo->pedido_id, 'tab' => 'ots']) }}"
                         wire:key="delayed-wo-{{ $wo->id }}"
-                        title="Ver ficha 360°"
-                        x-on:click="$dispatch('open-order-360', { orderId: {{ $wo->pedido_id }}, tab: 'ots' })"
-                        class="w-full text-left flex items-center justify-between gap-3 py-2.5 hover:bg-white/5 rounded-lg px-2 -mx-2 transition-colors cursor-pointer"
+                        title="Ver progreso del pedido"
+                        class="w-full text-left flex items-center justify-between gap-3 py-2.5 hover:bg-white/5 rounded-lg px-2 -mx-2 transition-colors"
                     >
                         <div class="min-w-0">
                             <div class="text-body font-semibold text-warn num truncate">{{ $wo->codigo }}</div>
@@ -77,7 +74,7 @@
                             </div>
                         </div>
                         <span class="text-meta num shrink-0">{{ Format::percent($wo->avance) }}</span>
-                    </button>
+                    </a>
                 @endforeach
             </div>
         @endif

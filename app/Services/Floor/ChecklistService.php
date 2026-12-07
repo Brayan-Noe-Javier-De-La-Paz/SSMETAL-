@@ -167,6 +167,48 @@ class ChecklistService
         }, 3);
     }
 
+    public function updateStepNote(int $orderId, int $stepNumber, ?string $notes, User $user): ProcessChecklistStep
+    {
+        Validator::make(
+            ['numero' => $stepNumber, 'notas' => $notes],
+            [
+                'numero' => ['required', 'integer', 'min:1', 'max:13'],
+                'notas' => ['nullable', 'string', 'max:500'],
+            ],
+        )->validate();
+
+        return DB::transaction(function () use ($orderId, $stepNumber, $notes, $user): ProcessChecklistStep {
+            $order = Order::query()->lockForUpdate()->findOrFail($orderId);
+            $this->ensureForOrder($order);
+
+            $step = ProcessChecklistStep::query()
+                ->where('pedido_id', $order->id)
+                ->where('numero', $stepNumber)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            abort_unless($this->canUserUpdateArea($user, $step->area), 403);
+
+            $trimmed = $notes !== null ? trim($notes) : '';
+            $step->notas = $trimmed !== '' ? $trimmed : null;
+            $step->responsable_id = $user->id;
+            $step->save();
+
+            AuditLog::create([
+                'usuario_id' => $user->id,
+                'accion' => 'checklist.nota_actualizada',
+                'entidad' => 'checklist_procesos',
+                'entidad_id' => $step->id,
+                'detalles' => [
+                    'pedido_id' => $order->id,
+                    'numero' => $stepNumber,
+                ],
+            ]);
+
+            return $step->load('responsible:id,nombre');
+        }, 3);
+    }
+
     public function confirmMachining(int $orderId, bool $requiresMachining, User $user, ?string $notes = null): Order
     {
         abort_unless($user->canOperate() || $user->canMachine() || $user->canManage(), 403);

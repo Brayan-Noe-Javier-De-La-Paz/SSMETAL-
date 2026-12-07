@@ -108,6 +108,8 @@ class EndToEndGlassAuditTest extends TestCase
             route('engineering.index'),
             route('quality.center'),
             route('backlog'),
+            route('orders.progress.index'),
+            route('orders.progress', $order),
             route('sales.intake'),
             route('orders.create'),
             route('orders.edit', $order),
