@@ -1,39 +1,69 @@
 @php
     use App\Support\Format;
+    use App\Support\Modules;
     use App\Support\Ui\Presets;
 
     $kpis = $data['kpis'];
+    $trends = $data['trends'];
     $today = today();
+
+    $onTimeHint = $kpis['completed_count'] > 0
+        ? Format::number($kpis['on_time_count']).' de '.Format::number($kpis['completed_count']).' OTs'
+            .($trends['on_time_delta'] ? ' · '.$trends['on_time_delta'] : '')
+        : 'Sin OTs terminadas en el periodo';
+
+    $producedHint = Format::number($kpis['completed_count']).' OTs cerradas'
+        .($trends['produced_kg_delta'] ? ' · '.$trends['produced_kg_delta'] : '');
+
+    $qualityHint = $kpis['quality_total'] > 0
+        ? Format::number($kpis['quality_approved']).' aprob. · '.Format::number($kpis['quality_rejected']).' rech.'
+            .($trends['quality_delta'] ? ' · '.$trends['quality_delta'] : '')
+        : 'Sin inspecciones en el periodo';
 @endphp
 
-<div wire:poll.visible.60s class="min-w-0 w-full">
+<div wire:poll.visible.30s class="min-w-0 w-full">
     <x-ui.page>
         <x-ui.page-header
-            title="Dashboard ejecutivo"
-            eyebrow="Dirección"
+            title="Panel general"
+            eyebrow="Tablero general"
             icon="view.executive"
-            subtitle="Panorama consolidado de SS Metal Foundry y Steel Fused Solutions"
+            subtitle="Estado integral de pedidos, cuellos de botella, fusiones, calidad y hornos en SS Metal Foundry y Steel Fused Solutions"
+            :help-steps="[
+                'Filtra por empresa o periodo para acotar producción, calidad y cumplimiento.',
+                'Revisa el flujo por área y los bloqueos o CARs abiertos para destrabar el avance.',
+                'Haz clic en cualquier pedido o en Progreso para editar sus 13 etapas, planos e historial.',
+            ]"
         >
             <x-ui.btn variant="ghost" icon="action.print" class="no-print" x-on:click="window.print()">
                 Imprimir
             </x-ui.btn>
-            <x-ui.btn variant="primary" icon="nav.reports" class="no-print" :href="route('reports.index')">
-                Ver reportes
-            </x-ui.btn>
+            @if (Modules::enabled('melting_planner'))
+                <x-ui.btn variant="ghost" icon="nav.melting_planner" class="no-print" :href="route('melts.planner')">
+                    Armador de fusiones
+                </x-ui.btn>
+            @endif
+            @if (Modules::enabled('reports'))
+                <x-ui.btn variant="primary" icon="nav.reports" class="no-print" :href="route('reports.index')">
+                    Ver reportes
+                </x-ui.btn>
+            @endif
         </x-ui.page-header>
 
         {{-- Filtros globales --}}
         <x-ui.card variant="flat" class="no-print">
-            <div class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-end">
-                <x-ui.field
-                    name="companyId"
-                    label="Empresa"
-                    :options="$companiesOptions"
-                    wire:model.live="companyId"
-                />
+            <div class="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 items-end">
+                <div class="min-w-0">
+                    <label for="f-company" class="{{ Presets::get('field.label') }}">Empresa</label>
+                    <select id="f-company" wire:model.live="companyId" class="{{ Presets::cls('field.control') }}">
+                        <option value="">Todas las empresas</option>
+                        @foreach ($companiesOptions as $id => $label)
+                            <option wire:key="co-{{ $id }}" value="{{ $id }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
 
                 <div class="min-w-0">
-                    <label for="f-period" class="{{ Presets::get('field.label') }}">Periodo de cumplimiento</label>
+                    <label for="f-period" class="{{ Presets::get('field.label') }}">Periodo de análisis</label>
                     <select id="f-period" wire:model.live="period" class="{{ Presets::cls('field.control') }}">
                         @foreach ($periodOptions as $days => $label)
                             <option wire:key="period-{{ $days }}" value="{{ $days }}">{{ $label }}</option>
@@ -42,17 +72,24 @@
                 </div>
 
                 @if ($hasFilters)
-                    <div class="sm:col-span-2 lg:col-span-2 flex justify-start lg:justify-end">
+                    <div class="flex flex-wrap items-center justify-start lg:justify-end gap-2">
                         <x-ui.btn variant="ghost" icon="action.filter_clear" wire:click="resetFilters">
                             Limpiar filtros
+                        </x-ui.btn>
+                    </div>
+                @else
+                    <div class="flex flex-wrap items-center justify-start lg:justify-end gap-3">
+                        <span class="text-meta num">Actualizado {{ Format::dateTime($refreshedAt) }}</span>
+                        <x-ui.btn size="sm" variant="ghost" icon="action.refresh" wire:click="$refresh">
+                            Actualizar
                         </x-ui.btn>
                     </div>
                 @endif
             </div>
         </x-ui.card>
 
-        {{-- Fila de 4 KPIs principales --}}
-        <section class="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]" wire:loading.class="opacity-70">
+        {{-- Indicadores principales (2 filas de 4) --}}
+        <section class="grid gap-5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" wire:loading.class="opacity-70">
             <x-ui.kpi
                 label="Kg pendientes por fundir"
                 icon="kpi.pending_kg"
@@ -68,10 +105,9 @@
             <x-ui.kpi
                 label="Cumplimiento a tiempo"
                 icon="kpi.on_time"
+                :trend="$trends['on_time_trend']"
                 :value="$kpis['on_time_rate'] !== null ? Format::percent($kpis['on_time_rate'], 1) : Format::EMPTY"
-                :hint="$kpis['completed_count'] > 0
-                    ? Format::number($kpis['on_time_count']) . ' de ' . Format::number($kpis['completed_count']) . ' OTs'
-                    : 'Sin OTs terminadas en el periodo'"
+                :hint="$onTimeHint"
             />
             <x-ui.kpi
                 label="Compromisos en riesgo"
@@ -79,31 +115,80 @@
                 :value="Format::number($kpis['at_risk_count'])"
                 :hint="Format::number($kpis['overdue_count']) . ' vencidos · próximos 7 días'"
             />
+
+            <x-ui.kpi
+                label="Kg fundidos (periodo)"
+                icon="phase.melting"
+                :trend="$trends['produced_kg_trend']"
+                :value="Format::kg($kpis['produced_kg'], 0)"
+                :hint="$producedHint"
+            />
+            <x-ui.kpi
+                label="Aprobación de calidad"
+                icon="nav.quality"
+                :trend="$trends['quality_trend']"
+                :value="$kpis['quality_pass_rate'] !== null ? Format::percent($kpis['quality_pass_rate'], 1) : Format::EMPTY"
+                :hint="$qualityHint"
+            />
+            <x-ui.kpi
+                label="Bloqueos y CARs activos"
+                icon="state.car"
+                :value="Format::number($kpis['blocked_and_cars_count'])"
+                :hint="Format::number($kpis['blocked_count']) . ' detenidos · ' . Format::number($kpis['open_cars_count']) . ' CARs'"
+            />
+            <x-ui.kpi
+                label="Fusiones esta semana"
+                icon="nav.melting_planner"
+                :value="Format::number($kpis['week_melts_count'])"
+                :hint="Format::kg($kpis['week_melts_kg'], 0) . ' programados'"
+            />
         </section>
 
+        {{-- Gráficas dinámicas: tendencia de producción cerrada e indicadores radiales --}}
+        @include('livewire.dashboard.partials.charts-trend-and-gauges', ['charts' => $data['charts']])
+
+        {{-- Flujo por área de las 13 etapas --}}
+        @include('livewire.dashboard.partials.pipeline-overview', ['pipeline' => $data['pipeline']])
+
+        {{-- Bloqueos/CARs y compuertas pendientes + almacén --}}
+        @include('livewire.dashboard.partials.attention-panel', [
+            'attention' => $data['attention'],
+            'gates' => $data['gates'],
+        ])
+
         {{-- Comparativo SSMF vs SFS --}}
-        <section class="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,28rem),1fr))]">
+        <section class="grid gap-5 grid-cols-1 lg:grid-cols-2">
             @foreach ($data['companies'] as $co)
-                <x-ui.card wire:key="cmp-{{ $co['id'] }}" :title="$co['nombre']" icon="kpi.company" variant="raised" class="space-y-4">
-                    <div class="grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))]">
-                        <div class="rounded-xl bg-white/3 border border-white/5 p-3.5 space-y-1">
+                <x-ui.card wire:key="cmp-{{ $co['id'] }}" variant="raised" class="space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="flex min-w-0 items-center gap-2.5 text-h3">
+                            <x-ui.icon name="kpi.company" size="md" class="text-ember-400" />
+                            <span class="min-w-0 truncate">{{ $co['nombre'] }}</span>
+                        </h2>
+                        @if (($co['produced_kg'] ?? 0) > 0)
+                            <x-ui.badge variant="info">{{ Format::kg($co['produced_kg'], 0) }} cerrados</x-ui.badge>
+                        @endif
+                    </div>
+
+                    <div class="grid gap-3.5 grid-cols-2 2xl:grid-cols-4">
+                        <div class="rounded-xl bg-white/3 border border-white/5 p-3.5 space-y-1 min-w-0">
                             <div class="text-label">Pendiente</div>
                             <div class="text-h3 num">{{ Format::kg($co['pending_kg'], 0) }}</div>
                             <div class="text-meta num">{{ Format::number($co['pending_orders']) }} pedidos</div>
                         </div>
-                        <div class="rounded-xl bg-white/3 border border-white/5 p-3.5 space-y-1">
+                        <div class="rounded-xl bg-white/3 border border-white/5 p-3.5 space-y-1 min-w-0">
                             <div class="text-label">OTs activas</div>
                             <div class="text-h3 num">{{ Format::number($co['active_wos']) }}</div>
                             <div class="text-meta">En piso</div>
                         </div>
-                        <div class="rounded-xl bg-white/3 border border-white/5 p-3.5 space-y-1">
+                        <div class="rounded-xl bg-white/3 border border-white/5 p-3.5 space-y-1 min-w-0">
                             <div class="text-label">Cumplimiento</div>
                             <div class="text-h3 num">
                                 {{ $co['on_time_rate'] !== null ? Format::percent($co['on_time_rate'], 1) : Format::EMPTY }}
                             </div>
                             <div class="text-meta num">{{ Format::number($co['completed_count']) }} cerradas</div>
                         </div>
-                        <div class="rounded-xl bg-white/3 border border-white/5 p-3.5 space-y-1">
+                        <div class="rounded-xl bg-white/3 border border-white/5 p-3.5 space-y-1 min-w-0">
                             <div class="text-label">En riesgo</div>
                             <div class="text-h3 num {{ $co['at_risk_count'] > 0 ? 'text-warn' : '' }}">
                                 {{ Format::number($co['at_risk_count']) }}
@@ -115,90 +200,28 @@
             @endforeach
         </section>
 
-        {{-- Carga semanal ISO --}}
-        @include('livewire.dashboard.partials.weekly-load-chart', ['weeklyLoad' => $data['weekly_load']])
+        {{-- Analítica de carga semanal y concentración por material / cliente --}}
+        <section class="grid gap-5 grid-cols-1 xl:grid-cols-2">
+            @include('livewire.dashboard.partials.weekly-load-chart', ['weeklyLoad' => $data['weekly_load']])
+            @include('livewire.dashboard.partials.backlog-breakdown', ['breakdown' => $data['breakdown']])
+        </section>
+
+        {{-- Pulso de piso semanal (Moldeo vs Vaciado) y OTs por fase --}}
+        @include('livewire.dashboard.partials.floor-pulse-chart', ['floorPulse' => $data['charts']['floor_pulse']])
+
+        {{-- Agenda de fusiones de la semana --}}
+        @include('livewire.dashboard.partials.weekly-melts-strip', ['weeklyMelts' => $data['weekly_melts']])
 
         {{-- Hornos en vivo --}}
         @include('livewire.dashboard.partials.furnaces-grid', ['furnaces' => $data['furnaces']])
 
         {{-- Compromisos en riesgo --}}
-        <x-ui.card title="Compromisos próximos y vencidos" icon="state.late" variant="solid" class="space-y-4">
-            @if ($data['risk_orders']->isEmpty())
-                <x-ui.empty
-                    icon="state.done"
-                    title="Sin compromisos en riesgo"
-                    hint="No hay pedidos con saldo pendiente próximos a vencer en los siguientes 7 días."
-                />
-            @else
-                <x-ui.table>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Pedido</th>
-                                <th>Empresa</th>
-                                <th>Cliente / Producto</th>
-                                <th>Compromiso</th>
-                                <th>Proceso</th>
-                                <th class="text-right">Pendiente</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($data['risk_orders'] as $order)
-                                @php
-                                    $commitment = $order->purchaseOrder?->fecha_compromiso;
-                                    $isOverdue = $commitment && $commitment->lt($today);
-                                @endphp
-                                <tr wire:key="risk-row-{{ $order->id }}" class="{{ $isOverdue ? 'row-accent-bad' : 'row-accent-warn' }}">
-                                    <td class="num font-semibold whitespace-nowrap">{{ $order->codigo }}</td>
-                                    <td><x-ui.badge icon="state.company">{{ $order->purchaseOrder?->company?->codigo ?? Format::EMPTY }}</x-ui.badge></td>
-                                    <td>
-                                        <div class="font-medium text-slate-100 truncate max-w-64" title="{{ $order->purchaseOrder?->client?->nombre }}">
-                                            {{ $order->purchaseOrder?->client?->nombre ?? Format::EMPTY }}
-                                        </div>
-                                        <div class="text-meta truncate max-w-64" title="{{ $order->product?->nombre }}">
-                                            {{ $order->product?->nombre ?? Format::EMPTY }}
-                                        </div>
-                                    </td>
-                                    <td class="whitespace-nowrap">
-                                        <x-ui.badge :variant="$isOverdue ? 'bad' : 'warn'" icon="field.date">
-                                            {{ Format::date($commitment) }}
-                                        </x-ui.badge>
-                                    </td>
-                                    <td>{{ $order->processStatus?->nombre ?? Format::EMPTY }}</td>
-                                    <td class="text-right num font-semibold whitespace-nowrap">
-                                        {{ $order->tipo_pedido === 'fundicion' ? Format::kg($order->peso_por_fundir_kg, 0) : Format::pieces($order->cantidad_pendiente) }}
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+        @include('livewire.dashboard.partials.risk-orders-card', [
+            'riskOrders' => $data['risk_orders'],
+            'today' => $today,
+        ])
 
-                    <x-slot:cards>
-                        @foreach ($data['risk_orders'] as $order)
-                            @php
-                                $commitment = $order->purchaseOrder?->fecha_compromiso;
-                                $isOverdue = $commitment && $commitment->lt($today);
-                            @endphp
-                            <x-ui.card wire:key="risk-card-{{ $order->id }}" variant="solid" class="space-y-2">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="font-semibold text-slate-100 num">{{ $order->codigo }}</span>
-                                    <x-ui.badge :variant="$isOverdue ? 'bad' : 'warn'" icon="field.date">
-                                        {{ Format::date($commitment) }}
-                                    </x-ui.badge>
-                                </div>
-                                <div class="text-body truncate">{{ $order->purchaseOrder?->client?->nombre ?? Format::EMPTY }}</div>
-                                <div class="flex items-center justify-between text-meta">
-                                    <span class="truncate">{{ $order->product?->nombre ?? Format::EMPTY }}</span>
-                                    <span class="num font-semibold text-slate-100">
-                                        {{ $order->tipo_pedido === 'fundicion' ? Format::kg($order->peso_por_fundir_kg, 0) : Format::pieces($order->cantidad_pendiente) }}
-                                    </span>
-                                </div>
-                            </x-ui.card>
-                        @endforeach
-                    </x-slot:cards>
-                </x-ui.table>
-            @endif
-        </x-ui.card>
+        {{-- Actividad reciente en planta --}}
+        @include('livewire.dashboard.partials.recent-activity', ['recentActivity' => $data['recent_activity']])
     </x-ui.page>
 </div>
-

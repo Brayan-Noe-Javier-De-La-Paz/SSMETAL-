@@ -8,12 +8,13 @@ use App\Services\Dashboard\ExecutiveMetrics;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
 #[Layout('layouts.glass')]
-#[Title('Dashboard ejecutivo')]
+#[Title('Panel general')]
 class ExecutiveDashboard extends Component
 {
     #[Url(as: 'empresa', except: '')]
@@ -33,6 +34,10 @@ class ExecutiveDashboard extends Component
         $this->reset(['companyId', 'period']);
     }
 
+    #[On('order-360-updated')]
+    #[On('checklist-updated')]
+    public function refreshDashboard(): void {}
+
     public function render(ExecutiveMetrics $metrics): View
     {
         abort_unless($this->currentUser()?->canViewExecutive(), 403);
@@ -50,6 +55,7 @@ class ExecutiveDashboard extends Component
             ],
             'data' => $metrics->snapshot($selectedCompany, $daysWindow),
             'hasFilters' => $selectedCompany !== null || $daysWindow !== 30,
+            'refreshedAt' => now(),
         ]);
     }
 

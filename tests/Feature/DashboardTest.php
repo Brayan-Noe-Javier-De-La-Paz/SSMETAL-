@@ -4,16 +4,21 @@ namespace Tests\Feature;
 
 use App\Livewire\Dashboard\ExecutiveDashboard;
 use App\Livewire\Dashboard\OperationsDashboard;
+use App\Models\AuditLog;
+use App\Models\CarRequest;
 use App\Models\Client;
 use App\Models\Company;
 use App\Models\Furnace;
 use App\Models\Material;
 use App\Models\Melt;
 use App\Models\Order;
+use App\Models\ProcessChecklistStep;
 use App\Models\ProcessStatus;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
+use App\Models\QualityInspection;
 use App\Models\User;
+use App\Models\WarehouseModel;
 use App\Models\WorkOrder;
 use App\Support\Format;
 use Carbon\Carbon;
@@ -104,20 +109,20 @@ class DashboardTest extends TestCase
         $this->actingAs($this->user('direccion'))
             ->get(route('dashboard.operations'))
             ->assertOk()
-            ->assertSee('Dashboard ejecutivo')
+            ->assertSee('Panel general')
             ->assertSee('Producción hoy')
             ->assertSee('w-72 xl:w-80', false);
 
         $this->actingAs($this->user('direccion'))
             ->get(route('dashboard.executive'))
             ->assertOk()
-            ->assertSee('Dashboard ejecutivo')
+            ->assertSee('Panel general')
             ->assertSee('<svg', false);
 
         $this->actingAs($this->user('operador'))
             ->get(route('dashboard.operations'))
             ->assertOk()
-            ->assertDontSee('Dashboard ejecutivo')
+            ->assertDontSee('Panel general')
             ->assertSee('Producción hoy');
     }
 
@@ -287,5 +292,124 @@ class DashboardTest extends TestCase
             ->call('resetFilters')
             ->assertSee('SFS-OTI-2026-00401')
             ->assertDontSee('Sin OTs retrasadas');
+    }
+
+    public function test_overview_dashboard_shows_pipeline_blocks_cars_quality_melts_and_activity(): void
+    {
+        $master = $this->user('master');
+        $material = Material::firstOrFail();
+        $ssmfId = Company::where('codigo', 'SSMF')->value('id');
+
+        $blockedOrder = $this->makeOrder('SSMF', [], [
+            'peso_por_fundir_kg' => 1150,
+            'bloqueo_motivo' => 'Falta confirmación de plano cliente',
+            'bloqueo_desde' => now()->subHours(5),
+        ]);
+        ProcessChecklistStep::create([
+            'pedido_id' => $blockedOrder->id,
+            'numero' => 5,
+            'codigo_etapa' => 'hoja_proceso',
+            'nombre' => 'Hoja de proceso',
+            'area' => 'ingenieria',
+            'estado' => 'en_curso',
+        ]);
+
+        $carOrder = $this->makeOrder('SFS', [], [
+            'peso_por_fundir_kg' => 640,
+            'modelo_recibido' => false,
+        ]);
+        ProcessChecklistStep::create([
+            'pedido_id' => $carOrder->id,
+            'numero' => 2,
+            'codigo_etapa' => 'fabricacion_modelo',
+            'nombre' => 'Fabricación de modelo',
+            'area' => 'modelos',
+            'estado' => 'en_curso',
+        ]);
+        CarRequest::create([
+            'codigo' => 'SFS-CAR-2026-00001',
+            'pedido_id' => $carOrder->id,
+            'numero_ciclo' => 1,
+            'origen' => 'almacen',
+            'estado' => 'abierto',
+            'motivo' => 'Desajuste dimensional en caja de corazones',
+            'creado_por' => $master->id,
+        ]);
+
+        $finishedWo = WorkOrder::create([
+            'pedido_id' => $blockedOrder->id,
+            'creado_por' => $master->id,
+            'tipo' => 'interna',
+            'codigo' => 'SSMF-OTI-2026-00901',
+            'peso_kg' => 750,
+            'minutos_estimados' => 120,
+            'avance' => 100,
+            'fase' => 'Terminado',
+            'estado' => 'terminado',
+            'terminado_en' => now()->subDay(),
+            'terminado_a_tiempo' => true,
+        ]);
+
+        QualityInspection::create([
+            'orden_trabajo_id' => $finishedWo->id,
+            'usuario_id' => $master->id,
+            'dictamen' => 'aprobado',
+            'porosidad' => false,
+        ]);
+        QualityInspection::create([
+            'orden_trabajo_id' => $finishedWo->id,
+            'usuario_id' => $master->id,
+            'dictamen' => 'rechazado',
+            'porosidad' => true,
+        ]);
+
+        $furnace = Furnace::create(['nombre' => 'Horno Inducción 9', 'capacidad_kg' => 1200, 'estado' => 'disponible']);
+        $melt = Melt::create([
+            'codigo' => 'FUS-SEM-01',
+            'material_id' => $material->id,
+            'creado_por' => $master->id,
+            'fecha' => today()->toDateString(),
+            'hora_inicio' => '08:00',
+            'hora_fin' => '11:00',
+            'franja' => 'verde',
+            'estado' => 'programada',
+            'capacidad_total_kg' => 1200,
+            'peso_asignado_kg' => 900,
+        ]);
+        $melt->furnaces()->attach($furnace->id, ['capacidad_kg' => 1200]);
+
+        WarehouseModel::create([
+            'codigo_interno' => 'MOD-RES-001',
+            'nombre' => 'Modelo Impulsor 12',
+            'propiedad' => 'interno',
+            'estado' => 'en_resguardo',
+        ]);
+
+        AuditLog::create([
+            'usuario_id' => $master->id,
+            'accion' => 'pedido.bloqueado',
+            'entidad' => 'pedidos',
+            'entidad_id' => $blockedOrder->id,
+            'detalles' => ['codigo' => $blockedOrder->codigo, 'motivo' => 'Falta confirmación de plano cliente'],
+        ]);
+
+        $this->actingAs($master);
+        Livewire::test(ExecutiveDashboard::class)
+            ->assertSee('Panel general')
+            ->assertSee('750 kg')
+            ->assertSee('50.0 %')
+            ->assertSee('1 aprob. · 1 rech.')
+            ->assertSee('1 detenidos · 1 CARs')
+            ->assertSee('Falta confirmación de plano cliente')
+            ->assertSee('SFS-CAR-2026-00001')
+            ->assertSee('Desajuste dimensional en caja de corazones')
+            ->assertSee($material->nombre)
+            ->assertSee('FUS-SEM-01')
+            ->assertSee($blockedOrder->codigo)
+            ->set('companyId', (string) $ssmfId)
+            ->assertSee('1 detenidos · 0 CARs')
+            ->assertDontSee('SFS-CAR-2026-00001')
+            ->dispatch('order-360-updated')
+            ->assertOk();
     }
 }

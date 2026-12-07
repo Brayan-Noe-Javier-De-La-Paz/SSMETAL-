@@ -11,23 +11,47 @@ use Illuminate\Support\Collection;
 
 class ExecutiveMetrics
 {
+    public function __construct(
+        private readonly PlantOverviewMetrics $overview = new PlantOverviewMetrics(),
+        private readonly PlantChartsMetrics $charts = new PlantChartsMetrics(),
+    ) {}
+
     /** @return array<string, mixed> */
     public function snapshot(?int $companyId = null, int $daysWindow = 30): array
     {
         $furnaceData = FurnaceSnapshot::collect();
+        $attention = $this->overview->blocksAndCars($companyId);
+        $weeklyMelts = $this->overview->weeklyMelts();
+        $kpis = $this->kpis($companyId, $daysWindow, $attention, $weeklyMelts);
 
         return [
-            'kpis' => $this->kpis($companyId, $daysWindow),
+            'kpis' => $kpis,
+            'trends' => $this->charts->periodTrends($companyId, $daysWindow),
+            'charts' => [
+                'production_series' => $this->charts->productionTrendSeries($companyId, $daysWindow),
+                'gauges' => $this->charts->liveHealthGauges($companyId, $daysWindow, $kpis),
+                'floor_pulse' => $this->charts->floorPulseAndPhases($companyId),
+            ],
             'companies' => $this->companyComparison($daysWindow),
             'weekly_load' => $this->weeklyLoad($companyId),
             'furnaces' => $furnaceData['items'],
             'furnace_summary' => $furnaceData['summary'],
             'risk_orders' => $this->riskOrders($companyId),
+            'pipeline' => $this->overview->pipelineByArea($companyId),
+            'attention' => $attention,
+            'gates' => $this->overview->pendingGatesAndWarehouse($companyId),
+            'breakdown' => $this->overview->backlogBreakdown($companyId),
+            'weekly_melts' => $weeklyMelts,
+            'recent_activity' => $this->overview->recentActivity(),
         ];
     }
 
-    /** @return array<string, int|float|null> */
-    private function kpis(?int $companyId, int $daysWindow): array
+    /**
+     * @param  array{blocked_total: int, open_cars_total: int}  $attention
+     * @param  array<string, mixed>  $weeklyMelts
+     * @return array<string, int|float|null>
+     */
+    private function kpis(?int $companyId, int $daysWindow, array $attention, array $weeklyMelts): array
     {
         $pendingBase = $this->pendingOrdersJoinQuery($companyId);
         $pendingKg = (float) (clone $pendingBase)
@@ -40,6 +64,7 @@ class ExecutiveMetrics
         $activeKg = (float) (clone $activeBase)->sum('ordenes_trabajo.peso_kg');
 
         $compliance = $this->complianceStats($companyId, $daysWindow);
+        $prodQuality = $this->overview->productionAndQualityStats($companyId, $daysWindow);
 
         $todayStr = today()->toDateString();
         $horizonStr = today()->addDays(7)->toDateString();
@@ -61,6 +86,16 @@ class ExecutiveMetrics
             'on_time_count' => $compliance['on_time'],
             'at_risk_count' => $atRiskCount,
             'overdue_count' => $overdueCount,
+            'produced_kg' => $prodQuality['produced_kg'],
+            'quality_pass_rate' => $prodQuality['quality_pass_rate'],
+            'quality_total' => $prodQuality['quality_total'],
+            'quality_approved' => $prodQuality['quality_approved'],
+            'quality_rejected' => $prodQuality['quality_rejected'],
+            'blocked_count' => $attention['blocked_total'],
+            'open_cars_count' => $attention['open_cars_total'],
+            'blocked_and_cars_count' => $attention['blocked_total'] + $attention['open_cars_total'],
+            'week_melts_count' => (int) $weeklyMelts['total_count'],
+            'week_melts_kg' => (float) $weeklyMelts['total_kg'],
         ];
     }
 
@@ -78,6 +113,10 @@ class ExecutiveMetrics
             /** @var Company $company */
             $pending = $this->pendingOrdersJoinQuery($company->id);
             $compliance = $this->complianceStats($company->id, $daysWindow);
+            $producedKg = (float) $this->workOrdersJoinQuery($company->id)
+                ->where('ordenes_trabajo.estado', 'terminado')
+                ->when($daysWindow > 0, fn ($q) => $q->where('ordenes_trabajo.terminado_en', '>=', now()->subDays($daysWindow)))
+                ->sum('ordenes_trabajo.peso_kg');
 
             $result[] = [
                 'id' => $company->id,
@@ -90,6 +129,7 @@ class ExecutiveMetrics
                     ->count('ordenes_trabajo.id'),
                 'on_time_rate' => $compliance['rate'],
                 'completed_count' => $compliance['completed'],
+                'produced_kg' => $producedKg,
                 'at_risk_count' => (clone $pending)
                     ->whereDate('ordenes_compra.fecha_compromiso', '<=', $horizonStr)
                     ->count('pedidos.id'),
