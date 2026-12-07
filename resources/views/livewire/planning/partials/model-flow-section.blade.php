@@ -13,7 +13,7 @@
                 <x-ui.icon name="phase.model_fabrication" size="md" />
             </span>
             <div>
-                <span class="text-label text-ember-400 block">3. Requisitos del modelo</span>
+                <span class="text-section text-ember-400 block">3. Requisitos del modelo</span>
                 Selecciona primero el <strong>Tipo de pedido</strong> en el paso 2 para desplegar las opciones correspondientes.
             </div>
         </div>
@@ -24,7 +24,7 @@
                     <x-ui.icon name="phase.model_fabrication" size="md" />
                 </span>
                 <div>
-                    <div class="text-label text-ember-400">3. ¿Necesitan fabricar el modelo? <span aria-hidden="true">*</span></div>
+                    <div class="text-section text-ember-400">3. ¿Necesitan fabricar el modelo? <span aria-hidden="true">*</span></div>
                     <p class="text-meta">Indica si se debe fabricar un modelo nuevo o si ya existe un modelo físico en almacén o del cliente.</p>
                 </div>
             </div>
@@ -74,7 +74,7 @@
                         <x-ui.icon name="phase.model_fabrication" size="md" />
                     </span>
                     <div>
-                        <div class="text-label text-ember-400">3. Requisitos de fabricación del modelo</div>
+                        <div class="text-section text-ember-400">3. Requisitos de fabricación del modelo</div>
                         <p class="text-meta">Modo <strong>Solo Modelo</strong>: requiere plano o medidas de fabricación y concluye en Calidad.</p>
                     </div>
                 </div>
@@ -84,7 +84,7 @@
 
         @if ($effectiveFlow === 'sin_modelo')
             <div class="rounded-xl bg-white/5 border border-ember-500/25 p-4 space-y-4">
-                <div class="flex items-center gap-2 text-label text-ember-400">
+                <div class="flex items-center gap-2 text-section text-ember-400">
                     <x-ui.icon name="phase.drawing" size="md" />
                     <span>Plano y especificaciones para fabricar el modelo</span>
                 </div>
@@ -121,7 +121,7 @@
             </div>
         @elseif ($effectiveFlow === 'con_modelo')
             <div class="rounded-xl bg-white/5 border border-white/10 p-4 space-y-4">
-                <div class="flex items-center gap-2 text-label text-ember-400">
+                <div class="flex items-center gap-2 text-section text-ember-400">
                     <x-ui.icon name="nav.warehouse" size="md" />
                     <span>Concentrado de modelos y acreditación visual</span>
                 </div>

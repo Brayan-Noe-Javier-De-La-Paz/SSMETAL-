@@ -64,7 +64,7 @@
     </div>
 
     <div x-show="clientMode === 'extenso'" x-cloak class="space-y-3 pt-2 border-t border-white/10">
-        <div class="text-label text-ember-400">Datos fiscales y comerciales</div>
+        <div class="text-section text-ember-400">Datos fiscales y comerciales</div>
         <x-ui.field
             name="razon_social"
             label="Razón social"
@@ -89,7 +89,7 @@
             />
         </div>
 
-        <div class="text-label text-ember-400 pt-1">Contacto principal y entrega</div>
+        <div class="text-section text-ember-400 pt-1">Contacto principal y entrega</div>
         <div class="grid gap-3 sm:grid-cols-2">
             <x-ui.field
                 name="contacto_nombre"

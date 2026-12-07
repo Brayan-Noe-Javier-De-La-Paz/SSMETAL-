@@ -9,7 +9,7 @@
             <x-ui.icon name="field.product" size="md" />
         </span>
         <div>
-            <div class="text-label text-ember-400">{{ $itemStepNumber }}. Producto, material y cantidad</div>
+            <div class="text-section text-ember-400">{{ $itemStepNumber }}. Producto, material y cantidad</div>
             <p class="text-meta">
                 {{ $isModelOnly
                     ? 'Selecciona el producto, el material con el que se fabricará el modelo y la cantidad solicitada.'

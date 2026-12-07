@@ -49,7 +49,7 @@
     @else
         <div class="space-y-4 max-h-96 overflow-y-auto pr-1">
             <div class="rounded-xl border border-white/10 bg-white/3 p-3.5 space-y-3">
-                <div class="text-label text-ember-400">Datos básicos y fiscales</div>
+                <div class="text-section text-ember-400">Datos básicos y fiscales</div>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <x-ui.field
                         name="client_nombre"
@@ -84,7 +84,7 @@
             </div>
 
             <div class="rounded-xl border border-white/10 bg-white/3 p-3.5 space-y-3">
-                <div class="text-label text-ember-400">Contacto principal</div>
+                <div class="text-section text-ember-400">Contacto principal</div>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <x-ui.field
                         name="client_contacto_nombre"
@@ -119,7 +119,7 @@
             </div>
 
             <div class="rounded-xl border border-white/10 bg-white/3 p-3.5 space-y-3">
-                <div class="text-label text-ember-400">Ubicación y entrega</div>
+                <div class="text-section text-ember-400">Ubicación y entrega</div>
                 <x-ui.field
                     name="client_ciudad_estado"
                     label="Ciudad y Estado"

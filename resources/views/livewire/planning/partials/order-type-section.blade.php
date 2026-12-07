@@ -8,7 +8,7 @@
             <x-ui.icon name="misc.rules" size="md" />
         </span>
         <div>
-            <div class="text-label text-ember-400">2. Tipo de pedido <span aria-hidden="true">*</span></div>
+            <div class="text-section text-ember-400">2. Tipo de pedido <span aria-hidden="true">*</span></div>
             <p class="text-meta">Define si este pedido es para fundir piezas o únicamente para fabricar un modelo.</p>
         </div>
     </div>

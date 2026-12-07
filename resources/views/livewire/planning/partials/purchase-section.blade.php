@@ -9,7 +9,7 @@
                 <x-ui.icon name="nav.purchases" size="md" />
             </span>
             <div>
-                <div class="text-label text-ember-400">1. Datos de la orden de compra</div>
+                <div class="text-section text-ember-400">1. Datos de la orden de compra</div>
                 <p class="text-meta">Registra una orden de compra nueva o selecciona una existente para asociar este pedido.</p>
             </div>
         </div>
