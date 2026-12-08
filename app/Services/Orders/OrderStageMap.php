@@ -18,7 +18,7 @@ class OrderStageMap
     public const BLOCKS = [
         ['key' => 'venta', 'number' => 1, 'label' => 'Venta', 'stages' => [1], 'sla_hours' => 48, 'area_label' => 'Ventas / Comercial'],
         ['key' => 'modelo', 'number' => 2, 'label' => 'Modelo', 'stages' => [2, 3], 'sla_hours' => 72, 'area_label' => 'Fabricación / Almacén'],
-        ['key' => 'calidad_g1', 'number' => 3, 'label' => 'Calidad G1', 'stages' => [4], 'sla_hours' => 24, 'area_label' => 'Calidad'],
+        ['key' => 'calidad_g1', 'number' => 3, 'label' => 'Liberación de modelo', 'stages' => [4], 'sla_hours' => 24, 'area_label' => 'Calidad'],
         ['key' => 'hoja_proceso', 'number' => 4, 'label' => 'Hoja proceso', 'stages' => [5], 'sla_hours' => 48, 'area_label' => 'Ingeniería'],
         ['key' => 'fundicion', 'number' => 5, 'label' => 'Fundición', 'stages' => [6, 7, 8, 9, 10, 11], 'sla_hours' => 120, 'area_label' => 'Producción / Piso'],
         ['key' => 'envio', 'number' => 6, 'label' => 'Envío', 'stages' => [12, 13], 'sla_hours' => 48, 'area_label' => 'Calidad y Logística'],
@@ -182,7 +182,7 @@ class OrderStageMap
             4 => $order->isModelOnlyRoute()
                 ? [
                     'type' => 'release_model_g1',
-                    'label' => 'Aprobar Calidad G1 y cerrar pedido (Solo Modelo)',
+                    'label' => 'Liberar modelo y cerrar pedido',
                     'destination' => 'Fin del flujo',
                     'can_execute' => $user->canInspect(),
                     'disabled_reason' => $user->canInspect() ? null : 'Solo el área de Calidad puede liberar esta etapa.',
@@ -190,7 +190,7 @@ class OrderStageMap
                 ]
                 : [
                     'type' => 'release_model_g1',
-                    'label' => 'Aprobar Calidad G1 y pasar a Hoja de proceso',
+                    'label' => 'Liberar modelo y pasar a Hoja de proceso',
                     'destination' => 'Hoja de proceso',
                     'can_execute' => $user->canInspect(),
                     'disabled_reason' => $user->canInspect() ? null : 'Solo el área de Calidad puede liberar esta etapa.',

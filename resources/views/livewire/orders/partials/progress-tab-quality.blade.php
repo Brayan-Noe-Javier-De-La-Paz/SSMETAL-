@@ -6,10 +6,10 @@
 @endphp
 
 <div class="space-y-4">
-    {{-- Compuerta 1 --}}
+    {{-- Liberación de modelo --}}
     <x-ui.card variant="solid" class="flex flex-wrap items-center justify-between gap-3">
         <div>
-            <div class="text-section text-slate-100">Compuerta 1 · Liberación de modelo</div>
+            <div class="text-section text-slate-100">Liberación de modelo</div>
             <p class="text-meta">Aprobación de Calidad antes de generar la Hoja de proceso.</p>
         </div>
         <div class="flex items-center gap-2">
@@ -48,11 +48,11 @@
         </x-ui.card>
     @endif
 
-    {{-- Historial de Compuerta 2 --}}
-    <x-ui.card variant="solid" title="Compuerta 2 · Inspección final ({{ $inspections->count() }})" icon="view.quality" class="space-y-3">
+    {{-- Historial de inspección final --}}
+    <x-ui.card variant="solid" title="Inspección final · {{ $inspections->count() }}" icon="view.quality" class="space-y-3">
         <div class="flex justify-end">
             <x-ui.btn size="sm" variant="ghost" icon="action.inspect" :href="route('quality.center', ['compuerta' => 'inspecciones', 'q' => $order->codigo])">
-                Ir a Compuerta 2 →
+                Ir a Inspección final →
             </x-ui.btn>
         </div>
 

@@ -60,7 +60,7 @@ class UiShowcaseController extends Controller
             ['number' => 1, 'title' => 'Alta de pedido y requisitos', 'area' => 'Ventas / Comercial', 'status' => 'done', 'owner' => 'L. Gómez', 'date' => '18/11'],
             ['number' => 2, 'title' => 'Fabricación de modelo', 'area' => 'Fabricación / Almacén', 'status' => 'done', 'owner' => 'R. Díaz', 'date' => '19/11'],
             ['number' => 3, 'title' => 'Resguardo de modelo', 'area' => 'Almacén · Estante 4, Repisa 3', 'status' => 'done', 'owner' => 'M. Cruz', 'date' => '20/11', 'note' => 'Vaso verde código 2020'],
-            ['number' => 4, 'title' => 'Liberación de modelo', 'area' => 'Calidad (Compuerta 1)', 'status' => 'done', 'owner' => 'A. Pérez', 'date' => '21/11'],
+            ['number' => 4, 'title' => 'Liberación de modelo', 'area' => 'Calidad · Liberación de modelo', 'status' => 'done', 'owner' => 'A. Pérez', 'date' => '21/11'],
             ['number' => 5, 'title' => 'Hoja de proceso', 'area' => 'Ingeniería (alimentación / camisa / simulación)', 'status' => 'done', 'owner' => 'R. Díaz', 'date' => '22/11'],
             ['number' => 6, 'title' => 'Moldeo (tachado de piezas)', 'area' => 'Producción · Piso', 'status' => 'done', 'owner' => 'J. Ruiz', 'date' => '25/11'],
             ['number' => 7, 'title' => 'Preparado', 'area' => 'Producción · Piso', 'status' => 'done', 'owner' => 'J. Ruiz', 'date' => '26/11'],
@@ -68,7 +68,7 @@ class UiShowcaseController extends Controller
             ['number' => 9, 'title' => 'Desmoldeo / Corte', 'area' => 'Producción', 'status' => 'pending'],
             ['number' => 10, 'title' => 'Acabados', 'area' => 'Producción', 'status' => 'pending'],
             ['number' => 11, 'title' => 'Maquinado (opcional)', 'area' => 'Maquinados · Aplica: Sí', 'status' => 'pending'],
-            ['number' => 12, 'title' => 'Inspección final y liberación de lote', 'area' => 'Calidad (Compuerta 2)', 'status' => 'pending'],
+            ['number' => 12, 'title' => 'Inspección final y liberación de lote', 'area' => 'Calidad · Inspección final', 'status' => 'pending'],
             ['number' => 13, 'title' => 'Logística y envío', 'area' => 'Almacén / Embarque', 'status' => 'pending'],
         ];
     }

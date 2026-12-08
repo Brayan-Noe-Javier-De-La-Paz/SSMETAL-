@@ -8,8 +8,8 @@
 
     $gateRows = array_values(array_filter([
         ['key' => 'unscheduled', 'label' => 'Sin programar en agenda', 'count' => $gates['unscheduled_orders'], 'route' => route('backlog'), 'icon' => 'kpi.unscheduled', 'visible' => Modules::enabled('backlog')],
-        ['key' => 'gate1', 'label' => 'Liberación de modelo (Calidad G1)', 'count' => $gates['gate1_quality'], 'route' => route('quality.center'), 'icon' => 'nav.quality', 'visible' => Modules::enabled('quality_gate1')],
-        ['key' => 'engineering', 'label' => 'Hojas de proceso (Ingeniería)', 'count' => $gates['engineering_pending'], 'route' => route('engineering.index'), 'icon' => 'nav.engineering', 'visible' => Modules::enabled('engineering_sheet')],
+        ['key' => 'gate1', 'label' => 'Liberación de modelo', 'count' => $gates['gate1_quality'], 'route' => route('quality.center'), 'icon' => 'nav.quality', 'visible' => Modules::enabled('quality_gate1')],
+        ['key' => 'engineering', 'label' => 'Hojas de proceso', 'count' => $gates['engineering_pending'], 'route' => route('engineering.index'), 'icon' => 'nav.engineering', 'visible' => Modules::enabled('engineering_sheet')],
         ['key' => 'machining', 'label' => 'Cola de Maquinados', 'count' => $gates['machining_queue'], 'route' => route('machining.queue'), 'icon' => 'nav.machining', 'visible' => Modules::enabled('machining')],
         ['key' => 'shipping', 'label' => 'Pendientes de embarque', 'count' => $gates['shipping_pending'], 'route' => route('warehouse.models'), 'icon' => 'nav.logistics', 'visible' => Modules::enabled('warehouse_shipping')],
     ], fn (array $row): bool => $row['visible']));
@@ -89,8 +89,8 @@
         @endif
     </x-ui.card>
 
-    {{-- Compuertas pendientes y almacén de modelos --}}
-    <x-ui.card title="Compuertas pendientes y almacén de modelos" icon="nav.warehouse" variant="solid" class="space-y-4">
+    {{-- Pendientes de liberación y almacén de modelos --}}
+    <x-ui.card title="Pendientes de liberación y almacén de modelos" icon="nav.warehouse" variant="solid" class="space-y-4">
         <div class="space-y-2">
             @foreach ($gateRows as $row)
                 <a

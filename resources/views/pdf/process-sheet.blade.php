@@ -88,7 +88,7 @@
     <table>
         <thead>
             <tr>
-                <th>Compuerta</th>
+                <th>Etapa</th>
                 <th>Estado</th>
                 <th>Responsable</th>
                 <th>Fecha</th>

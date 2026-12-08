@@ -13,7 +13,7 @@
             :help-steps="[
                 'Usa los filtros rápidos de abajo para ver solo los maquinados pendientes o ya cerrados.',
                 'Presiona «Iniciar» cuando la pieza entre a máquina y captura observaciones técnicas si aplica.',
-                'Al presionar «Cerrar maquinado», el pedido queda listo para la Compuerta 2 de Calidad.',
+                'Al presionar «Cerrar maquinado», el pedido queda listo para Inspección final en Calidad.',
             ]"
         >
             <x-ui.btn variant="ghost" icon="nav.molding" :href="route('floor.board')">

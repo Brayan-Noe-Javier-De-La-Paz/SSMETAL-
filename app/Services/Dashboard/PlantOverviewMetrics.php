@@ -20,7 +20,7 @@ class PlantOverviewMetrics
     private const PIPELINE_AREAS = [
         ['key' => 'venta', 'label' => 'Alta / Ventas', 'area_label' => 'Comercial', 'icon' => 'nav.orders', 'route' => 'backlog'],
         ['key' => 'modelo', 'label' => 'Modelo / Almacén', 'area_label' => 'Modelería', 'icon' => 'nav.warehouse', 'route' => 'warehouse.models'],
-        ['key' => 'calidad_g1', 'label' => 'Calidad G1', 'area_label' => 'Liberación modelo', 'icon' => 'nav.quality', 'route' => 'quality.center'],
+        ['key' => 'calidad_g1', 'label' => 'Liberación de modelo', 'area_label' => 'Control de calidad', 'icon' => 'nav.quality', 'route' => 'quality.center'],
         ['key' => 'hoja_proceso', 'label' => 'Hoja de proceso', 'area_label' => 'Ingeniería', 'icon' => 'nav.engineering', 'route' => 'engineering.index'],
         ['key' => 'fundicion', 'label' => 'Fundición / Piso', 'area_label' => 'Producción', 'icon' => 'nav.molding', 'route' => 'floor.board'],
         ['key' => 'envio', 'label' => 'Calidad y Envío', 'area_label' => 'Cierre', 'icon' => 'nav.logistics', 'route' => 'quality.center'],
