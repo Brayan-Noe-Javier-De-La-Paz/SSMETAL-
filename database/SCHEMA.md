@@ -36,7 +36,7 @@ erDiagram
 | `empresas` | SSMF: SS Metal Foundry. SFS: Steel Fused Solutions. Código único. |
 | `usuarios` | Nombre, **usuario único** (identificador de acceso; minúsculas, números, `.`, `-`, `_`), correo opcional y único si se captura, contraseña cifrada con hash, rol (`master`, perfiles exclusivos por departamento y legados), estado activo, preferencia `modo_piso` y adscripción opcional. |
 | `clientes` | Nombre comercial único, razón social, RFC, correo, teléfono, contacto (`contacto_nombre`, `contacto_puesto`), direcciones fiscal y de entrega, ciudad/estado, condiciones de pago y notas opcionales. |
-| `materiales` | Nombre único, descripción, `tipo` (`fundicion` \| `modelo`) y `familia_carga` (`hierro_gris` \| `acero` para fundición). |
+| `materiales` | Nombre único, descripción, `tipo` (`fundicion` \| `modelo`) y `familia_carga` (`VARCHAR(60)`, ej. `hierro_gris`, `acero` u otros grupos de carga personalizados para fundición). |
 | `niveles_fundicion` | Niveles numéricos (1–255) con nombre/descripción; se permite repetir número con distinta descripción (`unique(nivel, nombre)`). |
 | `estados_proceso` | Pendiente, modelo faltante, modelado/moldeo, programado, fundición, tratamiento térmico, maquinado, acabados, calidad y terminado. |
 | `productos` | Código interno, `codigo_cliente` opcional, nombre, material por FK, peso sugerido y booleano de maquinado. Variantes por código + nombre + material. |
@@ -102,4 +102,4 @@ Estas vistas no duplican información. Exponen alias técnicos al framework y es
 
 El despliegue de la aplicación utiliza MySQL/MariaDB. SQLite en memoria se utiliza para probar los flujos de negocio; los servicios internos con vistas actualizables se verifican sobre MySQL.
 
-Las 6 migraciones base más las migraciones incrementales posteriores (como `2026_05_01_000600_actualizar_flujo_secuencial_car_scar_y_materiales.php`) mantienen el esquema completo en español (incluyendo las 7 vistas `adaptador_*` generadas por `VistasLaravel::crear()`). Cualquier cambio futuro al esquema debe realizarse mediante nuevas migraciones incrementales sin alterar las tablas existentes.
+Las 6 migraciones base consolidadas mantienen el esquema completo en español (incluyendo las 7 vistas `adaptador_*` generadas por `VistasLaravel::crear()`).

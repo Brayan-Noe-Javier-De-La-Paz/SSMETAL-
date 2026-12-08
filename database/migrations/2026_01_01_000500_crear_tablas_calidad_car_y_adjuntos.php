@@ -36,6 +36,9 @@ return new class extends Migration
                 $table->string('codigo', 40)->unique();
                 $table->foreignId('pedido_id')->constrained('pedidos')->restrictOnDelete();
                 $table->unsignedTinyInteger('numero_ciclo')->default(1);
+                $table->string('tipo', 10)->default('CAR');
+                $table->string('categoria_origen', 30)->default('fabricacion_interna');
+                $table->string('proveedor_externo', 160)->nullable();
                 $table->string('origen', 30)->default('liberacion_modelo');
                 $table->string('estado', 20)->default('abierto');
                 $table->text('motivo');
@@ -49,6 +52,7 @@ return new class extends Migration
                 $table->timestamp('creado_en')->nullable();
                 $table->timestamp('actualizado_en')->nullable();
                 $table->index(['pedido_id', 'estado']);
+                $table->index(['tipo', 'estado'], 'solicitudes_car_tipo_estado_indice');
                 $table->index(['estado', 'origen'], 'solicitudes_car_estado_origen_indice');
             });
         }

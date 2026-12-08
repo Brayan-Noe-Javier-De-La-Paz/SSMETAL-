@@ -20,10 +20,9 @@ return new class extends Migration
                 $table->date('fecha_compromiso')->nullable();
                 $table->timestamp('creado_en')->nullable();
                 $table->timestamp('actualizado_en')->nullable();
-                $table->unique(['empresa_id', 'numero_interno'], 'ordenes_compra_empresa_id_numero_interno_unico');
+                $table->unique('numero_interno', 'ordenes_compra_numero_interno_unico');
                 $table->index(['empresa_id', 'numero_externo'], 'ordenes_compra_empresa_id_numero_externo_indice');
                 $table->index('fecha_compromiso', 'ordenes_compra_fecha_compromiso_indice');
-                $table->index('numero_interno', 'ordenes_compra_numero_interno_indice');
                 $table->index('numero_externo', 'ordenes_compra_numero_externo_indice');
             });
         }
@@ -51,6 +50,12 @@ return new class extends Migration
                 $table->boolean('requiere_maquinado')->default(false);
                 $table->boolean('maquinado_confirmado')->nullable();
                 $table->boolean('modelo_recibido')->default(true);
+                $table->string('dibujo_estado', 30)->default('pendiente');
+                $table->timestamp('dibujo_acreditado_en')->nullable();
+                $table->foreignId('dibujo_acreditado_por')->nullable()->constrained('usuarios')->restrictOnDelete();
+                $table->string('modelo_estado', 30)->default('pendiente');
+                $table->string('modelo_origen', 20)->nullable();
+                $table->timestamp('modelo_acreditado_en')->nullable();
                 $table->unsignedSmallInteger('anio_programacion')->nullable();
                 $table->unsignedTinyInteger('semana_programacion')->nullable();
                 $table->date('inicio_programacion')->nullable();
@@ -71,6 +76,7 @@ return new class extends Migration
                 $table->index(['estado_proceso_id', 'fin_programacion'], 'pedidos_estado_proceso_id_fin_programacion_indice');
                 $table->index(['tipo_pedido', 'modelo_recibido'], 'pedidos_tipo_modelo_recibido_indice');
                 $table->index(['flujo_entrada', 'ruta_flujo'], 'pedidos_flujo_ruta_indice');
+                $table->index(['dibujo_estado', 'modelo_estado'], 'pedidos_flujo_modelo_indice');
                 $table->index('cantidad_pendiente', 'pedidos_cantidad_pendiente_indice');
                 $table->index(['anio_programacion', 'semana_programacion'], 'pedidos_anio_semana_indice');
                 $table->index(['requiere_maquinado', 'maquinado_confirmado'], 'pedidos_maquinado_indice');

@@ -39,8 +39,10 @@ return new class extends Migration
                 $table->string('nombre')->unique('materiales_nombre_unico');
                 $table->text('descripcion')->nullable();
                 $table->string('tipo', 20)->default('fundicion')->index();
+                $table->string('familia_carga', 60)->nullable();
                 $table->timestamp('creado_en')->nullable();
                 $table->timestamp('actualizado_en')->nullable();
+                $table->index(['tipo', 'familia_carga'], 'materiales_tipo_familia_indice');
             });
         }
 
