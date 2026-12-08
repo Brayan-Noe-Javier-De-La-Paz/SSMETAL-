@@ -122,6 +122,7 @@ class ReportsAndAdminTest extends TestCase
             'inicio_programacion' => $monday->format('Y-m-d'),
             'fin_programacion' => $monday->endOfWeek()->format('Y-m-d'),
             'modelo_recibido' => true,
+            'hoja_proceso_generada_en' => now(),
         ]);
 
         $furnace = Furnace::create(['nombre' => 'Horno Export 1', 'capacidad_kg' => 1000, 'estado' => 'disponible']);

@@ -105,6 +105,7 @@ class EndToEndGlassAuditTest extends TestCase
             route('floor.board'),
             route('machining.queue'),
             route('warehouse.models'),
+            route('models.workflow'),
             route('engineering.index'),
             route('quality.center'),
             route('backlog'),

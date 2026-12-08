@@ -78,6 +78,7 @@ class OrderProgressTest extends TestCase
             'peso_unitario_kg' => 80,
             'peso_por_fundir_kg' => 400,
             'modelo_recibido' => true,
+            'hoja_proceso_generada_en' => now(),
         ]);
     }
 
@@ -279,9 +280,10 @@ class OrderProgressTest extends TestCase
                 'Progreso de pedidos',
                 'Backlog de pedidos',
                 'Nuevo pedido',
-                'Almacén de modelos',
+                'Flujo de modelos',
                 'Control de calidad',
                 'Hoja de proceso',
+                'Almacén de modelos',
             ])
             ->assertDontSee('Armador de fusiones')
             ->assertDontSee('Levantar OT');

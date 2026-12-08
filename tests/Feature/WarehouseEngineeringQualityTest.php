@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Engineering\TechnicalValidation;
+use App\Livewire\Models\ModelWorkflowBoard;
 use App\Livewire\Quality\QualityCenter;
 use App\Livewire\Warehouse\ModelsCatalog;
 use App\Models\Attachment;
@@ -21,6 +22,7 @@ use App\Models\WorkOrder;
 use App\Services\Engineering\AttachmentService;
 use App\Services\Floor\ChecklistService;
 use App\Services\Planning\OrderIntakeService;
+use App\Services\Warehouse\ModelWarehouseService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -92,6 +94,7 @@ class WarehouseEngineeringQualityTest extends TestCase
         $order = $this->makeOrder();
 
         $this->actingAs($viewer)->get(route('warehouse.models'))->assertOk();
+        $this->actingAs($viewer)->get(route('models.workflow'))->assertOk();
         $this->actingAs($viewer)->get(route('engineering.index'))->assertOk();
         $this->actingAs($viewer)->get(route('quality.center'))->assertOk();
 
@@ -111,13 +114,18 @@ class WarehouseEngineeringQualityTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_warehouse_saves_model_with_location_registers_movement_and_completes_shipping(): void
+    public function test_decoupled_warehouse_saves_model_with_location_and_registers_movement_independently(): void
     {
         $warehouseUser = $this->user('almacen');
         $qualityUser = $this->user('calidad');
         $client = Client::create(['nombre' => 'Cliente Almacén SA']);
 
         $this->actingAs($warehouseUser);
+        $this->get(route('warehouse.models'))
+            ->assertOk()
+            ->assertSee('Catálogo e inventario independiente')
+            ->assertDontSee('Por recibir modelo');
+
         Livewire::test(ModelsCatalog::class)
             ->set('codigo_interno', 'MOD-2020-V')
             ->set('nombre', 'Vaso verde código 2020')
@@ -146,31 +154,13 @@ class WarehouseEngineeringQualityTest extends TestCase
         $this->assertSame('en_ingenieria', $model->fresh()->estado);
         $this->assertCount(2, $model->movements()->get());
 
+        // Servicio de logística sigue intacto aunque Almacén esté desacoplado del flujo principal
         $order = $this->makeOrder($model);
         app(ChecklistService::class)->updateStep($order->id, 12, 'completado', $qualityUser, 'Lote aprobado');
-
-        Livewire::test(ModelsCatalog::class, ['tab' => 'embarques'])
-            ->assertSee($order->codigo)
-            ->call('completeShipping', $order->id)
-            ->assertHasNoErrors();
+        app(ModelWarehouseService::class)->completeShipping($order->id, $warehouseUser);
 
         $this->assertSame('completado', $order->checklistSteps()->where('numero', 13)->value('estado'));
         $this->assertSame('terminado', $order->fresh()->processStatus->codigo);
-
-        $pendingOrder = $this->makeOrder();
-        $this->assertFalse($pendingOrder->modelo_recibido);
-
-        Livewire::test(ModelsCatalog::class, ['tab' => 'pendientes'])
-            ->assertSee($pendingOrder->codigo)
-            ->set("selectedModelByOrder.{$pendingOrder->id}", (string) $model->id)
-            ->call('linkModelToOrder', $pendingOrder->id)
-            ->assertHasNoErrors()
-            ->assertDispatched('order-360-updated');
-
-        $pendingOrder->refresh();
-        $this->assertTrue($pendingOrder->modelo_recibido);
-        $this->assertSame($model->id, $pendingOrder->modelo_almacen_id);
-        $this->assertSame('completado', $pendingOrder->checklistSteps()->where('numero', 3)->value('estado'));
     }
 
     public function test_fabrication_quality_car_loop_and_process_sheet_convergence(): void
@@ -191,7 +181,8 @@ class WarehouseEngineeringQualityTest extends TestCase
             'peso_unitario_kg' => 75,
         ]);
 
-        // 1) Alta en Ventas: Sí fabricar modelo con medidas de bosquejo
+        // 1) Alta en Ventas con dibujo acreditado
+        $drawing = UploadedFile::fake()->create('carcasa_dibujo.pdf', 100, 'application/pdf');
         $order = app(OrderIntakeService::class)->createOrderWithFlow([
             'modo_compra' => 'nueva',
             'po_empresa_id' => $company->id,
@@ -206,16 +197,17 @@ class WarehouseEngineeringQualityTest extends TestCase
             'material_id' => $material->id,
             'cantidad' => 4,
             'peso_unitario_kg' => 75,
-        ], $sales);
+        ], $sales, $drawing);
 
+        $this->assertSame('acreditado', $order->dibujo_estado);
         $this->assertSame('en_curso', $order->checklistSteps()->where('numero', 2)->value('estado'));
 
-        // 2) Fabricación termina modelo y envía a Calidad
+        // 2) Fabricación termina modelo en Flujo de modelos y envía a Calidad
         $this->actingAs($warehouse);
-        Livewire::test(ModelsCatalog::class, ['tab' => 'fabricacion'])
+        Livewire::test(ModelWorkflowBoard::class, ['selectedOrderId' => $order->id])
             ->assertSee($order->codigo)
-            ->set("fabricationNotesByOrder.{$order->id}", 'Modelo terminado en madera')
-            ->call('finishFabrication', $order->id)
+            ->set('fabricationNotes', 'Modelo terminado en madera')
+            ->call('sendFabricationToQuality', $order->id)
             ->assertHasNoErrors();
 
         $this->assertSame('completado', $order->checklistSteps()->where('numero', 2)->value('estado'));
@@ -235,6 +227,7 @@ class WarehouseEngineeringQualityTest extends TestCase
 
         $car = CarRequest::where('pedido_id', $order->id)->firstOrFail();
         $this->assertStringStartsWith('SSMF-CAR-', $car->codigo);
+        $this->assertSame('CAR', $car->tipo);
         $this->assertSame('abierto', $car->estado);
         $this->assertFalse($order->fresh()->modelo_recibido);
         $this->assertSame('en_curso', $order->checklistSteps()->where('numero', 2)->value('estado'));
@@ -249,11 +242,11 @@ class WarehouseEngineeringQualityTest extends TestCase
 
         // 5) Fabricación atiende el CAR (exige describir corrección) y reenvía a Calidad
         $this->actingAs($warehouse);
-        Livewire::test(ModelsCatalog::class, ['tab' => 'fabricacion'])
-            ->call('finishFabrication', $order->id)
+        Livewire::test(ModelWorkflowBoard::class, ['selectedOrderId' => $order->id])
+            ->call('sendFabricationToQuality', $order->id)
             ->assertHasErrors('solucion_car')
-            ->set("carSolutionByOrder.{$order->id}", 'Se rectificó nervadura con 3 grados')
-            ->call('finishFabrication', $order->id)
+            ->set('carSolution', 'Se rectificó nervadura con 3 grados')
+            ->call('sendFabricationToQuality', $order->id)
             ->assertHasNoErrors();
 
         $this->assertSame('atendido', $car->fresh()->estado);
@@ -268,6 +261,7 @@ class WarehouseEngineeringQualityTest extends TestCase
 
         $this->assertSame('cerrado', $car->fresh()->estado);
         $this->assertTrue($order->fresh()->modelo_recibido);
+        $this->assertSame('liberado', $order->fresh()->modelo_estado);
         $this->assertSame('completado', $order->checklistSteps()->where('numero', 4)->value('estado'));
         $this->assertSame('en_curso', $order->checklistSteps()->where('numero', 5)->value('estado'));
 
@@ -317,6 +311,7 @@ class WarehouseEngineeringQualityTest extends TestCase
             'modo_compra' => 'nueva',
             'po_empresa_id' => $company->id,
             'po_cliente_id' => $client->id,
+            'po_numero_interno' => 'OCI-VIS-900',
             'po_numero_externo' => 'PO-VIS-900',
             'po_fecha_compromiso' => today()->addDays(15)->toDateString(),
             'flujo_entrada' => 'con_modelo',
@@ -329,7 +324,9 @@ class WarehouseEngineeringQualityTest extends TestCase
             'peso_unitario_kg' => 45,
         ], $sales, $photo);
 
-        $attachment = Attachment::where('entidad_id', $order->id)->firstOrFail();
+        $attachment = Attachment::where('entidad_id', $order->id)
+            ->where('categoria', 'acreditacion_visual')
+            ->firstOrFail();
         $this->actingAs($quality)
             ->get(route('attachments.preview', $attachment))
             ->assertOk();
@@ -352,8 +349,13 @@ class WarehouseEngineeringQualityTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertSame('completado', $order->checklistSteps()->where('numero', 5)->value('estado'));
+    }
 
-        // Compuerta 2: Inspección final sobre OT terminada
+    public function test_quality_gate2_records_chemical_inspection_and_releases_final_order(): void
+    {
+        $quality = $this->user('calidad');
+        $order = $this->makeOrder();
+
         $wo = WorkOrder::create([
             'pedido_id' => $order->id,
             'creado_por' => $quality->id,
@@ -388,6 +390,7 @@ class WarehouseEngineeringQualityTest extends TestCase
 
     public function test_model_only_route_terminates_at_quality_release_without_entering_engineering(): void
     {
+        Storage::fake('local');
         $sales = $this->user('ventas');
         $warehouse = $this->user('almacen');
         $quality = $this->user('calidad');
@@ -403,6 +406,7 @@ class WarehouseEngineeringQualityTest extends TestCase
             'peso_unitario_kg' => 0,
         ]);
 
+        $drawing = UploadedFile::fake()->create('modelo_corto.pdf', 100, 'application/pdf');
         $order = app(OrderIntakeService::class)->createOrderWithFlow([
             'modo_compra' => 'nueva',
             'po_empresa_id' => $company->id,
@@ -414,20 +418,19 @@ class WarehouseEngineeringQualityTest extends TestCase
             'producto_id' => $product->id,
             'material_id' => $material->id,
             'cantidad' => 1,
-        ], $sales);
+        ], $sales, $drawing);
 
         $this->assertSame('solo_modelo', $order->ruta_flujo);
 
         $this->actingAs($warehouse);
-        Livewire::test(ModelsCatalog::class, ['tab' => 'fabricacion'])
+        Livewire::test(ModelWorkflowBoard::class, ['selectedOrderId' => $order->id])
             ->assertSee($order->codigo)
-            ->assertSee('Ruta corta (Solo Modelo)')
-            ->call('finishFabrication', $order->id)
+            ->call('sendFabricationToQuality', $order->id)
             ->assertHasNoErrors();
 
         $this->actingAs($quality);
         Livewire::test(QualityCenter::class)
-            ->assertSee('Liberar y finalizar (Solo Modelo)')
+            ->assertSee('Liberar y finalizar pedido')
             ->set("notesByOrder.{$order->id}", 'Modelo en aluminio aprobado')
             ->call('releaseModel', $order->id, true)
             ->assertHasNoErrors();

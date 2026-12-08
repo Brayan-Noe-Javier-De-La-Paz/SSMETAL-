@@ -29,7 +29,7 @@ class EsquemaEspanolTest extends TestCase
                 }
             }
         }
-        $this->assertSame(6, count($this->app['migration.repository']->getRan()));
+        $this->assertSame(7, count($this->app['migration.repository']->getRan()));
 
         foreach (['modelos_almacen', 'fusiones', 'solicitudes_car', 'archivos_adjuntos', 'checklist_procesos'] as $tabla) {
             $this->assertTrue(Schema::hasTable($tabla), $tabla);
@@ -37,8 +37,12 @@ class EsquemaEspanolTest extends TestCase
 
         $this->assertTrue(Schema::hasColumns('usuarios', ['usuario', 'modo_piso']));
         $this->assertTrue(Schema::hasColumns('clientes', ['razon_social', 'telefono', 'condiciones_pago']));
-        $this->assertTrue(Schema::hasColumns('pedidos', ['bloqueo_motivo', 'ruta_flujo', 'hoja_proceso_datos']));
-        $this->assertTrue(Schema::hasColumn('materiales', 'tipo'));
+        $this->assertTrue(Schema::hasColumns('pedidos', [
+            'bloqueo_motivo', 'ruta_flujo', 'hoja_proceso_datos',
+            'dibujo_estado', 'modelo_estado', 'modelo_origen',
+        ]));
+        $this->assertTrue(Schema::hasColumns('solicitudes_car', ['tipo', 'categoria_origen', 'proveedor_externo']));
+        $this->assertTrue(Schema::hasColumns('materiales', ['tipo', 'familia_carga']));
     }
 
     public function test_factory_y_autenticacion_utilizan_las_columnas_traducidas(): void

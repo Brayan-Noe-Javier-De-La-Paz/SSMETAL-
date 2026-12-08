@@ -74,6 +74,7 @@ class MeltingPlannerTest extends TestCase
             'peso_unitario_kg' => $unitWeightKg,
             'peso_por_fundir_kg' => round($quantity * $unitWeightKg, 3),
             'modelo_recibido' => true,
+            'hoja_proceso_generada_en' => now(),
         ]);
     }
 
@@ -129,17 +130,18 @@ class MeltingPlannerTest extends TestCase
             ->assertSee('Horno 1000 + Horno 500');
     }
 
-    public function test_enforces_multi_day_split_remaining_pieces_material_mix_overlap_and_over_capacity(): void
+    public function test_enforces_multi_day_split_remaining_pieces_material_family_separation_overlap_and_over_capacity(): void
     {
         $operator = $this->user('produccion');
-        $materials = Material::orderBy('id')->take(2)->get();
-        $matA = $materials[0];
-        $matB = $materials[1] ?? Material::create(['nombre' => 'Acero Inox Test', 'descripcion' => 'Test']);
+        $steelA = Material::where('nombre', 'Acero al Carbón')->firstOrFail();
+        $steelB = Material::where('nombre', 'Acero Inoxidable 316')->firstOrFail();
+        $iron = Material::where('nombre', 'Hierro Gris')->firstOrFail();
 
         $furnace = Furnace::create(['nombre' => 'Horno Único 1000', 'capacidad_kg' => 1000, 'estado' => 'disponible']);
 
-        $order30 = $this->makeOrder($matA, 30, 50); // 1500 kg en 30 piezas
-        $orderOtherMat = $this->makeOrder($matB, 5, 100);
+        $order30 = $this->makeOrder($steelA, 30, 50); // 1500 kg en 30 piezas
+        $orderOtherSteel = $this->makeOrder($steelB, 4, 100);
+        $orderIron = $this->makeOrder($iron, 5, 100);
 
         $service = app(MeltPlannerService::class);
         $monday = CarbonImmutable::today()->startOfWeek();
@@ -169,20 +171,50 @@ class MeltingPlannerTest extends TestCase
             $this->assertArrayHasKey('partidas', $e->errors());
         }
 
-        // Mezclar material distinto en una fusión debe fallar
+        // Sí permite mezclar dos aleaciones de Acero en una misma carga
+        $service->schedule([
+            'fecha' => $monday->addDay()->toDateString(),
+            'hora_inicio' => '10:00',
+            'hora_fin' => '13:00',
+            'franja' => 'naranja',
+            'horno_ids' => [$furnace->id],
+            'partidas' => [
+                ['pedido_id' => $order30->id, 'piezas_programadas' => 8],
+                ['pedido_id' => $orderOtherSteel->id, 'piezas_programadas' => 4],
+            ],
+        ], $operator);
+
+        // Mezclar Acero con Hierro Gris en una fusión debe fallar
         try {
             $service->schedule([
-                'fecha' => $monday->addDay()->toDateString(),
+                'fecha' => $monday->addDays(2)->toDateString(),
                 'hora_inicio' => '10:00',
                 'hora_fin' => '13:00',
                 'franja' => 'naranja',
                 'horno_ids' => [$furnace->id],
                 'partidas' => [
-                    ['pedido_id' => $order30->id, 'piezas_programadas' => 5],
-                    ['pedido_id' => $orderOtherMat->id, 'piezas_programadas' => 4],
+                    ['pedido_id' => $order30->id, 'piezas_programadas' => 2],
+                    ['pedido_id' => $orderIron->id, 'piezas_programadas' => 4],
                 ],
             ], $operator);
-            $this->fail('Debió rechazar mezcla de materiales distintos.');
+            $this->fail('Debió rechazar mezcla de Hierro gris con Acero.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('partidas', $e->errors());
+        }
+
+        // Pedido sin Hoja de Proceso debe rechazarse en planeación de fusiones
+        $noSheetOrder = $this->makeOrder($iron, 4, 100);
+        $noSheetOrder->update(['hoja_proceso_generada_en' => null]);
+        try {
+            $service->schedule([
+                'fecha' => $monday->addDays(3)->toDateString(),
+                'hora_inicio' => '07:00',
+                'hora_fin' => '10:00',
+                'franja' => 'naranja',
+                'horno_ids' => [$furnace->id],
+                'partidas' => [['pedido_id' => $noSheetOrder->id, 'piezas_programadas' => 4]],
+            ], $operator);
+            $this->fail('Debió bloquear pedido sin Hoja de Proceso.');
         } catch (ValidationException $e) {
             $this->assertArrayHasKey('partidas', $e->errors());
         }
@@ -195,7 +227,7 @@ class MeltingPlannerTest extends TestCase
                 'hora_fin' => '11:00',
                 'franja' => 'naranja',
                 'horno_ids' => [$furnace->id],
-                'partidas' => [['pedido_id' => $orderOtherMat->id, 'piezas_programadas' => 5]],
+                'partidas' => [['pedido_id' => $orderIron->id, 'piezas_programadas' => 5]],
             ], $operator);
             $this->fail('Debió rechazar traslape horario del horno.');
         } catch (ValidationException $e) {
@@ -203,7 +235,7 @@ class MeltingPlannerTest extends TestCase
         }
 
         // Sobrecapacidad (> 1000 kg) es bloqueo duro incluso en Livewire
-        $hugeOrder = $this->makeOrder($matB, 10, 200);
+        $hugeOrder = $this->makeOrder($iron, 10, 200);
         $this->actingAs($operator);
         Livewire::test(MeltingPlanner::class)
             ->call('toggleFurnace', $furnace->id)

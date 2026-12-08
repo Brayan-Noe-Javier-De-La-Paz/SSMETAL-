@@ -77,6 +77,7 @@ class FloorAndChecklistTest extends TestCase
             'peso_por_fundir_kg' => round($quantity * $unitWeightKg, 3),
             'requiere_maquinado' => $machining,
             'modelo_recibido' => true,
+            'hoja_proceso_generada_en' => now(),
         ]);
     }
 

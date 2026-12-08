@@ -102,7 +102,7 @@ class OrderStageMapTest extends TestCase
 
         $summaryForQuality = $map->build($order->fresh(), $steps, $quality);
         $this->assertTrue($summaryForQuality['next_action']['can_execute']);
-        $this->assertSame('Aprobar Calidad G1 y pasar a Hoja de proceso', $summaryForQuality['next_action']['label']);
+        $this->assertSame('Liberar modelo y pasar a Hoja de proceso', $summaryForQuality['next_action']['label']);
     }
 
     public function test_open_car_marks_current_block_blocked(): void

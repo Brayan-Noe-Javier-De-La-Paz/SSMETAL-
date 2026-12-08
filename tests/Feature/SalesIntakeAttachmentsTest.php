@@ -9,7 +9,6 @@ use App\Models\Company;
 use App\Models\Material;
 use App\Models\Product;
 use App\Models\User;
-use App\Models\WarehouseModel;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -39,62 +38,6 @@ class SalesIntakeAttachmentsTest extends TestCase
             'perfil' => $perfil,
             'activo' => true,
         ]);
-    }
-
-    public function test_warehouse_model_picker_shows_10_most_recent_loads_gradually_and_filters_by_client_or_location(): void
-    {
-        $sales = $this->user('ventas');
-        $clientA = Client::create(['nombre' => 'Minera Norte SA']);
-        $clientB = Client::create(['nombre' => 'Bombas Sur SA']);
-
-        for ($i = 1; $i <= 14; $i++) {
-            WarehouseModel::create([
-                'codigo_interno' => sprintf('MOD-OLD-%02d', $i),
-                'nombre' => "Modelo Antiguo {$i}",
-                'cliente_id' => $clientB->id,
-                'propiedad' => 'cliente',
-                'estado' => 'en_resguardo',
-                'zona' => 'Nave B',
-                'estante' => 'Rack 9',
-            ]);
-        }
-
-        WarehouseModel::create([
-            'codigo_interno' => 'MOD-REC-15',
-            'nombre' => 'Impulsor Reciente',
-            'cliente_id' => $clientA->id,
-            'propiedad' => 'cliente',
-            'estado' => 'en_resguardo',
-            'zona' => 'Nave Norte',
-            'estante' => 'E-77',
-        ]);
-
-        $this->actingAs($sales);
-
-        Livewire::test(SalesOrderIntake::class)
-            ->set('po_cliente_id', (string) $clientA->id)
-            ->call('selectOrderType', 'fundicion')
-            ->set('flujo_entrada', 'con_modelo')
-            ->assertSee('Buscar en ventana')
-            ->assertSee('Concentrado de Modelos · Almacén')
-            ->assertDontSee('wm-inline-')
-            ->assertViewHas('warehouseModels', fn ($models): bool => $models->count() === 10)
-            ->assertViewHas('warehouseModelsTotal', 15)
-            ->assertSee('MOD-REC-15')
-            ->assertSee('Cargar 10 más (10 de 15)')
-            ->call('loadMoreModels')
-            ->assertViewHas('warehouseModels', fn ($models): bool => $models->count() === 15)
-            ->assertDontSee('Cargar 10 más')
-            ->call('toggleOnlyClientModels')
-            ->assertViewHas('warehouseModels', fn ($models): bool => $models->count() === 1)
-            ->assertSee('MOD-REC-15')
-            ->call('toggleOnlyClientModels')
-            ->set('modelSearch', 'Minera Norte')
-            ->assertSee('wm-inline-')
-            ->assertSee('Coincidencias: 1 de 1')
-            ->assertSee('MOD-REC-15')
-            ->set('modelSearch', 'E-77')
-            ->assertSee('MOD-REC-15');
     }
 
     public function test_dropzone_validates_extensions_case_insensitively_and_previews_temp_files_inline(): void
@@ -167,7 +110,7 @@ class SalesIntakeAttachmentsTest extends TestCase
         $this->assertSame('dwg', Attachment::where('nombre_original', 'pieza_molde.DWG')->value('extension'));
     }
 
-    public function test_submit_button_stays_disabled_until_required_fields_or_valid_exception_are_complete(): void
+    public function test_submit_button_requires_internal_po_and_order_item_fields(): void
     {
         Storage::fake('local');
         $sales = $this->user('ventas');
@@ -184,16 +127,15 @@ class SalesIntakeAttachmentsTest extends TestCase
 
         $this->actingAs($sales);
 
-        // Vacío -> bloqueado
         $component = Livewire::test(SalesOrderIntake::class)
             ->assertViewHas('canSubmit', false)
             ->assertSee('Falta completar:');
 
-        // Fundición completa excepto evidencia -> sigue bloqueado
+        // Falta OC Interna -> sigue bloqueado aunque lo demás esté lleno
         $component
             ->set('po_empresa_id', (string) $company->id)
             ->set('po_cliente_id', (string) $client->id)
-            ->set('po_numero_interno', 'OCI-LOCK-01')
+            ->set('po_numero_externo', 'EXT-SIN-INTERNA')
             ->set('po_fecha_compromiso', today()->addDays(10)->toDateString())
             ->call('selectOrderType', 'fundicion')
             ->set('flujo_entrada', 'con_modelo')
@@ -201,29 +143,16 @@ class SalesIntakeAttachmentsTest extends TestCase
             ->set('producto_id', (string) $product->id)
             ->set('cantidad', '5')
             ->assertViewHas('canSubmit', false)
-            ->set('confirmar_sin_evidencia', true)
-            ->set('motivo_excepcion_evidencia', 'abc')
-            ->assertViewHas('canSubmit', false)
-            ->set('motivo_excepcion_evidencia', 'Cliente manda foto hoy')
+            ->set('po_numero_interno', 'OCI-LOCK-01')
             ->assertViewHas('canSubmit', true);
 
-        // Con archivo en lugar de excepción -> también desbloqueado
-        $photo = UploadedFile::fake()->create('modelo_ok.jpg', 80, 'image/jpeg');
-        $component
-            ->set('confirmar_sin_evidencia', false)
-            ->set('motivo_excepcion_evidencia', '')
-            ->assertViewHas('canSubmit', false)
-            ->set('evidencia_archivo', $photo)
-            ->assertViewHas('canSubmit', true);
-
-        // Solo Modelo con medidas (sin peso unitario ni maquinado) -> desbloqueado
+        // Solo Modelo con OC Interna -> desbloqueado sin exigir evidencia previa
         Livewire::test(SalesOrderIntake::class)
             ->set('po_empresa_id', (string) $company->id)
             ->set('po_cliente_id', (string) $client->id)
-            ->set('po_numero_externo', 'EXT-LOCK-02')
+            ->set('po_numero_interno', 'OCI-LOCK-02')
             ->set('po_fecha_compromiso', today()->addDays(12)->toDateString())
             ->call('selectOrderType', 'modelo')
-            ->set('medidas_bosquejo', '300 x 200 mm')
             ->set('producto_id', (string) $product->id)
             ->set('material_id', (string) $modelMat->id)
             ->set('cantidad', '1')
@@ -232,4 +161,3 @@ class SalesIntakeAttachmentsTest extends TestCase
             ->assertHasNoErrors();
     }
 }
-

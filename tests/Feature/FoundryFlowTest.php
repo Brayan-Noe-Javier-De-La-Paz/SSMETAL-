@@ -69,6 +69,7 @@ class FoundryFlowTest extends TestCase
             'peso_unitario_kg' => 100,
             'peso_por_fundir_kg' => 2000,
             'modelo_recibido' => true,
+            'hoja_proceso_generada_en' => now(),
         ]);
     }
 
@@ -170,6 +171,8 @@ class FoundryFlowTest extends TestCase
         )->assertSessionHasErrors();
         $order->update(['modelo_recibido' => false]);
         $this->post('/ots', $this->payload($order))->assertSessionHasErrors();
+        $order->update(['modelo_recibido' => true, 'hoja_proceso_generada_en' => null]);
+        $this->post('/ots', $this->payload($order))->assertSessionHasErrors();
         $this->assertDatabaseCount('ordenes_trabajo', 0);
     }
 
@@ -207,6 +210,7 @@ class FoundryFlowTest extends TestCase
         $order = Order::latest('id')->first();
         $this->assertNull($order->inicio_programacion);
         $this->assertStringStartsWith('SSMF-PF-', $order->codigo);
+        $order->update(['hoja_proceso_generada_en' => now()]);
         $this->put(
             '/pedidos/'.$order->id,
             $d + ['anio_programacion' => 2026, 'semana_programacion' => 48],
