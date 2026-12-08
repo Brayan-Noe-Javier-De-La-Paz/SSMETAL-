@@ -8,7 +8,7 @@
             <x-ui.icon name="phase.machining" size="md" />
         </span>
         <div>
-            <div class="text-section text-ember-400">4. ¿Requiere maquinado posterior? <span aria-hidden="true">*</span></div>
+            <div class="text-section text-ember-400">5. ¿Requiere maquinado posterior? <span aria-hidden="true">*</span></div>
             <p class="text-meta">Indica si las piezas pasarán por Maquinados después de fundición y acabados.</p>
         </div>
     </div>

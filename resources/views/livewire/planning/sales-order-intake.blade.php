@@ -4,12 +4,12 @@
             title="Nuevo pedido"
             eyebrow="01 · Comercial y Planeación"
             icon="view.order_new"
-            subtitle="Registra la Orden de Compra Interna obligatoria, el tipo de pedido, si existe modelo y los datos de partida"
+            subtitle="Registra la Orden de Compra Interna obligatoria, los datos del producto y material, el tipo de pedido y los requisitos del modelo"
             :help-steps="[
                 '1. Orden de Compra Interna: es obligatoria y única en todo el sistema; al guardar se genera el PDF de respaldo automáticamente.',
-                '2. Tipo de pedido: elige Fundición (piezas) o Solo Fabricación de Modelo (concluye al liberar Calidad).',
-                '3. Modelo y dibujo: puedes adjuntar el dibujo o foto aquí mismo, o subirlo después paso a paso en Flujo de modelos.',
-                '4. Flujo estricto: ningún pedido puede avanzar a fabricación sin dibujo ni planearse sin Hoja de Proceso.',
+                '2. Producto, material y cantidad: selecciona la pieza, su aleación o material, las piezas y el peso unitario.',
+                '3. Tipo de pedido: elige Fundición de piezas o Solo Fabricación de Modelo.',
+                '4. Modelo y dibujo: adjunta el dibujo o foto aquí mismo, o súbelo después paso a paso en Flujo de modelos.',
             ]"
         >
             <x-ui.btn variant="ghost" icon="nav.orders" :href="route('backlog')">
@@ -32,6 +32,8 @@
             <form wire:submit.prevent="createOrder" autocomplete="off" class="space-y-6">
                 @include('livewire.planning.partials.purchase-section')
 
+                @include('livewire.planning.partials.order-item-section')
+
                 @include('livewire.planning.partials.order-type-section')
 
                 @include('livewire.planning.partials.model-flow-section')
@@ -39,8 +41,6 @@
                 @if ($tipo_pedido !== 'modelo')
                     @include('livewire.planning.partials.machining-section')
                 @endif
-
-                @include('livewire.planning.partials.order-item-section')
 
                 @if ($createdOrderCode && $createdOrderId)
                     <x-ui.alert variant="ok" title="Pedido y PDF de OC Interna generados" dismissible>

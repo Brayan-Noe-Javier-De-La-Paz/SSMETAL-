@@ -180,10 +180,15 @@ class BacklogAndSalesIntakeTest extends TestCase
         $this->get(route('sales.intake'))
             ->assertOk()
             ->assertSee('autocomplete="off"', false)
-            ->assertSee('4. ¿Requiere maquinado posterior?')
+            ->assertSeeInOrder([
+                '1. Datos de la orden de compra',
+                '2. Producto, material y cantidad',
+                '3. Tipo de pedido',
+                '4. Requisitos del modelo',
+                '5. ¿Requiere maquinado posterior?',
+            ])
             ->assertSee('Sí, necesitará maquinado')
             ->assertSee('No, no necesitará')
-            ->assertSee('5. Producto, material y cantidad')
             ->assertDontSee('Concentrado de modelos')
             ->assertDontSee('Registrar pedido sin');
 
@@ -223,10 +228,10 @@ class BacklogAndSalesIntakeTest extends TestCase
             ->assertSet('requiere_maquinado', true)
             ->call('selectOrderType', 'modelo')
             ->assertSet('requiere_maquinado', null)
-            ->assertDontSee('4. ¿Requiere maquinado posterior?')
-            ->assertSee('4. Producto, material y cantidad')
+            ->assertDontSee('5. ¿Requiere maquinado posterior?')
+            ->assertSee('2. Producto, material y cantidad')
             ->assertSee('Alcance del modelo (opcional)')
-            ->assertSee('Cantidad (modelos)');
+            ->assertSee('Cantidad de modelos');
     }
 
     public function test_without_model_flow_starts_pending_drawing_and_auto_creates_sibling_pm(): void

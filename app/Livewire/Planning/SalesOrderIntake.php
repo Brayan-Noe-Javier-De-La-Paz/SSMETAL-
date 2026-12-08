@@ -295,7 +295,11 @@ class SalesOrderIntake extends Component
             $purchaseOptions[$po->id] = ($po->company?->codigo ?? '')." · {$po->numero_interno}{$ext} — ".($po->client?->nombre ?? '');
         }
 
-        $materialsQuery = Material::query()->forKind($this->tipo_pedido === 'modelo' ? 'modelo' : 'fundicion');
+        $materialsQuery = match ($this->tipo_pedido) {
+            'modelo' => Material::query()->forKind('modelo'),
+            'fundicion' => Material::query()->forKind('fundicion'),
+            default => Material::query(),
+        };
         $materials = $materialsQuery->orderBy('nombre')->pluck('nombre', 'id')->all();
         if ($materials === []) {
             $materials = Material::query()->orderBy('nombre')->pluck('nombre', 'id')->all();
