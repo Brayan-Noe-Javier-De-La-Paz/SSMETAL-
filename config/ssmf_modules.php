@@ -25,7 +25,8 @@ return [
     'sales_intake' => true,         // Nuevo pedido (/comercial/alta)
 
     // 02 · Modelos, Calidad e Ingeniería (flujo del diagrama actual)
-    'warehouse_models' => true,     // Almacén de modelos (/almacen/modelos) — Fabricación, Por recibir, Catálogo
+    'models_workflow' => true,      // Flujo dinámico de modelos (/modelos/flujo)
+    'warehouse_models' => true,     // Almacén de modelos (/almacen/modelos) — Catálogo e inventario físico desacoplado
     'quality_gate1' => true,        // Control de calidad · Compuerta 1 (/calidad)
     'engineering_sheet' => true,    // Hoja de proceso · Ingeniería (/ingenieria)
 

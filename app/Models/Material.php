@@ -33,4 +33,13 @@ class Material extends Model
 
         return $query->where('tipo', $type);
     }
+
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeForLoadFamily(Builder $query, string $family): Builder
+    {
+        return $query->where('familia_carga', $family);
+    }
 }

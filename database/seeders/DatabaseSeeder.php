@@ -35,16 +35,19 @@ class DatabaseSeeder extends Seeder
         }
         foreach (
             [
-                'Acero al Carbón',
-                'Chatarra de Retorno',
-                'Ferroaleaciones',
-                'Aleación Especial',
-                'Hierro Gris',
-                'Hierro Nodular',
-                'Acero Inoxidable 316',
-            ] as $nombre
+                'Acero al Carbón' => 'acero',
+                'Chatarra de Retorno' => 'acero',
+                'Ferroaleaciones' => 'acero',
+                'Aleación Especial' => 'acero',
+                'Hierro Gris' => 'hierro_gris',
+                'Hierro Nodular' => 'hierro_gris',
+                'Acero Inoxidable 316' => 'acero',
+            ] as $nombre => $familia
         ) {
-            Material::firstOrCreate(['nombre' => $nombre], ['tipo' => 'fundicion']);
+            Material::firstOrCreate(
+                ['nombre' => $nombre],
+                ['tipo' => 'fundicion', 'familia_carga' => $familia],
+            );
         }
         foreach (
             [

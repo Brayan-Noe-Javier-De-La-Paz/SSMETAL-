@@ -7,12 +7,15 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Solicitud de Acción Correctiva (CAR) generada cuando Calidad rechaza un modelo.
+ * Solicitud de Acción Correctiva (CAR / SCAR) generada cuando Calidad rechaza un modelo.
  *
  * @property int $id
  * @property string $codigo
  * @property int $pedido_id
  * @property int $numero_ciclo
+ * @property string $tipo
+ * @property string $categoria_origen
+ * @property string|null $proveedor_externo
  * @property string $origen
  * @property string $estado
  * @property string $motivo
@@ -59,6 +62,11 @@ class CarRequest extends Model
     public function closer()
     {
         return $this->belongsTo(User::class, 'cerrado_por');
+    }
+
+    public function isScar(): bool
+    {
+        return strtoupper((string) $this->tipo) === 'SCAR';
     }
 
     protected function casts(): array

@@ -29,21 +29,30 @@ final class NavBadges
     private static function compute(): array
     {
         try {
+            $modelsFlow = (int) Order::query()
+                ->whereNull('pedido_padre_id')
+                ->where('cantidad_pendiente', '>', 0)
+                ->where('modelo_estado', '!=', 'liberado')
+                ->whereDoesntHave('checklistSteps', fn ($s) => $s->where('numero', 4)->where('estado', 'completado'))
+                ->count();
+
+            $surveyPending = (int) Order::query()
+                ->whereNull('pedido_padre_id')
+                ->where('dibujo_estado', 'levantamiento_ingenieria')
+                ->count();
+
+            $sheetPending = (int) ProcessChecklistStep::query()
+                ->where('numero', 5)
+                ->whereIn('estado', ['pendiente', 'en_curso'])
+                ->whereHas('order', fn ($q) => $q->where('ruta_flujo', '!=', 'solo_modelo')->whereNull('pedido_padre_id'))
+                ->whereHas('order.checklistSteps', fn ($q) => $q->where('numero', 4)->where('estado', 'completado'))
+                ->count();
+
             return [
                 'backlog' => (int) Order::query()->where('cantidad_pendiente', '>', 0)->count(),
-                'warehouse' => (int) Order::query()
-                    ->whereNull('pedido_padre_id')
-                    ->where(function ($q): void {
-                        $q->whereHas('checklistSteps', fn ($s) => $s->where('numero', 2)->where('estado', 'en_curso'))
-                            ->orWhereHas('carRequests', fn ($c) => $c->where('estado', 'abierto'));
-                    })
-                    ->count(),
-                'engineering' => (int) ProcessChecklistStep::query()
-                    ->where('numero', 5)
-                    ->whereIn('estado', ['pendiente', 'en_curso'])
-                    ->whereHas('order', fn ($q) => $q->where('ruta_flujo', '!=', 'solo_modelo')->whereNull('pedido_padre_id'))
-                    ->whereHas('order.checklistSteps', fn ($q) => $q->where('numero', 4)->where('estado', 'completado'))
-                    ->count(),
+                'models_flow' => $modelsFlow,
+                'warehouse' => 0,
+                'engineering' => $surveyPending + $sheetPending,
                 'melts_today' => (int) Melt::query()
                     ->whereDate('fecha', today())
                     ->where('estado', '!=', 'cancelada')

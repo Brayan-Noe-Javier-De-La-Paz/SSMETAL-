@@ -79,17 +79,47 @@ final class Labels
             'omitido' => 'Omitido',
         ],
         'entry_flow' => [
-            'con_modelo' => 'Modelo existente (acreditación visual)',
-            'sin_modelo' => 'Fabricar modelo (dibujo / bosquejo)',
+            'con_modelo' => 'Modelo entregado por cliente',
+            'sin_modelo' => 'Fabricar modelo nuevo',
         ],
         'route_flow' => [
-            'completa' => 'Ruta completa (Fundición)',
-            'solo_modelo' => 'Ruta corta (Solo Modelo)',
+            'completa' => 'Ruta completa · Fundición',
+            'solo_modelo' => 'Ruta corta · Solo Modelo',
         ],
         'car_status' => [
             'abierto' => 'CAR abierto',
             'atendido' => 'Corregido · Por re-inspeccionar',
             'cerrado' => 'CAR cerrado',
+        ],
+        'car_type' => [
+            'CAR' => 'CAR · Acción correctiva interna',
+            'SCAR' => 'SCAR · Proveedor externo',
+        ],
+        'car_origin_category' => [
+            'fabricacion_interna' => 'Fabricación interna',
+            'dano_almacen' => 'Daño en almacén',
+            'dano_cliente' => 'Daño en modelo del cliente',
+            'proveedor_externo' => 'Proveedor externo',
+        ],
+        'drawing_status' => [
+            'pendiente' => 'Dibujo pendiente',
+            'levantamiento_ingenieria' => 'En levantamiento de Ingeniería',
+            'acreditado' => 'Dibujo acreditado',
+        ],
+        'model_stage_status' => [
+            'pendiente' => 'Modelo pendiente',
+            'en_fabricacion' => 'En fabricación',
+            'acreditado' => 'Listo para Calidad',
+            'liberado' => 'Liberado por Calidad',
+        ],
+        'model_origin' => [
+            'cliente' => 'Entregado por cliente',
+            'fabricacion_interna' => 'Fabricación interna',
+            'proveedor_externo' => 'Proveedor externo',
+        ],
+        'material_load_family' => [
+            'hierro_gris' => 'Hierro gris',
+            'acero' => 'Acero',
         ],
         'model_ownership' => [
             'cliente' => 'Propiedad del cliente',
@@ -105,14 +135,15 @@ final class Labels
             'baja' => 'Baja de modelo',
         ],
         'attachment_category' => [
-            'dibujo_bosquejo' => 'Dibujo / medidas / bosquejo',
+            'orden_compra_interna' => 'Orden de compra interna',
+            'dibujo_bosquejo' => 'Dibujo técnico',
             'acreditacion_visual' => 'Acreditación visual del modelo',
             'hoja_proceso' => 'Hoja de proceso',
             'evidencia_car' => 'Evidencia CAR',
-            'plano' => 'Plano (PDF / DWG)',
+            'plano' => 'Plano de pieza',
             'programa' => 'Programa de manufactura',
             'simulacion' => 'Simulación',
-            'certificado' => 'Certificado / dictamen',
+            'certificado' => 'Certificado de calidad',
             'otro' => 'Otro documento',
         ],
     ];
@@ -141,6 +172,25 @@ final class Labels
             'abierto' => 'bad',
             'atendido' => 'warn',
             'cerrado' => 'ok',
+        ],
+        'car_type' => [
+            'CAR' => 'bad',
+            'SCAR' => 'warn',
+        ],
+        'drawing_status' => [
+            'pendiente' => 'warn',
+            'levantamiento_ingenieria' => 'info',
+            'acreditado' => 'ok',
+        ],
+        'model_stage_status' => [
+            'pendiente' => 'warn',
+            'en_fabricacion' => 'ember',
+            'acreditado' => 'info',
+            'liberado' => 'ok',
+        ],
+        'material_load_family' => [
+            'hierro_gris' => 'neutral',
+            'acero' => 'info',
         ],
         'route_flow' => [
             'completa' => 'info',

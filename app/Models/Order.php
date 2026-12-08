@@ -6,6 +6,7 @@ use App\Models\Concerns\HasUuid;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property int $id
@@ -27,6 +28,12 @@ use Illuminate\Database\Eloquent\Model;
  * @property bool $requiere_maquinado
  * @property bool|null $maquinado_confirmado
  * @property bool $modelo_recibido
+ * @property string $dibujo_estado
+ * @property DateTimeInterface|null $dibujo_acreditado_en
+ * @property int|null $dibujo_acreditado_por
+ * @property string $modelo_estado
+ * @property string|null $modelo_origen
+ * @property DateTimeInterface|null $modelo_acreditado_en
  * @property int|null $anio_programacion
  * @property int|null $semana_programacion
  * @property DateTimeInterface|null $inicio_programacion
@@ -50,6 +57,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property-read Order|null $parentOrder
  * @property-read Order|null $childModelOrder
  * @property-read User|null $evidenceExceptionUser
+ * @property-read User|null $drawingAccreditedBy
+ * @property-read Collection<int, Attachment> $attachments
  * @property-read Collection<int, WorkOrder> $workOrders
  * @property-read Collection<int, ProcessChecklistStep> $checklistSteps
  * @property-read Collection<int, MeltItem> $meltItems
@@ -129,7 +138,8 @@ class Order extends Model
         return $this->belongsTo(Order::class, 'pedido_padre_id');
     }
 
-    public function childModelOrder()
+    /** @return HasOne<self, $this> */
+    public function childModelOrder(): HasOne
     {
         return $this->hasOne(Order::class, 'pedido_padre_id');
     }
@@ -139,9 +149,47 @@ class Order extends Model
         return $this->belongsTo(User::class, 'excepcion_evidencia_usuario_id');
     }
 
+    public function drawingAccreditedBy()
+    {
+        return $this->belongsTo(User::class, 'dibujo_acreditado_por');
+    }
+
+    public function attachments()
+    {
+        return $this->hasMany(Attachment::class, 'entidad_id')
+            ->where('entidad_tipo', self::class)
+            ->orderByDesc('creado_en');
+    }
+
     public function isModelOnlyRoute(): bool
     {
         return $this->ruta_flujo === 'solo_modelo';
+    }
+
+    public function hasAccreditedDrawing(): bool
+    {
+        return $this->dibujo_estado === 'acreditado';
+    }
+
+    public function hasCompletedProcessSheet(): bool
+    {
+        if ($this->hoja_proceso_generada_en !== null) {
+            return true;
+        }
+
+        if ($this->relationLoaded('checklistSteps')) {
+            return $this->checklistSteps->firstWhere('numero', 5)?->estado === 'completado';
+        }
+
+        return $this->checklistSteps()
+            ->where('numero', 5)
+            ->where('estado', 'completado')
+            ->exists();
+    }
+
+    public function isReadyForPlanning(): bool
+    {
+        return $this->tipo_pedido === 'modelo' || $this->hasCompletedProcessSheet();
     }
 
     protected function casts(): array
@@ -151,6 +199,8 @@ class Order extends Model
             'fin_programacion' => 'date',
             'bloqueo_desde' => 'datetime',
             'excepcion_evidencia_en' => 'datetime',
+            'dibujo_acreditado_en' => 'datetime',
+            'modelo_acreditado_en' => 'datetime',
             'hoja_proceso_generada_en' => 'datetime',
             'hoja_proceso_datos' => 'array',
             'requiere_maquinado' => 'boolean',
