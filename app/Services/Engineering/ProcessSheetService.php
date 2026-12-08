@@ -46,7 +46,7 @@ class ProcessSheetService
             $gateStep = $steps->firstWhere('numero', 4);
             if ($approve && ($gateStep?->estado ?? 'pendiente') !== 'completado') {
                 throw ValidationException::withMessages([
-                    'hoja_proceso' => 'El modelo debe estar liberado por Calidad (Compuerta 1) antes de aprobar la Hoja de Proceso.',
+                    'hoja_proceso' => 'El modelo debe estar liberado por Calidad antes de aprobar la Hoja de Proceso.',
                 ]);
             }
 

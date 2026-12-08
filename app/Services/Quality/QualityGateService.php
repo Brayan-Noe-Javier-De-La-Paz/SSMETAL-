@@ -2,6 +2,7 @@
 
 namespace App\Services\Quality;
 
+use App\Models\Attachment;
 use App\Models\AuditLog;
 use App\Models\Order;
 use App\Models\ProcessChecklistStep;
@@ -23,7 +24,7 @@ class QualityGateService
     ) {}
 
     /**
-     * Compuerta 1: liberación o rechazo del modelo. Si rechaza, genera un CAR y regresa a Fabricación (etapa 2).
+     * Compuerta 1: liberación o rechazo del modelo. Si rechaza, genera un CAR o SCAR y regresa a Fabricación/Reparación (etapa 2).
      */
     public function releaseModel(
         int $orderId,
@@ -31,21 +32,35 @@ class QualityGateService
         User $user,
         ?string $notes = null,
         ?string $requiredAction = null,
+        string $carType = 'CAR',
+        string $originCategory = 'fabricacion_interna',
+        ?string $externalSupplier = null,
     ): Order {
         abort_unless($user->canInspect(), 403);
 
         $trimmedNotes = trim((string) $notes);
         if (! $approved && $trimmedNotes === '') {
+            $kind = strtoupper(trim($carType)) === 'SCAR' ? 'SCAR' : 'CAR';
             throw ValidationException::withMessages([
-                'notas' => 'Indica el motivo técnico del rechazo del modelo para generar el CAR.',
+                'notas' => "Indica el motivo técnico del rechazo del modelo para generar el {$kind}.",
             ]);
         }
 
-        return DB::transaction(function () use ($orderId, $approved, $user, $trimmedNotes, $requiredAction): Order {
+        return DB::transaction(function () use (
+            $orderId,
+            $approved,
+            $user,
+            $trimmedNotes,
+            $requiredAction,
+            $carType,
+            $originCategory,
+            $externalSupplier,
+        ): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($orderId);
-            $this->checklist->ensureForOrder($order);
+            $steps = $this->checklist->ensureForOrder($order);
 
             if ($approved) {
+                $this->guardSequentialModelRelease($order, $steps);
                 $this->cars->closePendingForOrder($order, $user);
 
                 $this->checklist->updateStep(
@@ -60,6 +75,7 @@ class QualityGateService
                     $doneStatusId = ProcessStatus::query()->where('codigo', 'terminado')->value('id');
                     $order->update(array_filter([
                         'modelo_recibido' => true,
+                        'modelo_estado' => 'liberado',
                         'cantidad_pendiente' => 0,
                         'peso_por_fundir_kg' => 0,
                         'estado_proceso_id' => $doneStatusId,
@@ -74,7 +90,10 @@ class QualityGateService
                             'notas' => 'Ruta corta (Solo Modelo): finalizado al liberar Calidad',
                         ]);
                 } else {
-                    $order->update(['modelo_recibido' => true]);
+                    $order->update([
+                        'modelo_recibido' => true,
+                        'modelo_estado' => 'liberado',
+                    ]);
 
                     ProcessChecklistStep::query()
                         ->where('pedido_id', $order->id)
@@ -104,8 +123,19 @@ class QualityGateService
                 return $order->refresh()->load('activeCar');
             }
 
-            $car = $this->cars->openForModelRejection($order, $trimmedNotes, $requiredAction, $user);
-            $order->update(['modelo_recibido' => false]);
+            $car = $this->cars->openForModelRejection(
+                $order,
+                $trimmedNotes,
+                $requiredAction,
+                $user,
+                $carType,
+                $originCategory,
+                $externalSupplier,
+            );
+            $order->update([
+                'modelo_recibido' => false,
+                'modelo_estado' => 'en_fabricacion',
+            ]);
 
             ProcessChecklistStep::query()
                 ->where('pedido_id', $order->id)
@@ -114,7 +144,7 @@ class QualityGateService
                     'estado' => 'en_curso',
                     'responsable_id' => $user->id,
                     'completado_en' => null,
-                    'notas' => "CAR {$car->codigo}: {$trimmedNotes}",
+                    'notas' => "{$car->tipo} {$car->codigo}: {$trimmedNotes}",
                 ]);
 
             $this->checklist->updateStep(
@@ -122,7 +152,7 @@ class QualityGateService
                 4,
                 'pendiente',
                 $user,
-                "CAR {$car->codigo} abierto: {$trimmedNotes}",
+                "{$car->tipo} {$car->codigo} abierto: {$trimmedNotes}",
             );
 
             AuditLog::create([
@@ -133,6 +163,7 @@ class QualityGateService
                 'detalles' => [
                     'codigo' => $order->codigo,
                     'car_codigo' => $car->codigo,
+                    'car_tipo' => $car->tipo,
                     'notas' => $trimmedNotes,
                 ],
             ]);
@@ -201,16 +232,44 @@ class QualityGateService
         }, 3);
     }
 
+    /** @param \Illuminate\Support\Collection<int, ProcessChecklistStep> $steps */
+    private function guardSequentialModelRelease(Order $order, $steps): void
+    {
+        if ($order->modelo_estado === 'acreditado' || $order->modelo_estado === 'liberado' || $order->modelo_recibido) {
+            return;
+        }
+
+        $step2Completed = $steps->firstWhere('numero', 2)?->estado === 'completado';
+        if ($order->flujo_entrada === 'sin_modelo' && $step2Completed) {
+            return;
+        }
+
+        $hasVisualAttachment = Attachment::query()
+            ->where('entidad_tipo', Order::class)
+            ->where('entidad_id', $order->id)
+            ->where('categoria', 'acreditacion_visual')
+            ->exists();
+
+        if ($order->flujo_entrada === 'con_modelo' && $hasVisualAttachment) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'notas' => 'No se puede liberar un modelo que aún no ha sido acreditado con foto ni fabricado.',
+        ]);
+    }
+
     private function closeChildModelSuborder(Order $parent, User $user): void
     {
         $child = $parent->childModelOrder()->lockForUpdate()->first();
-        if (! $child) {
+        if (! $child instanceof Order) {
             return;
         }
 
         $doneStatusId = ProcessStatus::query()->where('codigo', 'terminado')->value('id');
         $child->update(array_filter([
             'modelo_recibido' => true,
+            'modelo_estado' => 'liberado',
             'cantidad_pendiente' => 0,
             'peso_por_fundir_kg' => 0,
             'estado_proceso_id' => $doneStatusId,

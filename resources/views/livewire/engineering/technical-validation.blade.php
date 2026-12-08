@@ -8,15 +8,15 @@
             title="Hoja de proceso"
             eyebrow="02 · Modelos e Ingeniería"
             icon="view.engineering"
-            subtitle="Ambas ramas (modelo fabricado o acreditación visual) convergen aquí tras la liberación de Calidad para generar la Hoja de Proceso"
+            subtitle="Los modelos liberados por Calidad llegan aquí para elaborar la Hoja de Proceso"
             :help-steps="[
-                '1. Calidad (Compuerta 1) debe liberar primero el modelo o acreditación visual (Etapa 4).',
-                '2. Sube los planos PDF/DWG y captura alimentación, camisa, simulación y método de moldeo en la Hoja de Proceso (Etapa 5).',
-                '3. Aprueba la Hoja de Proceso para habilitar el pedido hacia Producción y descarga el PDF cuando lo necesites.',
+                '1. Calidad debe liberar primero el modelo en Control de calidad.',
+                '2. Sube los planos y captura alimentación, camisa, simulación y método de moldeo en la Hoja de Proceso.',
+                '3. Aprueba la Hoja de Proceso para habilitar el pedido en Planeación y descarga el PDF cuando lo necesites.',
             ]"
         >
-            <x-ui.btn variant="ghost" icon="nav.warehouse" :href="route('warehouse.models')">
-                Ver Almacén
+            <x-ui.btn variant="ghost" icon="nav.models_flow" :href="route('models.workflow')">
+                Flujo de modelos
             </x-ui.btn>
         </x-ui.page-header>
 
@@ -30,7 +30,8 @@
             <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                 <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar hojas de proceso">
                     @foreach ([
-                        'ready' => 'Listos (liberados por Calidad)',
+                        'ready' => 'Listos para Hoja de Proceso',
+                        'drawing' => "Levantamiento de dibujo ({$surveyCount})",
                         'waiting' => 'En espera de Calidad',
                         'done' => 'Aprobadas',
                         'all' => 'Todas',

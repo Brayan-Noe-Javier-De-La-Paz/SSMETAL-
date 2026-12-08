@@ -67,13 +67,13 @@
             'title' => 'Modelos, Calidad e Ingeniería',
             'items' => array_values(array_filter([
                 [
-                    'label' => 'Almacén de modelos',
-                    'route' => 'warehouse.models',
-                    'href' => route('warehouse.models'),
-                    'active' => request()->routeIs('warehouse.*'),
-                    'icon' => 'nav.warehouse',
-                    'count' => (int) ($counts['warehouse'] ?? 0),
-                    'visible' => Modules::enabled('warehouse_models'),
+                    'label' => 'Flujo de modelos',
+                    'route' => 'models.workflow',
+                    'href' => route('models.workflow'),
+                    'active' => request()->routeIs('models.*'),
+                    'icon' => 'nav.models_flow',
+                    'count' => (int) ($counts['models_flow'] ?? 0),
+                    'visible' => Modules::enabled('models_workflow'),
                 ],
                 [
                     'label' => 'Control de calidad',
@@ -174,6 +174,15 @@
             'step' => null,
             'title' => 'Administración',
             'items' => array_values(array_filter([
+                [
+                    'label' => 'Almacén de modelos',
+                    'route' => 'warehouse.models',
+                    'href' => route('warehouse.models'),
+                    'active' => request()->routeIs('warehouse.*'),
+                    'icon' => 'nav.warehouse',
+                    'count' => 0,
+                    'visible' => Modules::enabled('warehouse_models'),
+                ],
                 [
                     'label' => 'Catálogos',
                     'route' => 'catalogs.index',

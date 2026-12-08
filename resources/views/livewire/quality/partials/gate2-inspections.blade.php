@@ -5,7 +5,7 @@
 
 <section class="space-y-4">
     @if ($inspectingWorkOrderId)
-        <x-ui.card title="Registrar inspección final (Compuerta 2)" icon="action.inspect" variant="accent" class="space-y-4">
+        <x-ui.card title="Registrar inspección final" icon="action.inspect" variant="accent" class="space-y-4">
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
                 <div class="min-w-0 sm:col-span-2">
                     <label for="q-dictamen" class="{{ Presets::get('field.label') }}">Dictamen</label>
@@ -32,7 +32,7 @@
                 </label>
             </div>
 
-            <x-ui.field name="observaciones" label="Observaciones de laboratorio / inspección" type="textarea" wire:model.blur="observaciones" />
+            <x-ui.field name="observaciones" label="Observaciones de inspección" type="textarea" wire:model.blur="observaciones" />
 
             <div class="flex flex-wrap justify-end gap-2">
                 <x-ui.btn variant="ghost" wire:click="$set('inspectingWorkOrderId', null)">Cancelar</x-ui.btn>

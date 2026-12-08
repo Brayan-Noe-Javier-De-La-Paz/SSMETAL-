@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Engineering\AttachmentService;
 use App\Services\Engineering\ProcessSheetService;
 use App\Services\Floor\ChecklistService;
+use App\Services\Models\ModelWorkflowService;
 use App\Support\Labels;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
@@ -53,7 +54,7 @@ class TechnicalValidation extends Component
     public function mount(): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        if (! in_array($this->statusFilter, ['ready', 'waiting', 'done', 'all'], true)) {
+        if (! in_array($this->statusFilter, ['ready', 'drawing', 'waiting', 'done', 'all'], true)) {
             $this->statusFilter = 'ready';
         }
     }
@@ -98,6 +99,31 @@ class TechnicalValidation extends Component
         $this->reset(['uploadOrderId', 'archivo', 'archivoNotas']);
         $this->categoria = 'plano';
         $this->dispatch('toast', type: 'success', message: 'Documento técnico adjuntado.');
+    }
+
+    public function uploadSurveyDrawing(int $orderId, ModelWorkflowService $workflow): void
+    {
+        $user = $this->currentUser();
+        abort_unless($user && $user->canValidateEngineering(), 403);
+        $this->resetErrorBag(['archivo', 'dibujo']);
+
+        if (! $this->archivo instanceof UploadedFile) {
+            $this->addError('archivo', 'Selecciona el archivo de dibujo (PDF, DWG o imagen) antes de acreditar.');
+
+            return;
+        }
+
+        try {
+            $workflow->accreditDrawing($orderId, $this->archivo, $user, $this->archivoNotas !== '' ? $this->archivoNotas : null);
+        } catch (ValidationException $e) {
+            $this->setErrorBag($e->validator->errors());
+
+            return;
+        }
+
+        $this->reset(['uploadOrderId', 'archivo', 'archivoNotas']);
+        $this->dispatch('order-360-updated');
+        $this->dispatch('toast', type: 'success', message: 'Dibujo de levantamiento acreditado. El pedido avanzó a Modelo.');
     }
 
     public function deleteAttachment(int $attachmentId, AttachmentService $attachments): void
@@ -180,8 +206,11 @@ class TechnicalValidation extends Component
                 'warehouseModel:id,codigo_interno,zona,estante,repisa',
                 'checklistSteps',
             ])
-            ->where('ruta_flujo', '!=', 'solo_modelo')
             ->whereNull('pedido_padre_id')
+            ->where(function ($q): void {
+                $q->where('ruta_flujo', '!=', 'solo_modelo')
+                    ->orWhere('dibujo_estado', 'levantamiento_ingenieria');
+            })
             ->when($like, function ($q) use ($like): void {
                 $q->where(function ($sub) use ($like): void {
                     $sub->where('codigo', 'like', $like)
@@ -190,8 +219,10 @@ class TechnicalValidation extends Component
                 });
             })
             ->orderByDesc('creado_en')
-            ->limit(40)
+            ->limit(60)
             ->get();
+
+        $surveyCount = $orders->where('dibujo_estado', 'levantamiento_ingenieria')->count();
 
         $orderIds = $orders->pluck('id')->all();
         $attachmentsByOrder = $orderIds === []
@@ -217,14 +248,19 @@ class TechnicalValidation extends Component
 
             $gateReleased = ($gateStep?->estado ?? 'pendiente') === 'completado';
             $sheetDone = ($sheetStep?->estado ?? 'pendiente') === 'completado';
+            $needsSurvey = $order->dibujo_estado === 'levantamiento_ingenieria';
 
-            if ($this->statusFilter === 'ready' && (! $gateReleased || $sheetDone)) {
+            if ($this->statusFilter === 'drawing') {
+                if (! $needsSurvey) {
+                    continue;
+                }
+            } elseif ($order->isModelOnlyRoute()) {
                 continue;
-            }
-            if ($this->statusFilter === 'waiting' && $gateReleased) {
+            } elseif ($this->statusFilter === 'ready' && (! $gateReleased || $sheetDone)) {
                 continue;
-            }
-            if ($this->statusFilter === 'done' && ! $sheetDone) {
+            } elseif ($this->statusFilter === 'waiting' && $gateReleased) {
+                continue;
+            } elseif ($this->statusFilter === 'done' && ! $sheetDone) {
                 continue;
             }
 
@@ -250,6 +286,7 @@ class TechnicalValidation extends Component
 
         return view('livewire.engineering.technical-validation', [
             'rows' => $rows,
+            'surveyCount' => $surveyCount,
             'categoryOptions' => Labels::options('attachment_category'),
             'canValidate' => $user->canValidateEngineering(),
         ]);

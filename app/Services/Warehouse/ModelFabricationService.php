@@ -41,6 +41,12 @@ class ModelFabricationService
                 $order->update(['modelo_almacen_id' => $model->id]);
             }
 
+            $order->update([
+                'modelo_estado' => 'acreditado',
+                'modelo_origen' => $order->modelo_origen ?: 'fabricacion_interna',
+                'modelo_acreditado_en' => now(),
+            ]);
+
             $trimmedNotes = trim((string) $notes);
             $fabNote = $attendedCar
                 ? "CAR {$attendedCar->codigo} corregido: {$attendedCar->solucion_aplicada}"

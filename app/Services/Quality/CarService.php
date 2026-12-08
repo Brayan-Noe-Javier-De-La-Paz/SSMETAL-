@@ -10,25 +10,60 @@ use App\Services\DocumentCode;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Gestión del ciclo de vida de solicitudes CAR (Corrective Action Request) en liberación de modelo.
+ * Gestión del ciclo de vida de solicitudes CAR y SCAR en liberación de modelo.
  */
 class CarService
 {
+    /** @var list<string> */
+    public const CAR_ORIGIN_CATEGORIES = [
+        'fabricacion_interna',
+        'dano_almacen',
+        'dano_cliente',
+    ];
+
     public function openForModelRejection(
         Order $order,
         string $reason,
         ?string $requiredAction,
         User $user,
+        string $type = 'CAR',
+        string $originCategory = 'fabricacion_interna',
+        ?string $externalSupplier = null,
     ): CarRequest {
+        $normalizedType = strtoupper(trim($type));
+        if (! in_array($normalizedType, ['CAR', 'SCAR'], true)) {
+            throw ValidationException::withMessages([
+                'tipo_car' => 'El tipo de incidencia debe ser CAR o SCAR.',
+            ]);
+        }
+
+        $supplier = $externalSupplier !== null && trim($externalSupplier) !== '' ? trim($externalSupplier) : null;
+        if ($normalizedType === 'SCAR') {
+            $originCategory = 'proveedor_externo';
+            if ($supplier === null) {
+                throw ValidationException::withMessages([
+                    'proveedor_externo' => 'Indica el nombre del proveedor externo para generar un SCAR.',
+                ]);
+            }
+        } else {
+            if (! in_array($originCategory, self::CAR_ORIGIN_CATEGORIES, true)) {
+                $originCategory = 'fabricacion_interna';
+            }
+            $supplier = null;
+        }
+
         $order->loadMissing('purchaseOrder');
         $companyId = (int) $order->purchaseOrder->empresa_id;
         $cycle = CarRequest::query()->where('pedido_id', $order->id)->count() + 1;
-        $code = DocumentCode::next($companyId, 'CAR');
+        $code = DocumentCode::next($companyId, $normalizedType);
 
         $car = CarRequest::create([
             'codigo' => $code,
             'pedido_id' => $order->id,
             'numero_ciclo' => $cycle,
+            'tipo' => $normalizedType,
+            'categoria_origen' => $originCategory,
+            'proveedor_externo' => $supplier,
             'origen' => 'liberacion_modelo',
             'estado' => 'abierto',
             'motivo' => trim($reason),
@@ -43,6 +78,9 @@ class CarService
             'entidad_id' => $car->id,
             'detalles' => [
                 'car' => $car->codigo,
+                'tipo' => $normalizedType,
+                'categoria_origen' => $originCategory,
+                'proveedor_externo' => $supplier,
                 'pedido' => $order->codigo,
                 'ciclo' => $cycle,
                 'motivo' => $car->motivo,
@@ -68,8 +106,9 @@ class CarService
 
         $trimmed = trim((string) $solution);
         if ($trimmed === '') {
+            $kind = $openCar->tipo ?: 'CAR';
             throw ValidationException::withMessages([
-                'solucion_car' => "El pedido tiene el CAR {$openCar->codigo} abierto. Describe la corrección realizada antes de reenviar a Calidad.",
+                'solucion_car' => "El pedido tiene el {$kind} {$openCar->codigo} abierto. Describe la corrección realizada antes de reenviar a Calidad.",
             ]);
         }
 
@@ -87,6 +126,7 @@ class CarService
             'entidad_id' => $openCar->id,
             'detalles' => [
                 'car' => $openCar->codigo,
+                'tipo' => $openCar->tipo,
                 'pedido' => $order->codigo,
                 'solucion' => $trimmed,
             ],
@@ -116,9 +156,8 @@ class CarService
                 'accion' => 'calidad.car_cerrado',
                 'entidad' => 'solicitudes_car',
                 'entidad_id' => $car->id,
-                'detalles' => ['car' => $car->codigo, 'pedido' => $order->codigo],
+                'detalles' => ['car' => $car->codigo, 'tipo' => $car->tipo, 'pedido' => $order->codigo],
             ]);
         }
     }
 }
-

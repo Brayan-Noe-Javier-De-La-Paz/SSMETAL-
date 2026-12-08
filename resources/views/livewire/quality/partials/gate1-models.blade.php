@@ -1,13 +1,14 @@
 @php
     use App\Services\Engineering\AttachmentService;
+    use App\Services\Quality\CarService;
     use App\Support\Format;
     use App\Support\Labels;
     use App\Support\Ui\Presets;
 @endphp
 
 <section class="space-y-4">
-    <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar compuerta 1">
-        @foreach (['all' => 'Todos', 'ready' => 'Listos para liberar', 'car' => 'Con CAR abierto', 'released' => 'Liberados'] as $key => $label)
+    <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar liberación de modelo">
+        @foreach (['all' => 'Todos', 'ready' => 'Listos para liberar', 'car' => 'Incidencias abiertas', 'released' => 'Liberados'] as $key => $label)
             <button
                 type="button"
                 wire:click="$set('gate1Filter', '{{ $key }}')"
@@ -22,7 +23,7 @@
         <x-ui.empty
             icon="phase.model_release"
             title="Sin pedidos para revisión de modelo"
-            hint="Los pedidos activos para liberar en Compuerta 1 aparecerán aquí."
+            hint="Los pedidos activos para revisión y liberación de modelo aparecerán aquí."
         />
     @else
         <div class="grid gap-4 md:grid-cols-2">
@@ -79,7 +80,7 @@
                                 <div><span class="text-meta">Acreditación:</span> {{ $order->acreditacion_visual_notas }}</div>
                             @endif
                             @if ($order->medidas_bosquejo)
-                                <div><span class="text-meta">Medidas / bosquejo:</span> {{ $order->medidas_bosquejo }}</div>
+                                <div><span class="text-meta">Medidas de referencia:</span> {{ $order->medidas_bosquejo }}</div>
                             @endif
                         </div>
                     @endif
@@ -110,34 +111,75 @@
                         </div>
                     @endif
 
-                    @if ($latestCar)
-                        <div class="rounded-xl border border-white/10 bg-white/4 p-2.5 text-xs space-y-1">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="font-mono font-semibold text-slate-100">{{ $latestCar->codigo }} · Ciclo #{{ $latestCar->numero_ciclo }}</span>
-                                <x-ui.badge group="car_status" :value="$latestCar->estado" />
-                            </div>
-                            <p class="text-slate-300"><strong>Motivo:</strong> {{ $latestCar->motivo }}</p>
-                            @if ($latestCar->solucion_aplicada)
-                                <p class="text-ok/90"><strong>Corrección aplicada:</strong> {{ $latestCar->solucion_aplicada }}</p>
-                            @endif
+                    @if ($order->carRequests->isNotEmpty())
+                        <div class="rounded-xl border border-white/10 bg-white/4 p-2.5 text-xs space-y-1.5">
+                            <div class="text-meta font-semibold">Historial de incidencias ({{ $order->carRequests->count() }})</div>
+                            @foreach ($order->carRequests->take(3) as $car)
+                                <div wire:key="g1-car-{{ $car->id }}" class="rounded-lg border border-white/10 bg-ink-950/50 p-2 space-y-1">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <div class="flex items-center gap-1.5">
+                                            <x-ui.badge group="car_type" :value="$car->tipo ?: 'CAR'" />
+                                            <span class="font-mono font-semibold text-slate-100">{{ $car->codigo }} · Ciclo #{{ $car->numero_ciclo }}</span>
+                                        </div>
+                                        <x-ui.badge group="car_status" :value="$car->estado" />
+                                    </div>
+                                    <div class="text-meta">
+                                        {{ Labels::get('car_origin_category', $car->categoria_origen ?? 'fabricacion_interna') }}
+                                        @if ($car->proveedor_externo)
+                                            · Proveedor: <strong class="text-slate-200">{{ $car->proveedor_externo }}</strong>
+                                        @endif
+                                    </div>
+                                    <p class="text-slate-300"><strong>Motivo:</strong> {{ $car->motivo }}</p>
+                                    @if ($car->solucion_aplicada)
+                                        <p class="text-ok/90"><strong>Corrección aplicada:</strong> {{ $car->solucion_aplicada }}</p>
+                                    @endif
+                                </div>
+                            @endforeach
                         </div>
                     @endif
 
-                    @if ($canInspect)
+                    @php
+                        $isReadyForQuality = $step?->estado === 'en_curso' && $openCar === null;
+                    @endphp
+                    @if ($canInspect && $isReadyForQuality)
                         @php
                             $canRejectCar = trim((string) ($notesByOrder[$order->id] ?? '')) !== '';
+                            $selectedCarType = $carTypeByOrder[$order->id] ?? 'CAR';
                         @endphp
                         <div class="space-y-2 pt-2 border-t border-white/10">
+                            <div class="grid gap-2 sm:grid-cols-2">
+                                <select wire:model.live="carTypeByOrder.{{ $order->id }}" class="{{ Presets::cls('field.control') }} text-xs">
+                                    @foreach (Labels::options('car_type') as $typeKey => $typeLabel)
+                                        <option wire:key="g1-type-{{ $order->id }}-{{ $typeKey }}" value="{{ $typeKey }}">{{ $typeLabel }}</option>
+                                    @endforeach
+                                </select>
+                                @if ($selectedCarType === 'SCAR')
+                                    <input
+                                        type="text"
+                                        wire:model.live.debounce.200ms="carSupplierByOrder.{{ $order->id }}"
+                                        placeholder="Nombre del proveedor externo…"
+                                        class="{{ Presets::cls('field.control') }} text-sm"
+                                    />
+                                @else
+                                    <select wire:model.live="carOriginByOrder.{{ $order->id }}" class="{{ Presets::cls('field.control') }} text-xs">
+                                        @foreach (CarService::CAR_ORIGIN_CATEGORIES as $originKey)
+                                            <option wire:key="g1-origin-{{ $order->id }}-{{ $originKey }}" value="{{ $originKey }}">
+                                                {{ Labels::get('car_origin_category', $originKey) }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                @endif
+                            </div>
                             <input
                                 type="text"
                                 wire:model.live.debounce.250ms="notesByOrder.{{ $order->id }}"
-                                placeholder="Observaciones / motivo técnico (obligatorio para generar CAR)…"
+                                placeholder="Motivo técnico del rechazo…"
                                 class="{{ Presets::cls('field.control') }} text-sm"
                             />
                             <input
                                 type="text"
                                 wire:model.blur="carActionByOrder.{{ $order->id }}"
-                                placeholder="Acción correctiva requerida si se genera CAR (opcional)…"
+                                placeholder="Acción correctiva requerida…"
                                 class="{{ Presets::cls('field.control') }} text-sm"
                             />
                             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -146,22 +188,39 @@
                                 </x-ui.btn>
                                 <div class="flex flex-wrap gap-1.5">
                                     <x-ui.btn size="sm" variant="danger" icon="state.car" wire:click="releaseModel({{ $order->id }}, false)" :disabled="! $canRejectCar">
-                                        No liberar · Generar CAR
+                                        No liberar · Generar {{ $selectedCarType }}
                                     </x-ui.btn>
-                                    @if (! $released)
-                                        <x-ui.btn size="sm" variant="secondary" icon="state.approved" wire:click="releaseModel({{ $order->id }}, true)">
-                                            {{ $order->isModelOnlyRoute() ? 'Liberar y finalizar (Solo Modelo)' : 'Liberar → Hoja de proceso' }}
-                                        </x-ui.btn>
-                                    @endif
+                                    <x-ui.btn size="sm" variant="secondary" icon="state.approved" wire:click="releaseModel({{ $order->id }}, true)">
+                                        {{ $order->isModelOnlyRoute() ? 'Liberar y finalizar pedido' : 'Liberar → Hoja de proceso' }}
+                                    </x-ui.btn>
                                 </div>
                             </div>
                         </div>
                     @else
-                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
-                            <span class="text-meta truncate">{{ $step?->notas ?: 'Sin observaciones' }}</span>
-                            <x-ui.btn size="sm" variant="ghost" icon="misc.rules" :href="route('orders.progress', $order)">
-                                Ver progreso
-                            </x-ui.btn>
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+                            <span class="text-meta">
+                                @if ($openCar !== null)
+                                    Incidencia abierta · En corrección en Flujo de modelos
+                                @elseif ($released)
+                                    Modelo liberado{{ $step?->notas ? ' · ' . $step->notas : '' }}
+                                @else
+                                    En espera de envío desde Flujo de modelos
+                                @endif
+                            </span>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                @if ($released && ! $order->isModelOnlyRoute())
+                                    <x-ui.btn size="sm" variant="primary" icon="nav.engineering" :href="route('engineering.index', ['q' => $order->codigo])">
+                                        Ir a Hoja de proceso
+                                    </x-ui.btn>
+                                @elseif (! $released)
+                                    <x-ui.btn size="sm" variant="ghost" icon="nav.models_flow" :href="route('models.workflow', ['pedido' => $order->id])">
+                                        Ver en Flujo de modelos
+                                    </x-ui.btn>
+                                @endif
+                                <x-ui.btn size="sm" variant="ghost" icon="misc.rules" :href="route('orders.progress', $order)">
+                                    Ver progreso
+                                </x-ui.btn>
+                            </div>
                         </div>
                     @endif
                 </x-ui.card>

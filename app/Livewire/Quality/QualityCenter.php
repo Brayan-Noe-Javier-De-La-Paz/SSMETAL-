@@ -37,6 +37,15 @@ class QualityCenter extends Component
     /** @var array<int, string> */
     public array $carActionByOrder = [];
 
+    /** @var array<int, string> */
+    public array $carTypeByOrder = [];
+
+    /** @var array<int, string> */
+    public array $carOriginByOrder = [];
+
+    /** @var array<int, string> */
+    public array $carSupplierByOrder = [];
+
     public ?int $inspectingWorkOrderId = null;
 
     public string $dictamen = 'aprobado';
@@ -82,7 +91,7 @@ class QualityCenter extends Component
     {
         $user = $this->currentUser();
         abort_unless($user && $user->canInspect(), 403);
-        $this->resetErrorBag('notas');
+        $this->resetErrorBag(['notas', 'proveedor_externo', 'tipo_car']);
 
         try {
             $order = $service->releaseModel(
@@ -91,6 +100,9 @@ class QualityCenter extends Component
                 $user,
                 $this->notesByOrder[$orderId] ?? null,
                 $this->carActionByOrder[$orderId] ?? null,
+                $this->carTypeByOrder[$orderId] ?? 'CAR',
+                $this->carOriginByOrder[$orderId] ?? 'fabricacion_interna',
+                $this->carSupplierByOrder[$orderId] ?? null,
             );
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
@@ -98,14 +110,21 @@ class QualityCenter extends Component
             return;
         }
 
-        unset($this->notesByOrder[$orderId], $this->carActionByOrder[$orderId]);
+        unset(
+            $this->notesByOrder[$orderId],
+            $this->carActionByOrder[$orderId],
+            $this->carTypeByOrder[$orderId],
+            $this->carOriginByOrder[$orderId],
+            $this->carSupplierByOrder[$orderId],
+        );
 
         $carCode = $order->activeCar?->codigo;
+        $carKind = $order->activeCar?->tipo ?: 'CAR';
         $message = match (true) {
-            $approved && $order->isModelOnlyRoute() => 'Compuerta 1: modelo liberado. Pedido Solo Modelo finalizado.',
-            $approved => 'Compuerta 1: modelo liberado. El pedido pasó a Hoja de Proceso.',
-            $carCode !== null => "CAR {$carCode} generado. El pedido regresó a Fabricación de modelo.",
-            default => 'Modelo rechazado. Se generó CAR y regresó a Fabricación.',
+            $approved && $order->isModelOnlyRoute() => 'Modelo liberado. Pedido Solo Modelo finalizado.',
+            $approved => 'Modelo liberado. El pedido pasó a Hoja de Proceso.',
+            $carCode !== null => "{$carKind} {$carCode} generado. El pedido regresó al taller de modelos para corrección.",
+            default => 'Modelo rechazado. Se generó incidencia y regresó a Fabricación.',
         };
 
         $this->dispatch('order-360-updated');
@@ -150,7 +169,7 @@ class QualityCenter extends Component
         }
 
         $this->inspectingWorkOrderId = null;
-        $this->dispatch('toast', type: 'success', message: 'Compuerta 2: inspección de Calidad registrada.');
+        $this->dispatch('toast', type: 'success', message: 'Inspección final de Calidad registrada.');
     }
 
     public function openChecklist(int $orderId): void
@@ -191,7 +210,9 @@ class QualityCenter extends Component
             ->when($like, function ($q) use ($like): void {
                 $q->where(function ($sub) use ($like): void {
                     $sub->where('codigo', 'like', $like)
-                        ->orWhereHas('product', fn($p) => $p->where('nombre', 'like', $like));
+                        ->orWhereHas('product', fn($p) => $p->where('nombre', 'like', $like))
+                        ->orWhereHas('purchaseOrder', fn($po) => $po->where('numero_interno', 'like', $like))
+                        ->orWhereHas('purchaseOrder.client', fn($c) => $c->where('nombre', 'like', $like));
                 });
             })
             ->orderByDesc('actualizado_en')

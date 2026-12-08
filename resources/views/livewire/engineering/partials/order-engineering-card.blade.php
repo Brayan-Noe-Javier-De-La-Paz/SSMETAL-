@@ -36,21 +36,38 @@
         </x-ui.badge>
     </div>
 
-    {{-- Estado de Compuerta Calidad (4) y Hoja de Proceso (5) --}}
+    {{-- Estado de liberación de Calidad y Hoja de Proceso --}}
     <div class="grid gap-2 sm:grid-cols-2 text-xs">
         <div class="rounded-xl border border-white/10 bg-white/3 px-3 py-2 flex items-center justify-between gap-2">
-            <span class="text-slate-300 font-medium">Calidad G1 (Etapa 4)</span>
+            <span class="text-slate-300 font-medium">Liberación de modelo</span>
             <x-ui.badge group="checklist_status" :value="$gateStep?->estado ?? 'pendiente'" icon="phase.model_release" />
         </div>
         <div class="rounded-xl border border-white/10 bg-white/3 px-3 py-2 flex items-center justify-between gap-2">
-            <span class="text-slate-300 font-medium">Hoja de Proceso (Etapa 5)</span>
+            <span class="text-slate-300 font-medium">Hoja de Proceso</span>
             <x-ui.badge group="checklist_status" :value="$sheetStep?->estado ?? 'pendiente'" icon="phase.process_sheet" />
         </div>
     </div>
 
-    @if (! $gateReleased)
+    @if ($order->dibujo_estado === 'levantamiento_ingenieria')
+        <div class="rounded-xl border border-info/45 bg-info/10 p-3 text-xs space-y-2">
+            <div class="font-semibold text-info">Solicitud de levantamiento y dibujo técnico</div>
+            @if ($order->medidas_bosquejo)
+                <p class="text-slate-200">{{ $order->medidas_bosquejo }}</p>
+            @endif
+            @if ($canValidate)
+                <div class="pt-1 space-y-2">
+                    <input type="file" wire:model="archivo" accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp" class="{{ Presets::cls('field.control') }} text-sm" />
+                    <div class="flex justify-end">
+                        <x-ui.btn size="sm" variant="primary" icon="action.upload_file" wire:click="uploadSurveyDrawing({{ $order->id }})" wire:loading.attr="disabled" :disabled="! $archivo">
+                            Acreditar dibujo de levantamiento
+                        </x-ui.btn>
+                    </div>
+                </div>
+            @endif
+        </div>
+    @elseif (! $gateReleased)
         <div class="rounded-xl border border-warn/35 bg-warn/10 px-3 py-2 text-xs text-warn">
-            Pendiente de liberación por Calidad (Compuerta 1). Puedes adjuntar planos y preparar borrador, pero no aprobar la Hoja de Proceso hasta su liberación.
+            Pendiente de liberación de modelo en Control de calidad. Puedes adjuntar planos y preparar borrador, pero no aprobar la Hoja de Proceso hasta su liberación.
         </div>
     @endif
 
@@ -60,7 +77,7 @@
             <span class="text-label">Planos y evidencias ({{ $attachments->count() }})</span>
             @if ($canValidate)
                 <x-ui.btn size="sm" variant="ghost" icon="action.upload_file" wire:click="selectForUpload({{ $order->id }})">
-                    {{ $isUploadingHere ? 'Cerrar carga' : 'Adjuntar plano / archivo' }}
+                    {{ $isUploadingHere ? 'Cerrar carga' : 'Adjuntar archivo técnico' }}
                 </x-ui.btn>
             @endif
         </div>

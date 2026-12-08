@@ -7,6 +7,7 @@ use App\Models\WarehouseModel;
 use App\Services\Warehouse\ModelFabricationService;
 use App\Services\Warehouse\ModelWarehouseQuery;
 use App\Services\Warehouse\ModelWarehouseService;
+use App\Support\Modules;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -81,7 +82,8 @@ class ModelsCatalog extends Component
     public function mount(): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        if (! in_array($this->tab, ['fabricacion', 'pendientes', 'modelos', 'embarques'], true)) {
+        $allowed = Modules::enabled('warehouse_shipping') ? ['modelos', 'embarques'] : ['modelos'];
+        if (! in_array($this->tab, $allowed, true)) {
             $this->tab = 'modelos';
         }
     }
@@ -89,7 +91,8 @@ class ModelsCatalog extends Component
     public function setTab(string $tab): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        if (in_array($tab, ['fabricacion', 'pendientes', 'modelos', 'embarques'], true)) {
+        $allowed = Modules::enabled('warehouse_shipping') ? ['modelos', 'embarques'] : ['modelos'];
+        if (in_array($tab, $allowed, true)) {
             $this->tab = $tab;
         }
     }

@@ -8,14 +8,20 @@
     <x-ui.page>
         <x-ui.page-header
             title="Almacén de modelos"
-            eyebrow="02 · Modelos, Calidad e Ingeniería"
+            eyebrow="Catálogo e inventario independiente"
             icon="view.warehouse"
-            subtitle="Gestiona fabricación de modelos y CARs (Etapa 2), resguardo físico (Etapa 3)"
+            subtitle="Inventario físico de herramentales y ubicaciones (estante, repisa y zona). Desacoplado del flujo principal de pedidos."
             :help-steps="[
-                '1. Fabricación / CAR: fabrica modelos solicitados por Ventas o atiende CARs devueltos por Calidad antes de reenviar.',
-                '2. Por recibir modelo / Catálogo: registra el código interno y ubicación física (estante/repisa).',
+                'Este módulo funciona como catálogo e inventario aparte: no bloquea pedidos ni exige recapturar cliente o código.',
+                'Registra el código interno, propietario y ubicación física (zona, estante, repisa) de cada herramental.',
+                'Para avanzar dibujos, fabricación o liberación Calidad (CAR/SCAR) de un pedido, usa Flujo de modelos.',
             ]"
         >
+            @if (Modules::enabled('models_workflow'))
+                <x-ui.btn variant="ghost" icon="nav.models_flow" :href="route('models.workflow')">
+                    Ir a Flujo de modelos
+                </x-ui.btn>
+            @endif
             @if ($canManageWarehouse)
                 <x-ui.btn variant="primary" icon="action.add" wire:click="toggleModelForm">
                     {{ $showModelForm ? 'Ocultar formulario' : 'Nuevo modelo' }}
@@ -23,30 +29,10 @@
             @endif
         </x-ui.page-header>
 
-        {{-- Pestañas Almacén / Logística --}}
+        {{-- Pestañas de inventario desacoplado --}}
         <x-ui.card variant="flat">
             <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                 <div class="{{ Presets::get('tabs.list') }}" role="tablist">
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected="{{ $tab === 'fabricacion' ? 'true' : 'false' }}"
-                        wire:click="setTab('fabricacion')"
-                        class="{{ Presets::get('tabs.tab') }} {{ $tab === 'fabricacion' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
-                    >
-                        <x-ui.icon name="phase.model_fabrication" size="sm" />
-                        <span>Fabricación / CAR ({{ $fabricationOrders->count() }})</span>
-                    </button>
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected="{{ $tab === 'pendientes' ? 'true' : 'false' }}"
-                        wire:click="setTab('pendientes')"
-                        class="{{ Presets::get('tabs.tab') }} {{ $tab === 'pendientes' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
-                    >
-                        <x-ui.icon name="state.model_pending" size="sm" />
-                        <span>Por recibir modelo ({{ $pendingModelOrders->count() }})</span>
-                    </button>
                     <button
                         type="button"
                         role="tab"
@@ -55,7 +41,7 @@
                         class="{{ Presets::get('tabs.tab') }} {{ $tab === 'modelos' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
                     >
                         <x-ui.icon name="nav.warehouse" size="sm" />
-                        <span>Catálogo de modelos ({{ $models->count() }})</span>
+                        <span>Catálogo e inventario ({{ $models->count() }})</span>
                     </button>
                     @if (Modules::enabled('warehouse_shipping'))
                         <button
@@ -90,11 +76,9 @@
             </div>
         </x-ui.card>
 
-        @if ($tab === 'fabricacion')
-            @include('livewire.warehouse.partials.fabrication-tab')
-        @elseif ($tab === 'pendientes')
-            @include('livewire.warehouse.partials.pending-models-tab')
-        @elseif ($tab === 'modelos')
+        @if ($tab === 'embarques' && Modules::enabled('warehouse_shipping'))
+            @include('livewire.warehouse.partials.shipping-tab')
+        @else
             <div class="space-y-4">
                 @if ($canManageWarehouse && ($showModelForm || $editingId))
                     @include('livewire.warehouse.partials.model-form')
@@ -175,8 +159,6 @@
                     </div>
                 @endif
             </div>
-        @else
-            @include('livewire.warehouse.partials.shipping-tab')
         @endif
     </x-ui.page>
 

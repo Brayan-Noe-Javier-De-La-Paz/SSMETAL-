@@ -128,7 +128,7 @@ class ChecklistService
                     ->value('estado');
                 if ($gateStatus !== 'completado') {
                     throw \Illuminate\Validation\ValidationException::withMessages([
-                        'hoja_proceso' => 'El modelo debe estar liberado por Calidad (Compuerta 1) antes de aprobar la Hoja de Proceso.',
+                        'hoja_proceso' => 'El modelo debe estar liberado por Calidad antes de aprobar la Hoja de Proceso.',
                     ]);
                 }
             }

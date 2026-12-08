@@ -94,7 +94,7 @@
                                     (opcional)</label>
                                 <select wire:model="selectedModelByOrder.{{ $order->id }}"
                                     class="{{ Presets::cls('field.control') }} text-sm">
-                                    <option value="">Sin vincular / registrar después…</option>
+                                    <option value="">Sin vincular por ahora…</option>
                                     @foreach ($allModelsOptions as $id => $label)
                                         <option value="{{ $id }}">{{ $label }}</option>
                                     @endforeach
