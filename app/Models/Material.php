@@ -3,8 +3,10 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasUuid;
+use App\Support\Labels;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class Material extends Model
 {
@@ -41,5 +43,43 @@ class Material extends Model
     public function scopeForLoadFamily(Builder $query, string $family): Builder
     {
         return $query->where('familia_carga', $family);
+    }
+
+    public static function normalizeLoadGroup(?string $raw): ?string
+    {
+        if ($raw === null) {
+            return null;
+        }
+
+        $trimmed = trim($raw);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $slug = substr(Str::slug($trimmed, '_'), 0, 60);
+
+        return $slug !== '' ? $slug : null;
+    }
+
+    /** @return array<string, string> */
+    public static function loadGroupOptions(): array
+    {
+        $options = Labels::options('material_load_family');
+
+        $stored = self::query()
+            ->whereNotNull('familia_carga')
+            ->where('familia_carga', '!=', '')
+            ->distinct()
+            ->orderBy('familia_carga')
+            ->pluck('familia_carga');
+
+        foreach ($stored as $key) {
+            $k = (string) $key;
+            if (! array_key_exists($k, $options)) {
+                $options[$k] = Labels::get('material_load_family', $k);
+            }
+        }
+
+        return $options;
     }
 }

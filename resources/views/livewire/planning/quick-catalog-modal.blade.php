@@ -53,13 +53,46 @@
                                 required
                             />
                             @if ($material_tipo === 'fundicion')
-                                <x-ui.field
-                                    name="material_familia_carga"
-                                    label="Familia de carga (Planeación)"
-                                    :options="$materialLoadFamilyOptions"
-                                    wire:model.live="material_familia_carga"
-                                    help="Separa cargas de Hierro gris y Acero en Planeación."
-                                />
+                                <div class="min-w-0 space-y-1.5">
+                                    @if (! $creatingLoadGroup)
+                                        <x-ui.field
+                                            name="material_familia_carga"
+                                            label="Grupo de carga"
+                                            :options="$materialLoadFamilyOptions"
+                                            wire:model.live="material_familia_carga"
+                                            help="Define con qué otras aleaciones puede fundirse en una misma carga de horno."
+                                        />
+                                        <div class="flex justify-start">
+                                            <button
+                                                type="button"
+                                                wire:click="toggleNewLoadGroup"
+                                                class="inline-flex items-center gap-1 text-xs font-medium text-ember-400 hover:text-ember-300 cursor-pointer"
+                                            >
+                                                <x-ui.icon name="action.add" size="sm" />
+                                                <span>Nuevo grupo de carga</span>
+                                            </button>
+                                        </div>
+                                    @else
+                                        <x-ui.field
+                                            name="material_nuevo_grupo_carga"
+                                            label="Nuevo grupo de carga"
+                                            wire:model.live.debounce.150ms="material_nuevo_grupo_carga"
+                                            placeholder="Ej. Hierro nodular, Bronce o Aluminio"
+                                            help="Se agregará a la lista para usarla en este material y en futuras cargas."
+                                            autocomplete="off"
+                                            required
+                                        />
+                                        <div class="flex justify-start">
+                                            <button
+                                                type="button"
+                                                wire:click="toggleNewLoadGroup"
+                                                class="inline-flex items-center gap-1 text-xs font-medium text-slate-300 hover:text-ember-300 cursor-pointer"
+                                            >
+                                                <span>Elegir un grupo existente</span>
+                                            </button>
+                                        </div>
+                                    @endif
+                                </div>
                             @endif
                             <x-ui.field
                                 name="material_descripcion"

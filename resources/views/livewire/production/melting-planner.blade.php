@@ -87,9 +87,9 @@
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-white/10" role="group" aria-label="Separación por tipo de carga">
-                <span class="text-label mr-1">Cargas:</span>
-                @foreach (['' => 'Todas', 'hierro_gris' => 'Hierro gris', 'acero' => 'Acero'] as $famKey => $famLabel)
+            <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-white/10" role="group" aria-label="Filtrar por grupo de carga">
+                <span class="text-label mr-1">Grupo de carga:</span>
+                @foreach (['' => 'Todas'] + $loadGroupOptions as $famKey => $famLabel)
                     <button
                         type="button"
                         wire:key="load-fam-{{ $famKey ?: 'all' }}"

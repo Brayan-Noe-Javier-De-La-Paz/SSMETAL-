@@ -167,7 +167,7 @@
             <td>
                 <strong>{{ $material?->nombre ?? Format::EMPTY }}</strong>
                 @if ($material?->familia_carga)
-                    <br>Carga: {{ Labels::get('material_load_family', $material->familia_carga) }}
+                    <br>Grupo de carga: {{ Labels::get('material_load_family', $material->familia_carga) }}
                 @endif
             </td>
         </tr>

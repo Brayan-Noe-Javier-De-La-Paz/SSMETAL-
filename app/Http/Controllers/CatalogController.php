@@ -43,7 +43,7 @@ class CatalogController extends Controller
                 [
                     'nombre' => 'Nombre',
                     'tipo' => 'Tipo',
-                    'familia_carga' => 'Carga (Planeación)',
+                    'familia_carga' => 'Grupo de carga',
                     'descripcion' => 'Descripción',
                 ],
             ],
@@ -107,7 +107,7 @@ class CatalogController extends Controller
                 'clientes' => Client::orderBy('nombre')->get(),
                 'materiales' => Material::orderBy('nombre')->get(),
                 'materialKindOptions' => Labels::options('material_kind'),
-                'materialLoadFamilyOptions' => Labels::options('material_load_family'),
+                'materialLoadFamilyOptions' => Material::loadGroupOptions(),
                 'furnaceStatusOptions' => Labels::options('furnace_status'),
                 'counts' => [
                     'clientes' => Client::count(),
@@ -144,7 +144,8 @@ class CatalogController extends Controller
             'materiales' => [
                 'nombre' => ['required', 'string', 'max:255', Rule::unique('materiales')->ignore($id)],
                 'tipo' => ['nullable', Rule::in(['fundicion', 'modelo'])],
-                'familia_carga' => ['nullable', Rule::in(['hierro_gris', 'acero'])],
+                'familia_carga' => ['nullable', 'string', 'max:60'],
+                'nuevo_grupo_carga' => ['nullable', 'string', 'max:60'],
                 'descripcion' => 'nullable|string|max:3000',
             ],
             'productos' => [
@@ -194,9 +195,13 @@ class CatalogController extends Controller
         }
         if ($catalog === 'materiales') {
             $data['tipo'] = $data['tipo'] ?: 'fundicion';
+            $rawGroup = $r->filled('nuevo_grupo_carga')
+                ? $r->string('nuevo_grupo_carga')->toString()
+                : ($data['familia_carga'] ?? null);
+            unset($data['nuevo_grupo_carga']);
             $data['familia_carga'] = $data['tipo'] === 'modelo'
                 ? null
-                : ($data['familia_carga'] ?? null ?: null);
+                : Material::normalizeLoadGroup($rawGroup);
         }
         if ($catalog === 'levels') {
             $nivelNum = (int) $data['nivel'];

@@ -53,6 +53,10 @@ class QuickCatalogModal extends Component
 
     public string $material_familia_carga = '';
 
+    public bool $creatingLoadGroup = false;
+
+    public string $material_nuevo_grupo_carga = '';
+
     public string $material_descripcion = '';
 
     // Producto
@@ -111,6 +115,18 @@ class QuickCatalogModal extends Component
         $this->resetErrorBag();
     }
 
+    public function toggleNewLoadGroup(): void
+    {
+        abort_unless($this->currentUser()?->canManage(), 403);
+        $this->creatingLoadGroup = ! $this->creatingLoadGroup;
+        if ($this->creatingLoadGroup) {
+            $this->material_familia_carga = '';
+        } else {
+            $this->material_nuevo_grupo_carga = '';
+        }
+        $this->resetErrorBag(['material_familia_carga', 'material_nuevo_grupo_carga']);
+    }
+
     public function save(QuickCatalogService $service): void
     {
         $user = $this->currentUser();
@@ -144,7 +160,7 @@ class QuickCatalogModal extends Component
         return view('livewire.planning.quick-catalog-modal', [
             'materials' => Material::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
             'materialKindOptions' => Labels::options('material_kind'),
-            'materialLoadFamilyOptions' => Labels::options('material_load_family'),
+            'materialLoadFamilyOptions' => Material::loadGroupOptions(),
             'canSave' => $this->canSave(),
         ]);
     }
@@ -154,7 +170,8 @@ class QuickCatalogModal extends Component
         return match ($this->kind) {
             'client' => trim($this->client_nombre) !== '',
             'material' => trim($this->material_nombre) !== ''
-                && in_array($this->material_tipo, ['fundicion', 'modelo'], true),
+                && in_array($this->material_tipo, ['fundicion', 'modelo'], true)
+                && (! ($this->material_tipo === 'fundicion' && $this->creatingLoadGroup) || trim($this->material_nuevo_grupo_carga) !== ''),
             'product' => trim($this->product_codigo_interno) !== ''
                 && trim($this->product_nombre) !== ''
                 && is_numeric($this->product_material_id)
@@ -191,10 +208,24 @@ class QuickCatalogModal extends Component
     /** @return array{0: int, 1: string} */
     private function saveMaterial(QuickCatalogService $service, User $user): array
     {
+        $loadGroup = null;
+        if ($this->material_tipo === 'fundicion') {
+            if ($this->creatingLoadGroup) {
+                $loadGroup = Material::normalizeLoadGroup($this->material_nuevo_grupo_carga);
+                if ($loadGroup === null) {
+                    throw ValidationException::withMessages([
+                        'nuevo_grupo_carga' => 'Escribe el nombre del nuevo grupo de carga.',
+                    ]);
+                }
+            } else {
+                $loadGroup = $this->material_familia_carga ?: null;
+            }
+        }
+
         $material = $service->createMaterial([
             'nombre' => $this->material_nombre,
             'tipo' => $this->material_tipo,
-            'familia_carga' => $this->material_tipo === 'fundicion' ? ($this->material_familia_carga ?: null) : null,
+            'familia_carga' => $loadGroup,
             'descripcion' => $this->material_descripcion,
         ], $user);
 
@@ -255,13 +286,14 @@ class QuickCatalogModal extends Component
             'client_telefono', 'client_contacto_nombre', 'client_contacto_puesto',
             'client_ciudad_estado', 'client_direccion_fiscal', 'client_direccion_entrega',
             'client_condiciones_pago', 'client_notas',
-            'material_nombre', 'material_familia_carga', 'material_descripcion',
+            'material_nombre', 'material_familia_carga', 'material_nuevo_grupo_carga', 'material_descripcion',
             'product_codigo_interno', 'product_codigo_cliente', 'product_nombre',
             'product_material_id', 'product_peso_unitario_kg',
             'level_nivel', 'level_nombre',
         ]);
         $this->clientMode = 'simple';
         $this->material_tipo = 'fundicion';
+        $this->creatingLoadGroup = false;
         $this->product_requiere_maquinado = false;
     }
 

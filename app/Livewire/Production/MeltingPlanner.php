@@ -87,7 +87,8 @@ class MeltingPlanner extends Component
     public function setLoadFamily(string $family): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        $this->loadFamily = in_array($family, ['', 'hierro_gris', 'acero'], true) ? $family : '';
+        $allowed = array_merge([''], array_keys(Material::loadGroupOptions()));
+        $this->loadFamily = in_array($family, $allowed, true) ? $family : '';
     }
 
     public function previousWeek(): void
@@ -265,6 +266,7 @@ class MeltingPlanner extends Component
         return view('livewire.production.melting-planner', [
             'agenda' => $agenda->weekGrid($this->monday(), $filterMat, $family),
             'materials' => Material::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
+            'loadGroupOptions' => Material::loadGroupOptions(),
             'furnaces' => $furnaces,
             'candidates' => $candidates,
             'candidatesById' => $candidatesById,

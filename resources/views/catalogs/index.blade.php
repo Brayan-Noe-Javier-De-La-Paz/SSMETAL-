@@ -99,6 +99,43 @@
                                     >
                                     <span>{{ $label }}</span>
                                 </label>
+                            @elseif ($catalog === 'materiales' && $nombre === 'familia_carga')
+                                <div x-data="{ nuevoGrupo: @js(old('nuevo_grupo_carga', '') !== '') }" class="space-y-1.5">
+                                    <div x-show="!nuevoGrupo">
+                                        <x-ui.field
+                                            name="familia_carga"
+                                            :label="$label"
+                                            :value="$value"
+                                            :options="$options"
+                                            help="Define con qué otras aleaciones puede fundirse en una misma carga."
+                                        />
+                                        <button
+                                            type="button"
+                                            x-on:click="nuevoGrupo = true"
+                                            class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-ember-400 hover:text-ember-300 cursor-pointer"
+                                        >
+                                            <x-ui.icon name="action.add" size="sm" />
+                                            <span>Nuevo grupo de carga</span>
+                                        </button>
+                                    </div>
+                                    <div x-show="nuevoGrupo" x-cloak>
+                                        <x-ui.field
+                                            name="nuevo_grupo_carga"
+                                            label="Nuevo grupo de carga"
+                                            :value="old('nuevo_grupo_carga', '')"
+                                            placeholder="Ej. Hierro nodular, Bronce o Aluminio"
+                                            help="Se agregará a la lista para usarla en este material y en futuras cargas."
+                                            autocomplete="off"
+                                        />
+                                        <button
+                                            type="button"
+                                            x-on:click="nuevoGrupo = false"
+                                            class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-slate-300 hover:text-ember-300 cursor-pointer"
+                                        >
+                                            <span>Elegir un grupo existente</span>
+                                        </button>
+                                    </div>
+                                </div>
                             @else
                                 <x-ui.field
                                     :name="$nombre"

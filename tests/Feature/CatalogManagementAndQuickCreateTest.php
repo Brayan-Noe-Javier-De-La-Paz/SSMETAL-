@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Livewire\Planning\QuickCatalogModal;
 use App\Livewire\Planning\SalesOrderIntake;
+use App\Livewire\Production\MeltingPlanner;
 use App\Models\CastingLevel;
 use App\Models\Client;
 use App\Models\Company;
@@ -316,5 +317,48 @@ class CatalogManagementAndQuickCreateTest extends TestCase
             ->assertSee('Nuevo producto')
             ->assertSee('Cancelar')
             ->assertDontSee('Cerrar modal');
+    }
+
+    public function test_custom_load_groups_can_be_created_in_modal_and_catalogs_and_appear_in_melting_planner(): void
+    {
+        $sales = $this->user('ventas');
+        $admin = $this->user('administrador');
+
+        $this->actingAs($sales);
+        Livewire::test(QuickCatalogModal::class)
+            ->call('open', 'material', 'fundicion')
+            ->assertSee('Grupo de carga')
+            ->assertDontSee('Familia de carga')
+            ->assertSee('Nuevo grupo de carga')
+            ->set('material_nombre', 'Hierro Nodular Dúctil 80-55-06')
+            ->call('toggleNewLoadGroup')
+            ->assertSet('creatingLoadGroup', true)
+            ->set('material_nuevo_grupo_carga', 'Hierro Nodular')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $nodular = Material::where('nombre', 'Hierro Nodular Dúctil 80-55-06')->firstOrFail();
+        $this->assertSame('hierro_nodular', $nodular->familia_carga);
+
+        $options = Material::loadGroupOptions();
+        $this->assertSame('Hierro nodular', $options['hierro_nodular'] ?? null);
+
+        // También desde Catálogos -> Materiales se puede crear otro grupo personalizado
+        $this->actingAs($admin);
+        $this->post(route('catalogs.save', 'materiales'), [
+            'nombre' => 'Bronce al Aluminio C95400',
+            'tipo' => 'fundicion',
+            'nuevo_grupo_carga' => 'Bronce',
+        ])->assertRedirect(route('catalogs.index', 'materiales'));
+
+        $bronze = Material::where('nombre', 'Bronce al Aluminio C95400')->firstOrFail();
+        $this->assertSame('bronce', $bronze->familia_carga);
+
+        // Armador de fusiones muestra y acepta los nuevos grupos dinámicamente
+        Livewire::test(MeltingPlanner::class)
+            ->assertSee('Hierro nodular')
+            ->assertSee('Bronce')
+            ->call('setLoadFamily', 'hierro_nodular')
+            ->assertSet('loadFamily', 'hierro_nodular');
     }
 }

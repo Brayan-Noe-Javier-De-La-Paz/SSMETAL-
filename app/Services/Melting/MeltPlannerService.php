@@ -278,7 +278,7 @@ class MeltPlannerService
             if ($loadFamily !== null && $orderFamily !== null) {
                 if ($orderFamily !== $loadFamily) {
                     throw ValidationException::withMessages([
-                        'partidas' => 'Planeación separa cargas de Hierro gris y Acero: no se pueden mezclar en una misma fusión.',
+                        'partidas' => 'No se pueden mezclar pedidos de distinto grupo de carga en una misma fusión.',
                     ]);
                 }
             } elseif ($materialId === null) {
