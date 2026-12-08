@@ -260,27 +260,31 @@ class CatalogController extends Controller
         $like = "%{$term}%";
 
         match ($catalog) {
-            'clientes' => $query->where(fn (Builder $q) => $q->where('nombre', 'like', $like)
-                ->orWhere('razon_social', 'like', $like)
-                ->orWhere('rfc', 'like', $like)
-                ->orWhere('correo', 'like', $like)
-                ->orWhere('telefono', 'like', $like)
-                ->orWhere('contacto_nombre', 'like', $like)
-                ->orWhere('ciudad_estado', 'like', $like)),
-            'materiales' => $query->where(fn (Builder $q) => $q->where('nombre', 'like', $like)
-                ->orWhere('tipo', 'like', $like)
-                ->orWhere('descripcion', 'like', $like)),
-            'productos' => $query->where(fn (Builder $q) => $q->where('codigo_interno', 'like', $like)
-                ->orWhere('codigo_cliente', 'like', $like)
-                ->orWhere('nombre', 'like', $like)
-                ->orWhereHas('material', fn (Builder $m) => $m->where('nombre', 'like', $like))),
-            'hornos' => $query->where(fn (Builder $q) => $q->where('nombre', 'like', $like)
-                ->orWhere('estado', 'like', $like)),
-            'purchases' => $query->where(fn (Builder $q) => $q->where('numero_interno', 'like', $like)
-                ->orWhere('numero_externo', 'like', $like)
-                ->orWhereHas('client', fn (Builder $c) => $c->where('nombre', 'like', $like))),
-            'levels' => $query->where(fn (Builder $q) => $q->where('nombre', 'like', $like)
-                ->orWhere('nivel', 'like', $like)),
+            'clientes' => $query->where(fn (Builder $q) => $q->whereLike('nombre', $like)
+                ->orWhereLike('razon_social', $like)
+                ->orWhereLike('rfc', $like)
+                ->orWhereLike('correo', $like)
+                ->orWhereLike('telefono', $like)
+                ->orWhereLike('contacto_nombre', $like)
+                ->orWhereLike('ciudad_estado', $like)),
+            'materiales' => $query->where(fn (Builder $q) => $q->whereLike('nombre', $like)
+                ->orWhereLike('tipo', $like)
+                ->orWhereLike('descripcion', $like)),
+            'productos' => $query->where(fn (Builder $q) => $q->whereLike('codigo_interno', $like)
+                ->orWhereLike('codigo_cliente', $like)
+                ->orWhereLike('nombre', $like)
+                ->orWhereHas('material', fn (Builder $m) => $m->whereLike('nombre', $like))),
+            'hornos' => $query->where(fn (Builder $q) => $q->whereLike('nombre', $like)
+                ->orWhereLike('estado', $like)),
+            'purchases' => $query->where(fn (Builder $q) => $q->whereLike('numero_interno', $like)
+                ->orWhereLike('numero_externo', $like)
+                ->orWhereHas('client', fn (Builder $c) => $c->whereLike('nombre', $like))),
+            'levels' => $query->where(function (Builder $q) use ($like, $term): void {
+                $q->whereLike('nombre', $like);
+                if (ctype_digit($term)) {
+                    $q->orWhere('nivel', (int) $term);
+                }
+            }),
             default => null,
         };
     }

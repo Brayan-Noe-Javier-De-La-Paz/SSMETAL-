@@ -8,6 +8,7 @@ use App\Support\AuditLogPresenter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -66,11 +67,19 @@ class AuditLogViewer extends Component
             ->when($this->to !== '' && strtotime($this->to), fn (Builder $q) => $q->whereDate('creado_en', '<=', $this->to))
             ->when(trim($this->search) !== '', function (Builder $q): void {
                 $like = '%'.trim($this->search).'%';
-                $q->where(function (Builder $sub) use ($like): void {
-                    $sub->where('accion', 'like', $like)
-                        ->orWhere('entidad', 'like', $like)
-                        ->orWhere('detalles', 'like', $like)
-                        ->orWhereHas('user', fn (Builder $u) => $u->where('nombre', 'like', $like)->orWhere('usuario', 'like', $like));
+                $driver = DB::getDriverName();
+                $q->where(function (Builder $sub) use ($like, $driver): void {
+                    $sub->whereLike('accion', $like)
+                        ->orWhereLike('entidad', $like)
+                        ->orWhereHas('user', fn (Builder $u) => $u->whereLike('nombre', $like)->orWhereLike('usuario', $like));
+
+                    if ($driver === 'pgsql') {
+                        $sub->orWhereRaw('CAST(detalles AS TEXT) ILIKE ?', [$like]);
+                    } elseif (in_array($driver, ['mysql', 'mariadb'], true)) {
+                        $sub->orWhereRaw('CAST(detalles AS CHAR) LIKE ?', [$like]);
+                    } else {
+                        $sub->orWhere('detalles', 'like', $like);
+                    }
                 });
             })
             ->orderByDesc('id')

@@ -95,12 +95,12 @@ class OrderProgressListQuery
             } else {
                 $term = "%{$search}%";
                 $query->where(function (Builder $q) use ($term): void {
-                    $q->where('codigo', 'like', $term)
-                        ->orWhereHas('product', fn (Builder $p) => $p->where('nombre', 'like', $term)->orWhere('codigo_interno', 'like', $term))
+                    $q->whereLike('codigo', $term)
+                        ->orWhereHas('product', fn (Builder $p) => $p->whereLike('nombre', $term)->orWhereLike('codigo_interno', $term))
                         ->orWhereHas('purchaseOrder', fn (Builder $p) => $p
-                            ->where('numero_interno', 'like', $term)
-                            ->orWhere('numero_externo', 'like', $term)
-                            ->orWhereHas('client', fn (Builder $c) => $c->where('nombre', 'like', $term)));
+                            ->whereLike('numero_interno', $term)
+                            ->orWhereLike('numero_externo', $term)
+                            ->orWhereHas('client', fn (Builder $c) => $c->whereLike('nombre', $term)));
                 });
             }
         }

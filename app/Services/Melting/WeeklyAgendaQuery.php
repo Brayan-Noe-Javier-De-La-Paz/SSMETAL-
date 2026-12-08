@@ -45,7 +45,7 @@ class WeeklyAgendaQuery
         $meltsByDate = [];
         foreach ($melts as $melt) {
             /** @var Melt $melt */
-            $meltsByDate[$melt->fecha->toDateString()][] = $melt;
+            $meltsByDate[$melt->fecha->format('Y-m-d')][] = $melt;
         }
 
         $hasSundayMelts = ! empty($meltsByDate[$end->toDateString()]);
@@ -135,9 +135,9 @@ class WeeklyAgendaQuery
             ->when($loadFamily, fn ($q) => $q->whereHas('material', fn ($m) => $m->where('familia_carga', $loadFamily)))
             ->when($like, function ($q) use ($like): void {
                 $q->where(function ($sub) use ($like): void {
-                    $sub->where('codigo', 'like', $like)
-                        ->orWhereHas('product', fn ($p) => $p->where('nombre', 'like', $like))
-                        ->orWhereHas('purchaseOrder.client', fn ($c) => $c->where('nombre', 'like', $like));
+                    $sub->whereLike('codigo', $like)
+                        ->orWhereHas('product', fn ($p) => $p->whereLike('nombre', $like))
+                        ->orWhereHas('purchaseOrder.client', fn ($c) => $c->whereLike('nombre', $like));
                 });
             })
             ->orderBy('creado_en')

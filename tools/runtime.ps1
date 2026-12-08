@@ -26,15 +26,33 @@ if ($runtimeInfo.version_id -lt 80401) {
 $requiredExtensions = 'ctype','curl','dom','fileinfo','filter','hash','mbstring','openssl','pcre','pdo','session','tokenizer','xml'
 $missingExtensions = $requiredExtensions | Where-Object { $runtimeInfo.extensions -notcontains $_ }
 if ($missingExtensions) { throw "Faltan extensiones de PHP: $($missingExtensions -join ', '). Habilitalas en php.ini." }
+$extensionDir = $runtimeInfo.extension_dir
+if (-not [IO.Path]::IsPathRooted($extensionDir)) { $extensionDir = Join-Path (Split-Path $phpExecutable -Parent) $extensionDir }
+$extraIniLines = @()
 if ($runtimeInfo.drivers -notcontains 'mysql') {
-    $extensionDir = $runtimeInfo.extension_dir
-    if (-not [IO.Path]::IsPathRooted($extensionDir)) { $extensionDir = Join-Path (Split-Path $phpExecutable -Parent) $extensionDir }
     $mysqlExtension = Join-Path $extensionDir 'php_pdo_mysql.dll'
     if (-not (Test-Path -LiteralPath $mysqlExtension)) { throw 'Falta la extension pdo_mysql de PHP.' }
+    $extraIniLines += 'extension="' + $mysqlExtension.Replace('\', '/') + '"'
+}
+if ($runtimeInfo.drivers -notcontains 'pgsql') {
+    $pdoPgsqlExtension = Join-Path $extensionDir 'php_pdo_pgsql.dll'
+    if (Test-Path -LiteralPath $pdoPgsqlExtension) {
+        $extraIniLines += 'extension="' + $pdoPgsqlExtension.Replace('\', '/') + '"'
+    }
+}
+if ($runtimeInfo.extensions -notcontains 'pgsql') {
+    $pgsqlExtension = Join-Path $extensionDir 'php_pgsql.dll'
+    if (Test-Path -LiteralPath $pgsqlExtension) {
+        $extraIniLines += 'extension="' + $pgsqlExtension.Replace('\', '/') + '"'
+    }
+}
+if ($extraIniLines.Count -gt 0) {
+    $pgBin = Get-ChildItem 'C:\Program Files\PostgreSQL\*\bin' -Directory -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+    if ($pgBin -and ($env:Path -notlike "*$pgBin*")) { $env:Path = $pgBin + ';' + $env:Path }
     $localIni = Join-Path $projectRoot 'storage/app/php-conf'
     New-Item -ItemType Directory -Force -Path $localIni | Out-Null
-    $extensionLine = 'extension="' + $mysqlExtension.Replace('\','/') + '"'
-    [IO.File]::WriteAllText((Join-Path $localIni 'mysql.ini'), $extensionLine, [Text.UTF8Encoding]::new($false))
+    Remove-Item (Join-Path $localIni 'mysql.ini') -Force -ErrorAction SilentlyContinue
+    [IO.File]::WriteAllLines((Join-Path $localIni 'db-drivers.ini'), $extraIniLines, [Text.UTF8Encoding]::new($false))
     $env:PHP_INI_SCAN_DIR = $localIni
 }
 function Invoke-ProjectPhp {

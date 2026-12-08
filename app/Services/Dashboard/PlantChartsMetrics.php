@@ -279,7 +279,7 @@ class PlantChartsMetrics
             ->where('ordenes_trabajo.estado', 'terminado')
             ->where('ordenes_trabajo.terminado_en', '>=', $from)
             ->where('ordenes_trabajo.terminado_en', '<', $to)
-            ->selectRaw('COALESCE(SUM(ordenes_trabajo.peso_kg), 0) as kg_total, COUNT(ordenes_trabajo.id) as completed, SUM(CASE WHEN ordenes_trabajo.terminado_a_tiempo = 1 THEN 1 ELSE 0 END) as on_time')
+            ->selectRaw('COALESCE(SUM(ordenes_trabajo.peso_kg), 0) as kg_total, COUNT(ordenes_trabajo.id) as completed, SUM(CASE WHEN ordenes_trabajo.terminado_a_tiempo IS TRUE THEN 1 ELSE 0 END) as on_time')
             ->first();
 
         $completed = (int) ($row?->completed ?? 0);

@@ -49,12 +49,12 @@ class ModelWorkflowQuery
             ))
             ->when($like, function (Builder $q) use ($like): void {
                 $q->where(function (Builder $sub) use ($like): void {
-                    $sub->where('codigo', 'like', $like)
-                        ->orWhereHas('product', fn (Builder $p) => $p->where('nombre', 'like', $like)
-                            ->orWhere('codigo_interno', 'like', $like))
-                        ->orWhereHas('purchaseOrder', fn (Builder $po) => $po->where('numero_interno', 'like', $like)
-                            ->orWhere('numero_externo', 'like', $like)
-                            ->orWhereHas('client', fn (Builder $c) => $c->where('nombre', 'like', $like)));
+                    $sub->whereLike('codigo', $like)
+                        ->orWhereHas('product', fn (Builder $p) => $p->whereLike('nombre', $like)
+                            ->orWhereLike('codigo_interno', $like))
+                        ->orWhereHas('purchaseOrder', fn (Builder $po) => $po->whereLike('numero_interno', $like)
+                            ->orWhereLike('numero_externo', $like)
+                            ->orWhereHas('client', fn (Builder $c) => $c->whereLike('nombre', $like)));
                 });
             })
             ->orderByDesc('actualizado_en')

@@ -213,9 +213,9 @@ class TechnicalValidation extends Component
             })
             ->when($like, function ($q) use ($like): void {
                 $q->where(function ($sub) use ($like): void {
-                    $sub->where('codigo', 'like', $like)
-                        ->orWhereHas('product', fn ($p) => $p->where('nombre', 'like', $like))
-                        ->orWhereHas('purchaseOrder.client', fn ($c) => $c->where('nombre', 'like', $like));
+                    $sub->whereLike('codigo', $like)
+                        ->orWhereHas('product', fn ($p) => $p->whereLike('nombre', $like))
+                        ->orWhereHas('purchaseOrder.client', fn ($c) => $c->whereLike('nombre', $like));
                 });
             })
             ->orderByDesc('creado_en')

@@ -89,8 +89,9 @@ return new class extends Migration
 
     public function down(): void
     {
+        $grammar = DB::getQueryGrammar();
         foreach (array_keys(VistasLaravel::definiciones()) as $vista) {
-            DB::statement("DROP VIEW IF EXISTS `$vista`");
+            DB::statement('DROP VIEW IF EXISTS '.$grammar->wrap($vista));
         }
 
         Schema::dropIfExists('trabajos_fallidos');

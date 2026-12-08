@@ -25,27 +25,29 @@ class VistasLaravel
 
     public static function sentencia(string $vista, array $definicion): string
     {
+        $grammar = DB::getQueryGrammar();
         $seleccion = [];
         $inverso = array_flip($definicion['campos']);
         foreach (Schema::getColumnListing($definicion['tabla']) as $columna) {
             $alias = $inverso[$columna] ?? $columna;
-            $seleccion[] = "`$columna` AS `$alias`";
+            $seleccion[] = $grammar->wrap($columna).' AS '.$grammar->wrap($alias);
         }
         $opciones = in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)
             ? 'ALGORITHM=MERGE SQL SECURITY INVOKER '
             : '';
 
-        return "CREATE {$opciones}VIEW `$vista` AS SELECT ".
+        return 'CREATE '.$opciones.'VIEW '.$grammar->wrap($vista).' AS SELECT '.
             implode(', ', $seleccion).
-            " FROM `{$definicion['tabla']}`";
+            ' FROM '.$grammar->wrap($definicion['tabla']);
     }
 
     public static function crear(): void
     {
+        $grammar = DB::getQueryGrammar();
         foreach (self::definiciones() as $vista => $definicion) {
-            DB::statement("DROP VIEW IF EXISTS `$vista`");
+            DB::statement('DROP VIEW IF EXISTS '.$grammar->wrap($vista));
             DB::statement(self::sentencia($vista, $definicion));
-            // La aplicación usa MySQL. En SQLite los tests de negocio no escriben por estas vistas.
+            // En MySQL las vistas son actualizables; en Postgres/SQLite sesiones y caché usan driver file/tabla directa.
         }
     }
 }

@@ -55,8 +55,8 @@ class GlobalSearch extends Component
         $like = "%{$term}%";
 
         return $query
-            ->where('codigo', 'like', $like)
-            ->orWhereHas('product', fn ($q) => $q->where('nombre', 'like', $like)->orWhere('codigo_interno', 'like', $like))
+            ->whereLike('codigo', $like)
+            ->orWhereHas('product', fn ($q) => $q->whereLike('nombre', $like)->orWhereLike('codigo_interno', $like))
             ->limit(5)
             ->get();
     }
@@ -71,7 +71,7 @@ class GlobalSearch extends Component
         }
 
         return $query
-            ->where('codigo', 'like', "%{$term}%")
+            ->whereLike('codigo', "%{$term}%")
             ->limit(5)
             ->get();
     }
@@ -88,8 +88,8 @@ class GlobalSearch extends Component
         $like = "%{$term}%";
 
         return $query
-            ->where('nombre', 'like', $like)
-            ->orWhere('rfc', 'like', $like)
+            ->whereLike('nombre', $like)
+            ->orWhereLike('rfc', $like)
             ->limit(5)
             ->get();
     }
@@ -106,8 +106,8 @@ class GlobalSearch extends Component
         $like = "%{$term}%";
 
         return $query
-            ->where('codigo_interno', 'like', $like)
-            ->orWhere('nombre', 'like', $like)
+            ->whereLike('codigo_interno', $like)
+            ->orWhereLike('nombre', $like)
             ->limit(5)
             ->get();
     }

@@ -99,10 +99,10 @@ class ModelWarehouseQuery
             ->when($statusFilter !== '', fn ($q) => $q->where('estado', $statusFilter))
             ->when($like, function ($q) use ($like): void {
                 $q->where(function ($sub) use ($like): void {
-                    $sub->where('codigo_interno', 'like', $like)
-                        ->orWhere('nombre', 'like', $like)
-                        ->orWhere('zona', 'like', $like)
-                        ->orWhere('estante', 'like', $like);
+                    $sub->whereLike('codigo_interno', $like)
+                        ->orWhereLike('nombre', $like)
+                        ->orWhereLike('zona', $like)
+                        ->orWhereLike('estante', $like);
                 });
             })
             ->orderBy('codigo_interno')
