@@ -102,4 +102,4 @@ Estas vistas no duplican información. Exponen alias técnicos al framework y es
 
 El despliegue local y en producción soporta **PostgreSQL 17** (con `SESSION_DRIVER=file` y `CACHE_STORE=file`) y **MySQL / MariaDB**; SQLite en memoria se utiliza para probar los flujos de negocio en `artisan test`.
 
-Las 6 migraciones base consolidadas mantienen el esquema completo en español (incluyendo las 7 vistas `adaptador_*` generadas por `VistasLaravel::crear()`).
+Las 6 migraciones base consolidadas mantienen el esquema completo en español (incluyendo las 7 vistas `adaptador_*` generadas por `VistasLaravel::crear()`). En **PostgreSQL 17** activan automáticamente extensiones nativas (`pg_trgm`, `unaccent`), almacenamiento `jsonb` con índices GIN (`pedidos.hoja_proceso_datos`, `bitacora_sistema.detalles`), índices trigram (`gin_trgm_ops`) para búsquedas `ILIKE`, índices únicos parciales (`ordenes_trabajo_una_activa_por_pedido_horno`, `solicitudes_car_un_abierto_por_pedido`) y restricciones `CHECK` (`pedidos`, `ordenes_trabajo`, `solicitudes_car`).

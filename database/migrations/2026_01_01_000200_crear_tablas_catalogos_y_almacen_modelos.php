@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -142,6 +143,13 @@ return new class extends Migration
                 $table->index(['modelo_id', 'creado_en'], 'movimientos_modelos_modelo_creado_indice');
                 $table->index('tipo', 'movimientos_modelos_tipo_indice');
             });
+        }
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('CREATE INDEX IF NOT EXISTS clientes_nombre_trgm_gin ON clientes USING GIN (nombre gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS productos_nombre_trgm_gin ON productos USING GIN (nombre gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS materiales_nombre_trgm_gin ON materiales USING GIN (nombre gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS modelos_almacen_nombre_trgm_gin ON modelos_almacen USING GIN (nombre gin_trgm_ops)');
         }
     }
 

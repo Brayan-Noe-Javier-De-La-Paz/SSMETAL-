@@ -61,6 +61,11 @@ DB::transaction(function () use ($otId, $piezasColadas): void {
 - **Expresiones booleanas SQL:** usar `IS TRUE` / `IS FALSE` en `selectRaw`/`whereRaw`, nunca comparar booleano contra entero (`= 1`).
 - **Columnas no texto en buscadores:** nunca aplicar `LIKE`/`ILIKE` directo sobre `integer`/`smallint` o `json` — para enteros validar `ctype_digit($term)` y usar `=`; para `json` usar `CAST(col AS TEXT) ILIKE ?` en `pgsql` y `CAST(col AS CHAR) LIKE ?` en `mysql`/`mariadb`.
 - **DDL y vistas adaptadoras:** en SQL crudo envolver identificadores con `DB::getQueryGrammar()->wrap(...)`, nunca comillas invertidas fijas `` `...` ``. En PostgreSQL usar `SESSION_DRIVER=file` y `CACHE_STORE=file` para evitar `ON CONFLICT` sobre vistas `adaptador_*`.
+- **Optimizaciones nativas PostgreSQL 17 (protegidas con `DB::getDriverName() === 'pgsql'`):**
+  - Extensiones `pg_trgm` y `unaccent` habilitadas en la migración base.
+  - Columnas JSON (`pedidos.hoja_proceso_datos`, `bitacora_sistema.detalles`) en `jsonb` con índices `GIN`.
+  - Búsquedas parciales respaldadas por índices trigram `GIN (col gin_trgm_ops)`.
+  - Reglas de unicidad condicional e invariantes en el motor mediante índices únicos parciales (`WHERE estado = 'abierto'`, `WHERE estado = 'en_proceso' AND horno_id IS NOT NULL`) y restricciones `CHECK` (`avance BETWEEN 0 AND 100`, `SCAR` con `proveedor_externo` obligatorio, cantidades/pesos no negativos).
 
 ## Anti-patrones prohibidos
 - Usar backticks `` `tabla` ``, `col = 1` sobre booleanos, o `LIKE` sobre columnas `json`/`smallint` en SQL crudo.

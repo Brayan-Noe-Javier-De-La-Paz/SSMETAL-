@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -33,6 +34,10 @@ return new class extends Migration
                 $table->index(['pedido_id', 'estado'], 'ordenes_trabajo_pedido_estado_indice');
                 $table->index('terminado_en', 'ordenes_trabajo_terminado_en_indice');
             });
+
+            if (DB::getDriverName() === 'pgsql') {
+                DB::statement('ALTER TABLE ordenes_trabajo ADD CONSTRAINT ordenes_trabajo_avance_valido CHECK (avance BETWEEN 0 AND 100)');
+            }
         }
 
         if (! Schema::hasTable('historial_ordenes_trabajo')) {
@@ -108,6 +113,10 @@ return new class extends Migration
                 $table->index(['pedido_id', 'fusion_id'], 'fusion_partidas_pedido_fusion_indice');
                 $table->index('fecha_moldeo', 'fusion_partidas_fecha_moldeo_indice');
             });
+        }
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("CREATE UNIQUE INDEX IF NOT EXISTS ordenes_trabajo_una_activa_por_pedido_horno ON ordenes_trabajo (pedido_id, horno_id) WHERE estado = 'en_proceso' AND horno_id IS NOT NULL");
         }
     }
 

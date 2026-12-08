@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -55,6 +56,10 @@ return new class extends Migration
                 $table->index(['tipo', 'estado'], 'solicitudes_car_tipo_estado_indice');
                 $table->index(['estado', 'origen'], 'solicitudes_car_estado_origen_indice');
             });
+
+            if (DB::getDriverName() === 'pgsql') {
+                DB::statement("ALTER TABLE solicitudes_car ADD CONSTRAINT solicitudes_car_scar_requiere_proveedor CHECK (tipo <> 'SCAR' OR (proveedor_externo IS NOT NULL AND length(trim(proveedor_externo)) > 0))");
+            }
         }
 
         if (! Schema::hasTable('archivos_adjuntos')) {
@@ -76,6 +81,10 @@ return new class extends Migration
                 $table->index(['entidad_tipo', 'entidad_id']);
                 $table->index(['entidad_tipo', 'entidad_id', 'categoria'], 'archivos_adjuntos_entidad_categoria_indice');
             });
+        }
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("CREATE UNIQUE INDEX IF NOT EXISTS solicitudes_car_un_abierto_por_pedido ON solicitudes_car (pedido_id) WHERE estado = 'abierto'");
         }
     }
 

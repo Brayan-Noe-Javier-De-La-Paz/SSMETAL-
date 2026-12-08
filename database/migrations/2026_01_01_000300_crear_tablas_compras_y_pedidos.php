@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -68,7 +69,7 @@ return new class extends Migration
                 $table->text('excepcion_evidencia_motivo')->nullable();
                 $table->foreignId('excepcion_evidencia_usuario_id')->nullable()->constrained('usuarios')->restrictOnDelete();
                 $table->timestamp('excepcion_evidencia_en')->nullable();
-                $table->json('hoja_proceso_datos')->nullable();
+                $table->jsonb('hoja_proceso_datos')->nullable();
                 $table->timestamp('hoja_proceso_generada_en')->nullable();
                 $table->timestamp('creado_en')->nullable();
                 $table->timestamp('actualizado_en')->nullable();
@@ -82,6 +83,10 @@ return new class extends Migration
                 $table->index(['requiere_maquinado', 'maquinado_confirmado'], 'pedidos_maquinado_indice');
                 $table->index('creado_en', 'pedidos_creado_en_indice');
             });
+
+            if (DB::getDriverName() === 'pgsql') {
+                DB::statement('ALTER TABLE pedidos ADD CONSTRAINT pedidos_cantidades_pesos_no_negativos CHECK (cantidad > 0 AND cantidad_pendiente >= 0 AND peso_unitario_kg >= 0 AND peso_por_fundir_kg >= 0)');
+            }
         }
 
         if (! Schema::hasTable('checklist_procesos')) {
@@ -103,6 +108,13 @@ return new class extends Migration
                 $table->index(['area', 'estado'], 'checklist_procesos_area_estado_indice');
                 $table->index(['codigo_etapa', 'estado'], 'checklist_procesos_etapa_estado_indice');
             });
+        }
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('CREATE INDEX IF NOT EXISTS pedidos_hoja_proceso_gin ON pedidos USING GIN (hoja_proceso_datos)');
+            DB::statement('CREATE INDEX IF NOT EXISTS ordenes_compra_interno_trgm_gin ON ordenes_compra USING GIN (numero_interno gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS ordenes_compra_externo_trgm_gin ON ordenes_compra USING GIN (numero_externo gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS pedidos_codigo_trgm_gin ON pedidos USING GIN (codigo gin_trgm_ops)');
         }
     }
 

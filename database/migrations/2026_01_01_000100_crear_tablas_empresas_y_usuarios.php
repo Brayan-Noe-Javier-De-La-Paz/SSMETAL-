@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -59,7 +60,7 @@ return new class extends Migration
                 $table->string('accion');
                 $table->string('entidad');
                 $table->unsignedBigInteger('entidad_id')->nullable();
-                $table->json('detalles')->nullable();
+                $table->jsonb('detalles')->nullable();
                 $table->timestamp('creado_en')->nullable();
                 $table->timestamp('actualizado_en')->nullable();
                 $table->index(['entidad', 'entidad_id'], 'bitacora_sistema_entidad_id_indice');
@@ -67,6 +68,10 @@ return new class extends Migration
                 $table->index('accion', 'bitacora_sistema_accion_indice');
                 $table->index('creado_en', 'bitacora_sistema_creado_en_indice');
             });
+        }
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('CREATE INDEX IF NOT EXISTS bitacora_sistema_detalles_gin ON bitacora_sistema USING GIN (detalles)');
         }
     }
 
