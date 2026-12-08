@@ -86,6 +86,20 @@
                     <x-ui.badge variant="bad" icon="state.late">Roja · Proceso largo</x-ui.badge>
                 </div>
             </div>
+
+            <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-white/10" role="group" aria-label="Separación por tipo de carga">
+                <span class="text-label mr-1">Cargas:</span>
+                @foreach (['' => 'Todas', 'hierro_gris' => 'Hierro gris', 'acero' => 'Acero'] as $famKey => $famLabel)
+                    <button
+                        type="button"
+                        wire:key="load-fam-{{ $famKey ?: 'all' }}"
+                        wire:click="setLoadFamily('{{ $famKey }}')"
+                        class="{{ Presets::get('chip.base') }} {{ $loadFamily === $famKey ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
+                    >
+                        {{ $famLabel }}
+                    </button>
+                @endforeach
+            </div>
         </x-ui.card>
 
         <section class="grid grid-cols-2 xl:grid-cols-4 gap-4">

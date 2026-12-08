@@ -1,6 +1,9 @@
 @php
     use App\Support\Format;
     use App\Support\Modules;
+    use App\Support\Ui\Presets;
+
+    $isModelTab = $backlogType === 'modelo';
 @endphp
 
 <div class="space-y-5 min-w-0 w-full">
@@ -9,11 +12,12 @@
             title="Backlog de pedidos"
             eyebrow="01 · Comercial y Planeación"
             icon="view.orders"
-            subtitle="Revisa los pedidos pendientes, asigna su semana de programación y consulta o edita su progreso"
+            subtitle="Backlogs separados por tipo de trabajo (Fundición vs. Modelos) y por empresa (SS Metal y Steel), con respaldos PDF en Archivos"
             :help-steps="[
-                'Usa los chips rápidos de abajo para ver al instante lo urgente, sin programar o sin modelo.',
-                'Haz clic en la semana de cualquier pedido para programarla directamente sin salir de la tabla.',
-                'Presiona «Ver progreso» en la última columna para avanzar o editar sus etapas.',
+                'Cambia entre Backlog de Fundición y Backlog de Modelos para no mezclar piezas con herramentales.',
+                'Cada empresa (SS Metal Foundry y Steel Fused Solutions) tiene su propia tabla hasta llegar a Planeación.',
+                'La programación semanal solo se habilita en Fundición cuando Ingeniería aprueba la Hoja de Proceso.',
+                'En la columna Archivos puedes abrir o imprimir el PDF de Orden de Compra Interna en cualquier momento.',
             ]"
         >
             @if ($canOperate && Modules::enabled('melting_planner'))
@@ -28,20 +32,61 @@
             @endif
         </x-ui.page-header>
 
+        {{-- Selector principal: Fundición vs Modelos --}}
+        <x-ui.card variant="flat">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="{{ Presets::get('tabs.list') }}" role="tablist" aria-label="Separación de backlog por tipo">
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected="{{ $backlogType === 'fundicion' ? 'true' : 'false' }}"
+                        wire:click="setBacklogType('fundicion')"
+                        class="{{ Presets::get('tabs.tab') }} {{ $backlogType === 'fundicion' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
+                    >
+                        <x-ui.icon name="state.casting" size="sm" />
+                        <span>Backlog de Fundición ({{ Format::number($castingCount) }})</span>
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected="{{ $backlogType === 'modelo' ? 'true' : 'false' }}"
+                        wire:click="setBacklogType('modelo')"
+                        class="{{ Presets::get('tabs.tab') }} {{ $backlogType === 'modelo' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
+                    >
+                        <x-ui.icon name="state.model" size="sm" />
+                        <span>Backlog de Modelos ({{ Format::number($modelCount) }})</span>
+                    </button>
+                </div>
+
+                <span class="text-meta">
+                    {{ $isModelTab ? 'Órdenes exclusivas o subórdenes de fabricación de modelo' : 'Pedidos de piezas a fundir separados por empresa' }}
+                </span>
+            </div>
+        </x-ui.card>
+
         {{-- KPIs del backlog filtrado --}}
         <section class="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]" wire:loading.class="opacity-70">
             <x-ui.kpi
-                label="Pedidos en filtro"
+                :label="$isModelTab ? 'Modelos en filtro' : 'Pedidos en filtro'"
                 icon="nav.orders"
                 :value="Format::number($kpis['count'])"
-                hint="Total de pedidos mostrados"
+                :hint="$isModelTab ? 'Total de pedidos de modelo' : 'Total de pedidos de fundición'"
             />
-            <x-ui.kpi
-                label="Kilos por fundir"
-                icon="kpi.pending_kg"
-                :value="Format::kg($kpis['pending_kg'], 0)"
-                hint="Saldo pendiente por vaciar"
-            />
+            @if ($isModelTab)
+                <x-ui.kpi
+                    label="Modelos pendientes"
+                    icon="kpi.pieces"
+                    :value="Format::number($kpis['pending_pieces'])"
+                    hint="Piezas de modelo por liberar"
+                />
+            @else
+                <x-ui.kpi
+                    label="Kilos por fundir"
+                    icon="kpi.pending_kg"
+                    :value="Format::kg($kpis['pending_kg'], 0)"
+                    hint="Saldo pendiente por vaciar"
+                />
+            @endif
             <x-ui.kpi
                 label="Sin programar"
                 icon="kpi.unscheduled"
@@ -49,18 +94,29 @@
                 hint="Falta asignar semana ISO"
             />
             <x-ui.kpi
-                label="Modelos faltantes"
+                label="Sin liberar por Calidad"
                 icon="kpi.missing_models"
                 :value="Format::number($kpis['missing_models'])"
-                hint="Bloqueados hasta recibir modelo"
+                hint="Pendientes en flujo de modelos"
             />
         </section>
 
         {{-- Filtros en vivo con chips rápidos --}}
         @include('livewire.planning.partials.backlog-filters')
 
-        {{-- Tabla responsiva + tarjetas móviles --}}
-        @include('livewire.planning.partials.backlog-table')
+        {{-- Tablas separadas por empresa: SS Metal Foundry y Steel Fused Solutions --}}
+        <div class="space-y-6">
+            @foreach ($companyTables as $tableBlock)
+                @include('livewire.planning.partials.backlog-company-table', [
+                    'company' => $tableBlock['company'],
+                    'orders' => $tableBlock['orders'],
+                    'companyCount' => $tableBlock['count'],
+                    'companyPendingKg' => $tableBlock['pending_kg'],
+                    'companyPendingPieces' => $tableBlock['pending_pieces'],
+                    'isModelTab' => $isModelTab,
+                ])
+            @endforeach
+        </div>
     </x-ui.page>
 
     @if ($checklistOrderId)

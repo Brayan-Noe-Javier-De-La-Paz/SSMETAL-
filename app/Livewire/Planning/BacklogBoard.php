@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Planning;
 
+use App\Models\Attachment;
 use App\Models\Company;
 use App\Models\Material;
 use App\Models\MeltItem;
@@ -14,6 +15,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
@@ -27,14 +29,14 @@ class BacklogBoard extends Component
 {
     use WithPagination;
 
+    #[Url(as: 'tipo', except: 'fundicion')]
+    public string $backlogType = 'fundicion';
+
     #[Url(as: 'q', except: '')]
     public string $search = '';
 
     #[Url(as: 'empresa_id', except: '')]
     public string $companyId = '';
-
-    #[Url(as: 'tipo_pedido', except: '')]
-    public string $orderType = '';
 
     #[Url(as: 'material_id', except: '')]
     public string $materialId = '';
@@ -65,6 +67,9 @@ class BacklogBoard extends Component
     public function mount(): void
     {
         abort_unless($this->currentUser()?->activo, 403);
+        if (! in_array($this->backlogType, ['fundicion', 'modelo'], true)) {
+            $this->backlogType = 'fundicion';
+        }
     }
 
     public function updated(string $property): void
@@ -73,7 +78,18 @@ class BacklogBoard extends Component
             return;
         }
 
-        $this->resetPage();
+        $this->resetAllPages();
+    }
+
+    public function setBacklogType(string $type): void
+    {
+        abort_unless($this->currentUser()?->activo, 403);
+        if (! in_array($type, ['fundicion', 'modelo'], true)) {
+            return;
+        }
+
+        $this->backlogType = $type;
+        $this->resetAllPages();
     }
 
     public function setQuickView(string $view): void
@@ -81,13 +97,13 @@ class BacklogBoard extends Component
         abort_unless($this->currentUser()?->activo, 403);
         $allowed = ['', 'ready_ot', 'unscheduled', 'missing_model', 'urgent'];
         $this->quickView = in_array($view, $allowed, true) ? $view : '';
-        $this->resetPage();
+        $this->resetAllPages();
     }
 
     public function clearFilters(): void
     {
-        $this->reset(['search', 'companyId', 'orderType', 'materialId', 'statusId', 'assignment', 'from', 'to', 'entryFlow', 'quickView']);
-        $this->resetPage();
+        $this->reset(['search', 'companyId', 'materialId', 'statusId', 'assignment', 'from', 'to', 'entryFlow', 'quickView']);
+        $this->resetAllPages();
     }
 
     public function openChecklist(int $orderId): void
@@ -112,7 +128,14 @@ class BacklogBoard extends Component
         abort_unless($user && $user->canManage(), 403);
 
         $date = $this->weekDateByOrder[$orderId] ?? null;
-        $service->assignWeek($orderId, $date, $user);
+        try {
+            $service->assignWeek($orderId, $date, $user);
+        } catch (ValidationException $e) {
+            $this->dispatch('toast', type: 'warn', message: $e->validator->errors()->first());
+
+            return;
+        }
+
         $this->dispatch('toast', type: 'success', message: 'Programación semanal actualizada.');
     }
 
@@ -126,41 +149,82 @@ class BacklogBoard extends Component
         $kpis = [
             'count' => (clone $query)->count(),
             'pending_kg' => (float) (clone $query)->sum('peso_por_fundir_kg'),
+            'pending_pieces' => (int) (clone $query)->sum('cantidad_pendiente'),
             'unassigned' => (clone $query)->whereNull('inicio_programacion')->count(),
-            'missing_models' => (clone $query)->where('tipo_pedido', 'fundicion')->where('modelo_recibido', false)->count(),
+            'missing_models' => (clone $query)->where('modelo_recibido', false)->count(),
         ];
 
-        $orders = (clone $query)
-            ->with([
-                'purchaseOrder.company:id,codigo,nombre',
-                'purchaseOrder.client:id,nombre',
-                'product:id,codigo_interno,nombre',
-                'material:id,nombre',
-                'castingLevel:id,nivel,nombre',
-                'processStatus:id,codigo,nombre',
-                'warehouseModel:id,codigo_interno,zona,estante,repisa',
-                'workOrders:id,pedido_id,codigo,estado,avance',
-            ])
-            ->orderByRaw('inicio_programacion IS NOT NULL')
-            ->orderBy('inicio_programacion')
-            ->orderByDesc('id')
-            ->paginate(25);
+        $companiesAll = Company::query()
+            ->orderByRaw("CASE WHEN codigo = 'SSMF' THEN 0 WHEN codigo = 'SFS' THEN 1 ELSE 2 END")
+            ->orderBy('codigo')
+            ->get();
 
-        foreach ($orders as $order) {
-            $this->weekDateByOrder[$order->id] ??= $order->inicio_programacion?->format('Y-m-d') ?? '';
+        $visibleCompanies = is_numeric($this->companyId)
+            ? $companiesAll->where('id', (int) $this->companyId)->values()
+            : $companiesAll;
+
+        $companyTables = [];
+        $allOrderIds = [];
+
+        foreach ($visibleCompanies as $company) {
+            /** @var Company $company */
+            $companyQuery = (clone $query)->whereHas(
+                'purchaseOrder',
+                fn (Builder $q) => $q->where('empresa_id', $company->id),
+            );
+            $pageName = $this->pageNameFor($company->codigo);
+            $paginator = (clone $companyQuery)
+                ->with([
+                    'purchaseOrder.company:id,codigo,nombre',
+                    'purchaseOrder.client:id,nombre',
+                    'product:id,codigo_interno,nombre',
+                    'material:id,nombre,familia_carga',
+                    'castingLevel:id,nivel,nombre',
+                    'processStatus:id,codigo,nombre',
+                    'warehouseModel:id,codigo_interno,zona,estante,repisa',
+                    'workOrders:id,pedido_id,codigo,estado,avance',
+                    'checklistSteps:id,pedido_id,numero,estado',
+                    'parentOrder:id,codigo',
+                    'carRequests:id,pedido_id,codigo,tipo,estado',
+                ])
+                ->orderByRaw('inicio_programacion IS NOT NULL')
+                ->orderBy('inicio_programacion')
+                ->orderByDesc('id')
+                ->paginate(15, ['*'], $pageName);
+
+            foreach ($paginator as $order) {
+                $this->weekDateByOrder[$order->id] ??= $order->inicio_programacion?->format('Y-m-d') ?? '';
+                $allOrderIds[] = $order->id;
+            }
+
+            $companyTables[] = [
+                'company' => $company,
+                'orders' => $paginator,
+                'count' => (clone $companyQuery)->count(),
+                'pending_kg' => (float) (clone $companyQuery)->sum('peso_por_fundir_kg'),
+                'pending_pieces' => (int) (clone $companyQuery)->sum('cantidad_pendiente'),
+            ];
         }
 
-        $orderIds = $orders->getCollection()->pluck('id')->all();
-        $meltProgressByOrder = $this->meltProgressForOrders($orderIds);
+        $attachmentsByOrder = $allOrderIds === []
+            ? collect()
+            : Attachment::query()
+                ->where('entidad_tipo', Order::class)
+                ->whereIn('entidad_id', $allOrderIds)
+                ->orderByDesc('creado_en')
+                ->get()
+                ->groupBy('entidad_id');
 
         return view('livewire.planning.backlog-board', [
-            'orders' => $orders,
+            'companyTables' => $companyTables,
+            'attachmentsByOrder' => $attachmentsByOrder,
             'kpis' => $kpis,
-            'meltProgressByOrder' => $meltProgressByOrder,
-            'companies' => Company::query()->orderBy('codigo')->pluck('nombre', 'id')->all(),
+            'castingCount' => Order::query()->where('tipo_pedido', 'fundicion')->count(),
+            'modelCount' => Order::query()->where('tipo_pedido', 'modelo')->count(),
+            'meltProgressByOrder' => $this->meltProgressForOrders($allOrderIds),
+            'companies' => $companiesAll->pluck('nombre', 'id')->all(),
             'materials' => Material::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
             'statuses' => ProcessStatus::query()->orderBy('posicion')->pluck('nombre', 'id')->all(),
-            'orderTypes' => Labels::options('order_type'),
             'entryFlows' => Labels::options('entry_flow'),
             'canManage' => $user->canManage(),
             'canOperate' => $user->canOperate(),
@@ -172,7 +236,7 @@ class BacklogBoard extends Component
 
     private function filteredQuery(): Builder
     {
-        $query = Order::query();
+        $query = Order::query()->where('tipo_pedido', $this->backlogType);
 
         if ($this->quickView === 'ready_ot') {
             $query->where('cantidad_pendiente', '>', 0)
@@ -181,16 +245,13 @@ class BacklogBoard extends Component
         } elseif ($this->quickView === 'unscheduled') {
             $query->whereNull('inicio_programacion');
         } elseif ($this->quickView === 'missing_model') {
-            $query->where('tipo_pedido', 'fundicion')->where('modelo_recibido', false);
+            $query->where('modelo_recibido', false);
         } elseif ($this->quickView === 'urgent') {
             $limit = today()->addDays(7)->toDateString();
             $query->where('cantidad_pendiente', '>', 0)
                 ->whereHas('purchaseOrder', fn (Builder $q) => $q->whereDate('fecha_compromiso', '<=', $limit));
         }
 
-        if ($this->orderType !== '') {
-            $query->where('tipo_pedido', $this->orderType);
-        }
         if ($this->entryFlow !== '') {
             $query->where('flujo_entrada', $this->entryFlow);
         }
@@ -268,17 +329,18 @@ class BacklogBoard extends Component
     private function quickViewCounts(): array
     {
         $limit = today()->addDays(7)->toDateString();
+        $base = fn (): Builder => Order::query()->where('tipo_pedido', $this->backlogType);
 
         return [
-            'all' => Order::query()->count(),
-            'ready_ot' => Order::query()
+            'all' => $base()->count(),
+            'ready_ot' => $base()
                 ->where('cantidad_pendiente', '>', 0)
                 ->where(fn (Builder $q) => $q->where('tipo_pedido', 'modelo')->orWhere('modelo_recibido', true))
                 ->whereDoesntHave('workOrders', fn (Builder $q) => $q->where('estado', 'en_proceso'))
                 ->count(),
-            'unscheduled' => Order::query()->whereNull('inicio_programacion')->count(),
-            'missing_model' => Order::query()->where('tipo_pedido', 'fundicion')->where('modelo_recibido', false)->count(),
-            'urgent' => Order::query()
+            'unscheduled' => $base()->whereNull('inicio_programacion')->count(),
+            'missing_model' => $base()->where('modelo_recibido', false)->count(),
+            'urgent' => $base()
                 ->where('cantidad_pendiente', '>', 0)
                 ->whereHas('purchaseOrder', fn (Builder $q) => $q->whereDate('fecha_compromiso', '<=', $limit))
                 ->count(),
@@ -288,7 +350,6 @@ class BacklogBoard extends Component
     private function advancedFilterCount(): int
     {
         return count(array_filter([
-            $this->orderType,
             $this->entryFlow,
             $this->materialId,
             $this->statusId,
@@ -304,6 +365,20 @@ class BacklogBoard extends Component
             || $this->companyId !== ''
             || $this->quickView !== ''
             || $this->advancedFilterCount() > 0;
+    }
+
+    private function pageNameFor(string $companyCode): string
+    {
+        $slug = strtolower((string) preg_replace('/[^a-z0-9]/i', '', $companyCode));
+
+        return ($slug ?: 'company').'Page';
+    }
+
+    private function resetAllPages(): void
+    {
+        foreach (Company::query()->pluck('codigo') as $code) {
+            $this->resetPage($this->pageNameFor((string) $code));
+        }
     }
 
     private function currentUser(): ?User

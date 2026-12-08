@@ -28,6 +28,9 @@ class MeltingPlanner extends Component
     #[Url(as: 'material', except: '')]
     public string $filterMaterialId = '';
 
+    #[Url(as: 'carga', except: '')]
+    public string $loadFamily = '';
+
     #[Url(as: 'vista', except: 'agenda')]
     public string $activeView = 'agenda';
 
@@ -81,6 +84,12 @@ class MeltingPlanner extends Component
         }
     }
 
+    public function setLoadFamily(string $family): void
+    {
+        abort_unless($this->currentUser()?->activo, 403);
+        $this->loadFamily = in_array($family, ['', 'hierro_gris', 'acero'], true) ? $family : '';
+    }
+
     public function previousWeek(): void
     {
         abort_unless($this->currentUser()?->activo, 403);
@@ -131,15 +140,36 @@ class MeltingPlanner extends Component
             return;
         }
 
-        $order = Order::query()->findOrFail($orderId);
-        if ($this->materialId !== '' && (int) $this->materialId !== (int) $order->material_id) {
-            $this->addError('partidas', 'Solo puedes combinar pedidos del mismo material en una misma fusión.');
+        $order = Order::query()->with('material:id,familia_carga')->findOrFail($orderId);
+        if (! $order->hasCompletedProcessSheet()) {
+            $this->addError('partidas', "El pedido {$order->codigo} requiere Hoja de Proceso aprobada antes de planearse.");
 
             return;
         }
 
+        if ($this->materialId !== '') {
+            $selectedMaterial = Material::query()->find((int) $this->materialId, ['id', 'familia_carga']);
+            $selectedFamily = $selectedMaterial?->familia_carga;
+            $orderFamily = $order->material?->familia_carga;
+
+            if ($selectedFamily !== null && $orderFamily !== null) {
+                if ($selectedFamily !== $orderFamily) {
+                    $this->addError('partidas', 'Planeación separa cargas de Hierro gris y Acero: no se pueden mezclar en una misma fusión.');
+
+                    return;
+                }
+            } elseif ((int) $this->materialId !== (int) $order->material_id) {
+                $this->addError('partidas', 'Solo puedes combinar pedidos del mismo material en una misma fusión.');
+
+                return;
+            }
+        }
+
         $this->resetErrorBag('partidas');
         $this->materialId = (string) $order->material_id;
+        if ($order->material?->familia_carga && $this->loadFamily === '') {
+            $this->loadFamily = $order->material->familia_carga;
+        }
         $this->selectedItems[$orderId] = [
             'pedido_id' => $order->id,
             'piezas' => max(1, (int) $order->cantidad_pendiente),
@@ -216,9 +246,14 @@ class MeltingPlanner extends Component
 
         $filterMat = is_numeric($this->filterMaterialId) ? (int) $this->filterMaterialId : null;
         $builderMat = is_numeric($this->materialId) ? (int) $this->materialId : $filterMat;
+        $family = $this->loadFamily !== '' ? $this->loadFamily : null;
+        if ($family === null && is_numeric($this->materialId)) {
+            $family = Material::query()->whereKey((int) $this->materialId)->value('familia_carga');
+        }
+        $candidateMatFilter = $family !== null ? null : $builderMat;
 
         $furnaces = Furnace::query()->orderBy('nombre')->get();
-        $candidates = $agenda->pendingCandidates($builderMat, $this->candidateSearch);
+        $candidates = $agenda->pendingCandidates($candidateMatFilter, $this->candidateSearch, $family);
         $candidatesById = [];
         foreach ($candidates as $candidate) {
             $candidatesById[$candidate['order_id']] = $candidate;
@@ -228,7 +263,7 @@ class MeltingPlanner extends Component
         $suggestedSlot = $calculator->suggestSlot($this->startTime, $this->endTime, (float) $evaluation['assigned_kg']);
 
         return view('livewire.production.melting-planner', [
-            'agenda' => $agenda->weekGrid($this->monday(), $filterMat),
+            'agenda' => $agenda->weekGrid($this->monday(), $filterMat, $family),
             'materials' => Material::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
             'furnaces' => $furnaces,
             'candidates' => $candidates,

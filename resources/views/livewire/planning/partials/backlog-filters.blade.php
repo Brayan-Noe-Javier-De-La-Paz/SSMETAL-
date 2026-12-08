@@ -6,7 +6,7 @@
         ['key' => '', 'label' => 'Todos', 'count' => $quickCounts['all'] ?? 0, 'visible' => true],
         ['key' => 'ready_ot', 'label' => 'Listos para OT', 'count' => $quickCounts['ready_ot'] ?? 0, 'visible' => Modules::enabled('production_ots')],
         ['key' => 'unscheduled', 'label' => 'Sin programar', 'count' => $quickCounts['unscheduled'] ?? 0, 'visible' => true],
-        ['key' => 'missing_model', 'label' => 'Sin modelo', 'count' => $quickCounts['missing_model'] ?? 0, 'visible' => true],
+        ['key' => 'missing_model', 'label' => 'Sin liberar', 'count' => $quickCounts['missing_model'] ?? 0, 'visible' => true],
         ['key' => 'urgent', 'label' => 'Urgentes (≤ 7d)', 'count' => $quickCounts['urgent'] ?? 0, 'visible' => true],
     ], fn (array $chip): bool => $chip['visible']));
 @endphp
@@ -35,7 +35,7 @@
                 name="search"
                 label="Buscar folio, producto, cliente u OC"
                 wire:model.live.debounce.350ms="search"
-                placeholder="Ej. SSMF-PF, cliente o pieza…"
+                placeholder="Ej. SSMF-PF, OCI, cliente o pieza…"
             />
         </div>
         <div class="md:col-span-3">
@@ -58,14 +58,13 @@
     <details @if ($advancedFilterCount > 0) open @endif class="pt-1 border-t border-white/10">
         <summary class="text-meta font-semibold text-ember-400 cursor-pointer select-none inline-flex items-center gap-1.5 pt-2">
             <x-ui.icon name="action.filter" size="sm" />
-            <span>Más filtros (tipo, flujo, material, proceso, fechas)</span>
+            <span>Más filtros (flujo, material, proceso, fechas)</span>
             @if ($advancedFilterCount > 0)
                 <x-ui.badge variant="ember">{{ $advancedFilterCount }}</x-ui.badge>
             @endif
         </summary>
 
         <div class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] mt-3 items-end">
-            <x-ui.field name="orderType" label="Tipo de pedido" :options="$orderTypes" wire:model.live="orderType" />
             <x-ui.field name="entryFlow" label="Flujo de entrada" :options="$entryFlows" wire:model.live="entryFlow" />
             <x-ui.field name="materialId" label="Material" :options="$materials" wire:model.live="materialId" />
             <x-ui.field name="statusId" label="Proceso" :options="$statuses" wire:model.live="statusId" />

@@ -248,10 +248,13 @@ class MeltPlannerService
     private function lockAndValidateOrders(array $items, ?int $expectedMaterialId): array
     {
         $orderIds = array_map(fn (array $row): int => (int) $row['pedido_id'], $items);
-        $rows = Order::query()->whereIn('id', $orderIds)->lockForUpdate()->get();
+        $rows = Order::query()->with('material:id,nombre,familia_carga')->whereIn('id', $orderIds)->lockForUpdate()->get();
 
         $orders = [];
         $materialId = $expectedMaterialId;
+        $loadFamily = $expectedMaterialId !== null
+            ? ($rows->firstWhere('material_id', $expectedMaterialId)?->material?->familia_carga)
+            : null;
 
         foreach ($rows as $order) {
             /** @var Order $order */
@@ -261,7 +264,24 @@ class MeltPlannerService
                 ]);
             }
 
-            if ($materialId === null) {
+            if (! $order->hasCompletedProcessSheet()) {
+                throw ValidationException::withMessages([
+                    'partidas' => "El pedido {$order->codigo} requiere Hoja de Proceso aprobada antes de planearse.",
+                ]);
+            }
+
+            $orderFamily = $order->material?->familia_carga;
+            if ($loadFamily === null && $orderFamily !== null) {
+                $loadFamily = $orderFamily;
+            }
+
+            if ($loadFamily !== null && $orderFamily !== null) {
+                if ($orderFamily !== $loadFamily) {
+                    throw ValidationException::withMessages([
+                        'partidas' => 'Planeación separa cargas de Hierro gris y Acero: no se pueden mezclar en una misma fusión.',
+                    ]);
+                }
+            } elseif ($materialId === null) {
                 $materialId = (int) $order->material_id;
             } elseif ((int) $order->material_id !== $materialId) {
                 throw ValidationException::withMessages([

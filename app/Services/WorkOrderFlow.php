@@ -40,6 +40,9 @@ class WorkOrderFlow
                 if (! $order->modelo_recibido) {
                     $this->fail('El modelo no está disponible; actualiza el pedido antes de fundir.');
                 }
+                if (! $order->hasCompletedProcessSheet()) {
+                    $this->fail('El pedido requiere Hoja de Proceso aprobada por Ingeniería antes de levantar OT de fundición.');
+                }
                 if (! empty($data['horno_id'])) {
                     $furnace = Furnace::lockForUpdate()->findOrFail($data['horno_id']);
                     if ($furnace->estado !== 'disponible' || $furnace->activeWorkOrder()->exists()) {

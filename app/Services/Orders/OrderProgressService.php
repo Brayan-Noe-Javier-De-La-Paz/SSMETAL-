@@ -58,6 +58,15 @@ class OrderProgressService
             }
 
             $schedule = $this->isoWeekFields($data['fecha_semana'] ?? null);
+            $newStart = $schedule['inicio_programacion'];
+            $oldStart = $order->inicio_programacion?->toDateString();
+
+            if ($newStart !== null && $newStart !== $oldStart && $order->tipo_pedido === 'fundicion' && ! $order->hasCompletedProcessSheet()) {
+                throw ValidationException::withMessages([
+                    'fecha_semana' => 'No se puede planear este pedido hasta que Ingeniería complete la Hoja de Proceso.',
+                ]);
+            }
+
             $notes = isset($data['observaciones']) ? trim((string) $data['observaciones']) : '';
 
             $updates = [

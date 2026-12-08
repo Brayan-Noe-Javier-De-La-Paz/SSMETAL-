@@ -23,20 +23,21 @@ class WeeklyAgendaQuery
     private const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
     /** @return array<string, mixed> */
-    public function weekGrid(CarbonImmutable $monday, ?int $materialId = null): array
+    public function weekGrid(CarbonImmutable $monday, ?int $materialId = null, ?string $loadFamily = null): array
     {
         $start = $monday->startOfWeek();
         $end = $start->addDays(6);
 
         $melts = Melt::query()
             ->with([
-                'material:id,nombre',
+                'material:id,nombre,familia_carga',
                 'furnaces:id,nombre,capacidad_kg',
                 'items.order:id,codigo,producto_id',
                 'items.order.product:id,nombre',
             ])
             ->whereBetween('fecha', [$start->toDateString(), $end->toDateString()])
             ->when($materialId, fn ($q) => $q->where('material_id', $materialId))
+            ->when($loadFamily, fn ($q) => $q->whereHas('material', fn ($m) => $m->where('familia_carga', $loadFamily)))
             ->orderBy('fecha')
             ->orderBy('hora_inicio')
             ->get();
@@ -112,7 +113,7 @@ class WeeklyAgendaQuery
     }
 
     /** @return array<int, array<string, mixed>> */
-    public function pendingCandidates(?int $materialId = null, string $search = ''): array
+    public function pendingCandidates(?int $materialId = null, string $search = '', ?string $loadFamily = null): array
     {
         $like = trim($search) !== '' ? '%'.trim($search).'%' : null;
 
@@ -121,12 +122,17 @@ class WeeklyAgendaQuery
                 'purchaseOrder.company:id,codigo',
                 'purchaseOrder.client:id,nombre',
                 'product:id,nombre',
-                'material:id,nombre',
+                'material:id,nombre,familia_carga',
             ])
             ->where('tipo_pedido', 'fundicion')
             ->where('peso_por_fundir_kg', '>', 0)
             ->where('cantidad_pendiente', '>', 0)
+            ->where(function ($q): void {
+                $q->whereNotNull('hoja_proceso_generada_en')
+                    ->orWhereHas('checklistSteps', fn ($s) => $s->where('numero', 5)->where('estado', 'completado'));
+            })
             ->when($materialId, fn ($q) => $q->where('material_id', $materialId))
+            ->when($loadFamily, fn ($q) => $q->whereHas('material', fn ($m) => $m->where('familia_carga', $loadFamily)))
             ->when($like, function ($q) use ($like): void {
                 $q->where(function ($sub) use ($like): void {
                     $sub->where('codigo', 'like', $like)
@@ -170,6 +176,7 @@ class WeeklyAgendaQuery
                 'product_name' => $order->product?->nombre ?? Format::EMPTY,
                 'material_id' => (int) $order->material_id,
                 'material_name' => $order->material?->nombre ?? Format::EMPTY,
+                'load_family' => $order->material?->familia_carga,
                 'pending_pieces' => (int) $order->cantidad_pendiente,
                 'committed_pieces' => $committed,
                 'available_pieces' => $availablePieces,
