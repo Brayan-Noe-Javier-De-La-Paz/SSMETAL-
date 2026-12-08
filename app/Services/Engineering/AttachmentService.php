@@ -107,6 +107,74 @@ class AttachmentService
         }, 3);
     }
 
+    public function storeBinary(
+        string $contents,
+        string $originalName,
+        string $extension,
+        string $mimeType,
+        string $entityType,
+        int $entityId,
+        string $category,
+        User $user,
+        ?string $notes = null,
+    ): Attachment {
+        abort_unless($user->activo, 403);
+
+        $ext = strtolower($extension);
+        $slug = $entityType === Order::class ? 'pedidos' : 'modelos';
+        $filename = Str::uuid()->toString().'.'.$ext;
+        $storedPath = "documentos/{$slug}/{$entityId}/{$filename}";
+
+        $written = Storage::disk('local')->put($storedPath, $contents);
+        if (! $written) {
+            throw ValidationException::withMessages([
+                'archivo' => 'No se pudo almacenar el documento generado en el servidor.',
+            ]);
+        }
+
+        $size = strlen($contents);
+
+        return DB::transaction(function () use (
+            $entityType,
+            $entityId,
+            $user,
+            $category,
+            $originalName,
+            $storedPath,
+            $ext,
+            $mimeType,
+            $size,
+            $notes,
+        ): Attachment {
+            $attachment = Attachment::create([
+                'entidad_tipo' => $entityType,
+                'entidad_id' => $entityId,
+                'subido_por' => $user->id,
+                'categoria' => $category,
+                'nombre_original' => $originalName,
+                'ruta_storage' => $storedPath,
+                'extension' => $ext,
+                'mime_type' => $mimeType,
+                'tamano_bytes' => $size,
+                'notas' => $notes ? trim($notes) : null,
+            ]);
+
+            AuditLog::create([
+                'usuario_id' => $user->id,
+                'accion' => 'documento.generado',
+                'entidad' => 'archivos_adjuntos',
+                'entidad_id' => $attachment->id,
+                'detalles' => [
+                    'archivo' => $attachment->nombre_original,
+                    'extension' => $ext,
+                    'categoria' => $category,
+                ],
+            ]);
+
+            return $attachment;
+        }, 3);
+    }
+
     public function delete(Attachment $attachment, User $user): void
     {
         abort_unless($user->canValidateEngineering() || $user->canManageUsers(), 403);

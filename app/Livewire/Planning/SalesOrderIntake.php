@@ -9,7 +9,6 @@ use App\Models\Material;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\User;
-use App\Models\WarehouseModel;
 use App\Services\Engineering\AttachmentService;
 use App\Services\Planning\OrderIntakeService;
 use App\Services\Planning\OrderIntakeValidator;
@@ -62,18 +61,6 @@ class SalesOrderIntake extends Component
 
     public string $acreditacion_visual_notas = '';
 
-    public bool $confirmar_sin_evidencia = false;
-
-    public string $motivo_excepcion_evidencia = '';
-
-    public string $modelSearch = '';
-
-    public int $modelLimit = 10;
-
-    public bool $onlyClientModels = false;
-
-    public string $modelo_almacen_id = '';
-
     public string $cotizacion_modelo = '';
 
     // 4. Datos de la partida
@@ -89,11 +76,11 @@ class SalesOrderIntake extends Component
 
     public ?bool $requiere_maquinado = null;
 
-    public string $fecha_semana = '';
-
     public string $observaciones = '';
 
     public ?string $createdOrderCode = null;
+
+    public ?int $createdOrderId = null;
 
     public ?int $lastPurchaseOrderId = null;
 
@@ -125,10 +112,6 @@ class SalesOrderIntake extends Component
             $this->flujo_entrada = 'sin_modelo';
             $this->nivel_fundicion_id = '';
             $this->requiere_maquinado = null;
-            $this->modelo_almacen_id = '';
-            $this->modelSearch = '';
-            $this->modelLimit = 10;
-            $this->onlyClientModels = false;
             $this->dibujo_cliente_archivo = null;
         }
 
@@ -140,7 +123,7 @@ class SalesOrderIntake extends Component
             }
         }
 
-        $this->resetErrorBag(['tipo_pedido', 'flujo_entrada', 'requiere_maquinado', 'peso_unitario_kg', 'evidencia', 'motivo_excepcion_evidencia']);
+        $this->resetErrorBag(['tipo_pedido', 'flujo_entrada', 'requiere_maquinado', 'peso_unitario_kg']);
     }
 
     public function selectMachining(bool $requires): void
@@ -155,39 +138,8 @@ class SalesOrderIntake extends Component
         $this->reset([
             'evidencia_archivo',
             'dibujo_cliente_archivo',
-            'confirmar_sin_evidencia',
-            'motivo_excepcion_evidencia',
-            'modelo_almacen_id',
-            'modelSearch',
         ]);
-        $this->modelLimit = 10;
-        $this->onlyClientModels = false;
-        $this->resetErrorBag(['evidencia', 'motivo_excepcion_evidencia', 'evidencia_archivo', 'dibujo_cliente_archivo']);
-    }
-
-    public function updatedModelSearch(): void
-    {
-        $this->modelLimit = 10;
-    }
-
-    public function toggleOnlyClientModels(): void
-    {
-        abort_unless($this->currentUser()?->canManage(), 403);
-        $this->onlyClientModels = ! $this->onlyClientModels;
-        $this->modelLimit = 10;
-    }
-
-    public function loadMoreModels(): void
-    {
-        abort_unless($this->currentUser()?->canManage(), 403);
-        $this->modelLimit = min(200, $this->modelLimit + 10);
-    }
-
-    public function clearModelSearch(): void
-    {
-        abort_unless($this->currentUser()?->canManage(), 403);
-        $this->modelSearch = '';
-        $this->modelLimit = 10;
+        $this->resetErrorBag(['evidencia_archivo', 'dibujo_cliente_archivo']);
     }
 
     #[On('quick-catalog-created')]
@@ -233,24 +185,10 @@ class SalesOrderIntake extends Component
         }
     }
 
-    public function selectWarehouseModel(int $id): void
-    {
-        abort_unless($this->currentUser()?->canManage(), 403);
-        $this->modelo_almacen_id = (string) $id;
-        $this->modelSearch = '';
-        $this->modelLimit = 10;
-    }
-
-    public function clearWarehouseModel(): void
-    {
-        abort_unless($this->currentUser()?->canManage(), 403);
-        $this->modelo_almacen_id = '';
-    }
-
     public function clearEvidenceFile(): void
     {
         $this->evidencia_archivo = null;
-        $this->resetErrorBag(['evidencia_archivo', 'evidencia']);
+        $this->resetErrorBag('evidencia_archivo');
     }
 
     public function clearClientDrawingFile(): void
@@ -300,14 +238,10 @@ class SalesOrderIntake extends Component
                 'cantidad' => $this->cantidad !== '' ? (int) $this->cantidad : null,
                 'peso_unitario_kg' => $this->peso_unitario_kg !== '' ? $this->peso_unitario_kg : null,
                 'requiere_maquinado' => $this->tipo_pedido === 'modelo' ? false : $this->requiere_maquinado,
-                'fecha_semana' => $this->fecha_semana ?: null,
                 'observaciones' => trim($this->observaciones) ?: null,
-                'modelo_almacen_id' => is_numeric($this->modelo_almacen_id) ? (int) $this->modelo_almacen_id : null,
                 'cotizacion_modelo' => trim($this->cotizacion_modelo) ?: null,
                 'medidas_bosquejo' => trim($this->medidas_bosquejo) ?: null,
                 'acreditacion_visual_notas' => trim($this->acreditacion_visual_notas) ?: null,
-                'confirmar_sin_evidencia' => $this->confirmar_sin_evidencia,
-                'motivo_excepcion_evidencia' => trim($this->motivo_excepcion_evidencia) ?: null,
             ], $user, $evidenceFile, $clientDrawingFile);
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
@@ -316,6 +250,7 @@ class SalesOrderIntake extends Component
         }
 
         $this->createdOrderCode = $order->codigo;
+        $this->createdOrderId = $order->id;
         $this->lastPurchaseOrderId = $order->orden_compra_id;
 
         if ($this->poMode === 'nueva') {
@@ -332,16 +267,13 @@ class SalesOrderIntake extends Component
 
         $this->reset([
             'tipo_pedido', 'flujo_entrada', 'evidencia_archivo', 'dibujo_cliente_archivo',
-            'medidas_bosquejo', 'acreditacion_visual_notas', 'motivo_excepcion_evidencia',
+            'medidas_bosquejo', 'acreditacion_visual_notas',
             'cantidad', 'producto_id', 'material_id', 'nivel_fundicion_id', 'peso_unitario_kg',
-            'fecha_semana', 'observaciones', 'modelo_almacen_id', 'modelSearch', 'cotizacion_modelo',
+            'observaciones', 'cotizacion_modelo',
         ]);
-        $this->confirmar_sin_evidencia = false;
         $this->requiere_maquinado = null;
-        $this->modelLimit = 10;
-        $this->onlyClientModels = false;
 
-        $this->dispatch('toast', type: 'success', message: "Pedido {$order->codigo} dado de alta.");
+        $this->dispatch('toast', type: 'success', message: "Pedido {$order->codigo} creado con PDF de OC Interna.");
     }
 
     public function render(): View
@@ -350,6 +282,8 @@ class SalesOrderIntake extends Component
 
         $purchases = PurchaseOrder::query()
             ->with(['company:id,codigo', 'client:id,nombre'])
+            ->whereNotNull('numero_interno')
+            ->where('numero_interno', '!=', '')
             ->orderByDesc('id')
             ->limit(60)
             ->get();
@@ -357,8 +291,8 @@ class SalesOrderIntake extends Component
         $purchaseOptions = [];
         foreach ($purchases as $po) {
             /** @var PurchaseOrder $po */
-            $num = $po->numero_interno ?: ($po->numero_externo ?: "#{$po->id}");
-            $purchaseOptions[$po->id] = ($po->company?->codigo ?? '')." · {$num} — ".($po->client?->nombre ?? '');
+            $ext = $po->numero_externo ? " (Ext: {$po->numero_externo})" : '';
+            $purchaseOptions[$po->id] = ($po->company?->codigo ?? '')." · {$po->numero_interno}{$ext} — ".($po->client?->nombre ?? '');
         }
 
         $materialsQuery = Material::query()->forKind($this->tipo_pedido === 'modelo' ? 'modelo' : 'fundicion');
@@ -369,36 +303,6 @@ class SalesOrderIntake extends Component
 
         $selectedProduct = is_numeric($this->producto_id)
             ? Product::query()->find((int) $this->producto_id, ['id', 'codigo_interno', 'codigo_cliente', 'nombre'])
-            : null;
-
-        $activeClientId = $this->resolveActiveClientId();
-        $modelLike = trim($this->modelSearch) !== '' ? '%'.trim($this->modelSearch).'%' : null;
-        $modelsBase = WarehouseModel::query()
-            ->with(['client:id,nombre', 'product:id,codigo_interno,codigo_cliente,nombre'])
-            ->when($this->onlyClientModels && $activeClientId !== null, fn ($q) => $q->where('cliente_id', $activeClientId))
-            ->when($modelLike, function ($q) use ($modelLike): void {
-                $q->where(function ($sub) use ($modelLike): void {
-                    $sub->where('codigo_interno', 'like', $modelLike)
-                        ->orWhere('nombre', 'like', $modelLike)
-                        ->orWhere('zona', 'like', $modelLike)
-                        ->orWhere('estante', 'like', $modelLike)
-                        ->orWhere('repisa', 'like', $modelLike)
-                        ->orWhereHas('client', fn ($c) => $c->where('nombre', 'like', $modelLike))
-                        ->orWhereHas('product', fn ($p) => $p->where('nombre', 'like', $modelLike)
-                            ->orWhere('codigo_interno', 'like', $modelLike)
-                            ->orWhere('codigo_cliente', 'like', $modelLike));
-                });
-            });
-
-        $warehouseModelsTotal = (clone $modelsBase)->count();
-        $warehouseModels = (clone $modelsBase)
-            ->orderByDesc('actualizado_en')
-            ->orderByDesc('id')
-            ->limit($this->modelLimit)
-            ->get(['id', 'codigo_interno', 'nombre', 'cliente_id', 'producto_id', 'zona', 'estante', 'repisa']);
-
-        $selectedWarehouseModel = is_numeric($this->modelo_almacen_id)
-            ? WarehouseModel::query()->find((int) $this->modelo_almacen_id, ['id', 'codigo_interno', 'nombre', 'zona', 'estante', 'repisa'])
             : null;
 
         $missingFields = app(OrderIntakeValidator::class)->missingRequiredFields([
@@ -412,15 +316,12 @@ class SalesOrderIntake extends Component
             'orden_compra_id' => $this->orden_compra_id,
             'tipo_pedido' => $this->tipo_pedido,
             'flujo_entrada' => $this->flujo_entrada,
-            'medidas_bosquejo' => $this->medidas_bosquejo,
-            'confirmar_sin_evidencia' => $this->confirmar_sin_evidencia,
-            'motivo_excepcion_evidencia' => $this->motivo_excepcion_evidencia,
             'requiere_maquinado' => $this->requiere_maquinado,
             'producto_id' => $this->producto_id,
             'material_id' => $this->material_id,
             'cantidad' => $this->cantidad,
             'peso_unitario_kg' => $this->peso_unitario_kg,
-        ], $this->evidencia_archivo instanceof UploadedFile);
+        ]);
 
         return view('livewire.planning.sales-order-intake', [
             'companies' => Company::query()->orderBy('codigo')->pluck('nombre', 'id')->all(),
@@ -430,27 +331,9 @@ class SalesOrderIntake extends Component
             'selectedProduct' => $selectedProduct,
             'materials' => $materials,
             'levels' => CastingLevel::dropdownOptions(),
-            'warehouseModels' => $warehouseModels,
-            'warehouseModelsTotal' => $warehouseModelsTotal,
-            'hasActiveClient' => $activeClientId !== null,
-            'selectedWarehouseModel' => $selectedWarehouseModel,
             'missingFields' => $missingFields,
             'canSubmit' => $missingFields === [],
         ]);
-    }
-
-    private function resolveActiveClientId(): ?int
-    {
-        if ($this->poMode === 'nueva' && is_numeric($this->po_cliente_id)) {
-            return (int) $this->po_cliente_id;
-        }
-        if ($this->poMode === 'existente' && is_numeric($this->orden_compra_id)) {
-            $id = PurchaseOrder::query()->whereKey((int) $this->orden_compra_id)->value('cliente_id');
-
-            return $id !== null ? (int) $id : null;
-        }
-
-        return null;
     }
 
     /** @param array<int, string> $allowedExtensions */

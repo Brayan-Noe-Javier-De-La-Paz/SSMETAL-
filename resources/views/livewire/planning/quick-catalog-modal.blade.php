@@ -52,6 +52,15 @@
                                 help="Elige Fundición para aleaciones o Modelo para madera, aluminio o resinas."
                                 required
                             />
+                            @if ($material_tipo === 'fundicion')
+                                <x-ui.field
+                                    name="material_familia_carga"
+                                    label="Familia de carga (Planeación)"
+                                    :options="$materialLoadFamilyOptions"
+                                    wire:model.live="material_familia_carga"
+                                    help="Separa cargas de Hierro gris y Acero en Planeación."
+                                />
+                            @endif
                             <x-ui.field
                                 name="material_descripcion"
                                 label="Descripción (opcional)"

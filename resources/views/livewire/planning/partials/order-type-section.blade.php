@@ -24,7 +24,7 @@
                     <span class="h-11 w-11 rounded-xl border border-ember-500/30 bg-ember-500/15 text-ember-400 flex items-center justify-center shrink-0">
                         <x-ui.icon name="state.casting" size="lg" />
                     </span>
-                    <span>Fundición (Piezas)</span>
+                    <span>Fundición de piezas</span>
                 </span>
                 <x-ui.badge variant="info">Ruta completa</x-ui.badge>
             </div>
@@ -45,7 +45,7 @@
                 </span>
                 <x-ui.badge variant="warn">Ruta corta · Cierra en CAL</x-ui.badge>
             </div>
-            <p class="text-meta mt-2">Recorrido corto: plano o medidas → Fabricación de Modelo → Liberación de Calidad (aquí concluye el pedido).</p>
+            <p class="text-meta mt-2">Recorrido corto: plano o medidas → Fabricación de Modelo → Liberación de Calidad, donde concluye el pedido.</p>
         </button>
     </div>
 

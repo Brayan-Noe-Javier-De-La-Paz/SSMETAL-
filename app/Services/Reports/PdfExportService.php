@@ -100,4 +100,19 @@ class PdfExportService
             'attachments' => $attachments,
         ])->setPaper('letter', 'portrait');
     }
+
+    public function internalPurchaseOrder(Order $order): DomPdfDocument
+    {
+        $order->loadMissing([
+            'purchaseOrder.company',
+            'purchaseOrder.client',
+            'product',
+            'material',
+            'castingLevel',
+        ]);
+
+        return Pdf::loadView('pdf.internal-purchase-order', [
+            'order' => $order,
+        ])->setPaper('letter', 'portrait');
+    }
 }

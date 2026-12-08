@@ -2,7 +2,6 @@
 
 namespace App\Services\Planning;
 
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -57,25 +56,10 @@ class OrderIntakeValidator
                 ? ['required', 'boolean']
                 : ['nullable', 'boolean'],
             'observaciones' => ['nullable', 'string', 'max:5000'],
-            'fecha_semana' => ['nullable', 'date'],
-            'modelo_almacen_id' => ['nullable', 'integer', 'exists:modelos_almacen,id'],
-            'nuevo_modelo_codigo' => [
-                'nullable',
-                'string',
-                'max:60',
-                Rule::unique('modelos_almacen', 'codigo_interno'),
-            ],
-            'nuevo_modelo_nombre' => ['nullable', 'required_with:nuevo_modelo_codigo', 'string', 'max:180'],
-            'nuevo_modelo_zona' => ['nullable', 'string', 'max:60'],
-            'nuevo_modelo_estante' => ['nullable', 'string', 'max:40'],
-            'nuevo_modelo_repisa' => ['nullable', 'string', 'max:40'],
             'cotizacion_modelo' => ['nullable', 'string', 'max:500'],
             'medidas_bosquejo' => ['nullable', 'string', 'max:2000'],
             'acreditacion_visual_notas' => ['nullable', 'string', 'max:1000'],
-            'confirmar_sin_evidencia' => ['nullable', 'boolean'],
-            'motivo_excepcion_evidencia' => ['nullable', 'string', 'max:500'],
         ], [
-            'nuevo_modelo_codigo.unique' => 'Ya existe un modelo en almacén con ese código interno.',
             'tipo_pedido.required' => 'Selecciona si el pedido es de Fundición o Solo Fabricación de Modelo.',
             'flujo_entrada.required' => 'Indica si necesitan fabricar el modelo o ya existe uno.',
             'requiere_maquinado.required' => 'Indica si las piezas requerirán maquinado posterior.',
@@ -107,99 +91,60 @@ class OrderIntakeValidator
     public function validatePurchaseData(array $payload, string $prefix = '', bool $requireCommitment = true): array
     {
         $source = $prefix === '' ? $payload : [
-            'empresa_id' => $payload[$prefix . 'empresa_id'] ?? null,
-            'cliente_id' => $payload[$prefix . 'cliente_id'] ?? null,
-            'numero_interno' => $payload[$prefix . 'numero_interno'] ?? null,
-            'numero_externo' => $payload[$prefix . 'numero_externo'] ?? null,
-            'fecha_compra' => $payload[$prefix . 'fecha_compra'] ?? null,
-            'fecha_compromiso' => $payload[$prefix . 'fecha_compromiso'] ?? null,
+            'empresa_id' => $payload[$prefix.'empresa_id'] ?? null,
+            'cliente_id' => $payload[$prefix.'cliente_id'] ?? null,
+            'numero_interno' => $payload[$prefix.'numero_interno'] ?? null,
+            'numero_externo' => $payload[$prefix.'numero_externo'] ?? null,
+            'fecha_compra' => $payload[$prefix.'fecha_compra'] ?? null,
+            'fecha_compromiso' => $payload[$prefix.'fecha_compromiso'] ?? null,
         ];
 
+        $internal = $this->nullableTrim(is_string($source['numero_interno'] ?? null) ? $source['numero_interno'] : null);
+        $external = $this->nullableTrim(is_string($source['numero_externo'] ?? null) ? $source['numero_externo'] : null);
+
         $commitmentRules = [$requireCommitment ? 'required' : 'nullable', 'date'];
-        if (!empty($source['fecha_compra'])) {
-            $commitmentRules[] = 'after_or_equal:' . $prefix . 'fecha_compra';
+        if (! empty($source['fecha_compra'])) {
+            $commitmentRules[] = 'after_or_equal:'.$prefix.'fecha_compra';
         }
 
         $rules = [
-            $prefix . 'empresa_id' => ['required', 'integer', 'exists:empresas,id'],
-            $prefix . 'cliente_id' => ['required', 'integer', 'exists:clientes,id'],
-            $prefix . 'numero_interno' => [
-                'nullable',
+            $prefix.'empresa_id' => ['required', 'integer', 'exists:empresas,id'],
+            $prefix.'cliente_id' => ['required', 'integer', 'exists:clientes,id'],
+            $prefix.'numero_interno' => [
+                'required',
                 'string',
                 'max:120',
-                Rule::unique('ordenes_compra', 'numero_interno')
-                    ->where(fn($q) => $q->where('empresa_id', $source['empresa_id'] ?? null)),
+                Rule::unique('ordenes_compra', 'numero_interno'),
             ],
-            $prefix . 'numero_externo' => ['nullable', 'string', 'max:120'],
-            $prefix . 'fecha_compra' => ['nullable', 'date'],
-            $prefix . 'fecha_compromiso' => $commitmentRules,
+            $prefix.'numero_externo' => ['nullable', 'string', 'max:120'],
+            $prefix.'fecha_compra' => ['nullable', 'date'],
+            $prefix.'fecha_compromiso' => $commitmentRules,
         ];
 
-        $input = $prefix === '' ? $source : [
-            $prefix . 'empresa_id' => $source['empresa_id'],
-            $prefix . 'cliente_id' => $source['cliente_id'],
-            $prefix . 'numero_interno' => $source['numero_interno'],
-            $prefix . 'numero_externo' => $source['numero_externo'],
-            $prefix . 'fecha_compra' => $source['fecha_compra'],
-            $prefix . 'fecha_compromiso' => $source['fecha_compromiso'],
+        $input = [
+            $prefix.'empresa_id' => $source['empresa_id'] ?? null,
+            $prefix.'cliente_id' => $source['cliente_id'] ?? null,
+            $prefix.'numero_interno' => $internal,
+            $prefix.'numero_externo' => $external,
+            $prefix.'fecha_compra' => $source['fecha_compra'] ?? null,
+            $prefix.'fecha_compromiso' => $source['fecha_compromiso'] ?? null,
         ];
 
         $validated = Validator::make($input, $rules, [
-            $prefix . 'numero_interno.unique' => 'Ese número de compra interno ya existe para la empresa seleccionada.',
-            $prefix . 'fecha_compromiso.required' => 'La fecha compromiso es obligatoria para priorizar el Backlog.',
-            $prefix . 'fecha_compromiso.after_or_equal' => 'La fecha de compromiso no puede ser anterior a la compra.',
+            $prefix.'numero_interno.required' => 'La Orden de Compra Interna es obligatoria para subir pedidos al Backlog.',
+            $prefix.'numero_interno.unique' => 'Esa Orden de Compra Interna ya existe en el sistema. No se permiten duplicados.',
+            $prefix.'fecha_compromiso.required' => 'La fecha compromiso es obligatoria para priorizar el Backlog.',
+            $prefix.'fecha_compromiso.after_or_equal' => 'La fecha de compromiso no puede ser anterior a la compra.',
         ])->validate();
 
-        $internal = $this->nullableTrim($validated[$prefix . 'numero_interno'] ?? null);
-        $external = $this->nullableTrim($validated[$prefix . 'numero_externo'] ?? null);
-
-        if ($internal === null && $external === null) {
-            throw ValidationException::withMessages([
-                $prefix . 'numero_interno' => 'Captura al menos el número interno o el externo de compra.',
-                $prefix . 'numero_externo' => 'Captura al menos el número interno o el externo de compra.',
-            ]);
-        }
-
         return [
-            'empresa_id' => (int) $validated[$prefix . 'empresa_id'],
-            'cliente_id' => (int) $validated[$prefix . 'cliente_id'],
+            'empresa_id' => (int) $validated[$prefix.'empresa_id'],
+            'cliente_id' => (int) $validated[$prefix.'cliente_id'],
             'numero_interno' => $internal,
             'numero_externo' => $external,
-            'fecha_compra' => $validated[$prefix . 'fecha_compra'] ?? null,
-            'fecha_compromiso' => $validated[$prefix . 'fecha_compromiso'] ?? null,
+            'fecha_compra' => $validated[$prefix.'fecha_compra'] ?? null,
+            'fecha_compromiso' => $validated[$prefix.'fecha_compromiso'] ?? null,
         ];
-    }
-
-    /** @param array<string, mixed> $data */
-    public function guardEvidenceRule(array $data, string $flow, ?UploadedFile $evidenceFile): ?string
-    {
-        $hasMeasures = $this->nullableTrim($data['medidas_bosquejo'] ?? null) !== null;
-        $hasEvidence = $flow === 'sin_modelo'
-            ? ($evidenceFile !== null || $hasMeasures)
-            : ($evidenceFile !== null);
-
-        if ($hasEvidence) {
-            return null;
-        }
-
-        $confirmedException = !empty($data['confirmar_sin_evidencia']);
-        $exceptionReason = $this->nullableTrim($data['motivo_excepcion_evidencia'] ?? null);
-
-        if (!$confirmedException) {
-            $message = $flow === 'sin_modelo'
-                ? 'Adjunta el dibujo/bosquejo o captura las medidas de la pieza (o marca la excepción justificada).'
-                : 'Adjunta la acreditación visual del modelo del cliente (o marca la excepción justificada).';
-
-            throw ValidationException::withMessages(['evidencia' => $message]);
-        }
-
-        if ($exceptionReason === null || mb_strlen($exceptionReason) < 5) {
-            throw ValidationException::withMessages([
-                'motivo_excepcion_evidencia' => 'Indica un motivo válido (mínimo 5 caracteres) para ingresar el pedido sin archivo ni medidas.',
-            ]);
-        }
-
-        return $exceptionReason;
     }
 
     public function nullableTrim(?string $value): ?string
@@ -218,7 +163,7 @@ class OrderIntakeValidator
      * @param  array<string, mixed>  $state
      * @return array<int, string>
      */
-    public function missingRequiredFields(array $state, bool $hasEvidenceFile): array
+    public function missingRequiredFields(array $state, bool $hasEvidenceFile = false): array
     {
         $missing = $this->missingPurchaseFields($state);
 
@@ -227,7 +172,7 @@ class OrderIntakeValidator
             $missing[] = 'Tipo de pedido';
         }
 
-        foreach ($this->missingModelAndItemFields($state, $kind, $hasEvidenceFile) as $item) {
+        foreach ($this->missingModelAndItemFields($state, $kind) as $item) {
             $missing[] = $item;
         }
 
@@ -251,9 +196,8 @@ class OrderIntakeValidator
         if (! is_numeric($state['po_cliente_id'] ?? null)) {
             $missing[] = 'Cliente';
         }
-        if ($this->nullableTrim($state['po_numero_interno'] ?? null) === null
-            && $this->nullableTrim($state['po_numero_externo'] ?? null) === null) {
-            $missing[] = 'Número de compra (interno o del cliente)';
+        if ($this->nullableTrim($state['po_numero_interno'] ?? null) === null) {
+            $missing[] = 'Orden de compra interna';
         }
 
         $buyDate = $this->nullableTrim($state['po_fecha_compra'] ?? null);
@@ -271,31 +215,13 @@ class OrderIntakeValidator
      * @param  array<string, mixed>  $state
      * @return array<int, string>
      */
-    private function missingModelAndItemFields(array $state, string $kind, bool $hasEvidenceFile): array
+    private function missingModelAndItemFields(array $state, string $kind): array
     {
         $missing = [];
         $flow = (string) ($state['flujo_entrada'] ?? '');
 
         if ($kind === 'fundicion' && ! in_array($flow, ['sin_modelo', 'con_modelo'], true)) {
             $missing[] = 'Si requiere fabricar modelo';
-        }
-
-        $effectiveFlow = $kind === 'modelo' ? 'sin_modelo' : $flow;
-        if (in_array($effectiveFlow, ['sin_modelo', 'con_modelo'], true)) {
-            $hasMeasures = $this->nullableTrim($state['medidas_bosquejo'] ?? null) !== null;
-            $hasEvidence = $effectiveFlow === 'sin_modelo' ? ($hasEvidenceFile || $hasMeasures) : $hasEvidenceFile;
-            $exceptionReason = $this->nullableTrim($state['motivo_excepcion_evidencia'] ?? null);
-            $hasValidException = ! empty($state['confirmar_sin_evidencia'])
-                && $exceptionReason !== null
-                && mb_strlen($exceptionReason) >= 5;
-
-            if (! $hasEvidence && ! $hasValidException) {
-                $missing[] = ! empty($state['confirmar_sin_evidencia'])
-                    ? 'Motivo para continuar sin archivo (mín. 5 caracteres)'
-                    : ($effectiveFlow === 'sin_modelo'
-                        ? 'Plano o medidas (o marcar continuar sin plano)'
-                        : 'Foto del modelo físico (o marcar continuar sin foto)');
-            }
         }
 
         if ($kind === 'fundicion' && ($state['requiere_maquinado'] ?? null) === null) {
@@ -321,4 +247,3 @@ class OrderIntakeValidator
         return $missing;
     }
 }
-

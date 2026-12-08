@@ -90,6 +90,21 @@ class ExportController extends Controller
         return $pdf->processSheet($order)->download("hoja_proceso_{$order->codigo}.pdf");
     }
 
+    public function internalPurchaseOrderPdf(Request $request, Order $order, PdfExportService $pdf): Response
+    {
+        abort_unless($request->user()?->activo, 403);
+
+        $order->loadMissing('purchaseOrder');
+        $rawPo = $order->purchaseOrder?->numero_interno ?: $order->codigo;
+        $safePo = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $rawPo) ?: $order->codigo;
+        $filename = "OC_Interna_{$safePo}_{$order->codigo}.pdf";
+        $document = $pdf->internalPurchaseOrder($order);
+
+        return $request->boolean('descargar')
+            ? $document->download($filename)
+            : $document->stream($filename);
+    }
+
     private function parseMonday(mixed $raw): CarbonImmutable
     {
         if (is_string($raw) && $raw !== '' && strtotime($raw)) {

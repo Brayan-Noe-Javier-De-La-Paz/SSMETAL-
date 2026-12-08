@@ -10,7 +10,7 @@
             </span>
             <div>
                 <div class="text-section text-ember-400">1. Datos de la orden de compra</div>
-                <p class="text-meta">Registra una orden de compra nueva o selecciona una existente para asociar este pedido.</p>
+                <p class="text-meta">Nada sube al Backlog sin Orden de Compra Interna. Al guardar se genera el PDF de respaldo con su nivel de fundición.</p>
             </div>
         </div>
 
@@ -52,18 +52,19 @@
             </div>
             <x-ui.field
                 name="po_numero_interno"
-                label="Número de compra interno"
+                label="Orden de Compra Interna"
                 wire:model.live.debounce.250ms="po_numero_interno"
                 placeholder="Ej. OCI-2026-100"
-                help="Folio interno de la planta (ej. OCI-2026-100)"
+                help="Obligatoria y única en todo el sistema; no se permiten duplicados."
                 autocomplete="off"
+                required
             />
             <x-ui.field
                 name="po_numero_externo"
-                label="Número de compra exterior (Cliente)"
+                label="OC Externa del cliente"
                 wire:model.live.debounce.250ms="po_numero_externo"
                 placeholder="Ej. PO-45009"
-                help="Número de orden de compra que proporciona el cliente (ej. PO-45009)"
+                help="Opcional. Folio que envía el cliente; puede repetirse entre distintos clientes."
                 autocomplete="off"
             />
             <x-ui.field
@@ -86,7 +87,7 @@
         </div>
         <p class="text-meta flex items-center gap-2">
             <x-ui.icon name="field.date" size="md" class="text-ember-400 shrink-0" />
-            <span>Captura al menos uno de los dos números de compra (interno o del cliente). La fecha compromiso define el orden de atención en el Backlog.</span>
+            <span>Orden de Compra Interna obligatoria y única en el sistema. La OC Externa del cliente es opcional y puede repetirse.</span>
         </p>
     @else
         <div class="grid gap-3 sm:grid-cols-2">

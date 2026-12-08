@@ -37,7 +37,16 @@ class CatalogController extends Controller
                     'condiciones_pago' => 'Condiciones de pago',
                 ],
             ],
-            'materiales' => [Material::class, 'Materiales', ['nombre' => 'Nombre', 'tipo' => 'Tipo', 'descripcion' => 'Descripción']],
+            'materiales' => [
+                Material::class,
+                'Materiales',
+                [
+                    'nombre' => 'Nombre',
+                    'tipo' => 'Tipo',
+                    'familia_carga' => 'Carga (Planeación)',
+                    'descripcion' => 'Descripción',
+                ],
+            ],
             'productos' => [
                 Product::class,
                 'Productos',
@@ -98,6 +107,7 @@ class CatalogController extends Controller
                 'clientes' => Client::orderBy('nombre')->get(),
                 'materiales' => Material::orderBy('nombre')->get(),
                 'materialKindOptions' => Labels::options('material_kind'),
+                'materialLoadFamilyOptions' => Labels::options('material_load_family'),
                 'furnaceStatusOptions' => Labels::options('furnace_status'),
                 'counts' => [
                     'clientes' => Client::count(),
@@ -134,6 +144,7 @@ class CatalogController extends Controller
             'materiales' => [
                 'nombre' => ['required', 'string', 'max:255', Rule::unique('materiales')->ignore($id)],
                 'tipo' => ['nullable', Rule::in(['fundicion', 'modelo'])],
+                'familia_carga' => ['nullable', Rule::in(['hierro_gris', 'acero'])],
                 'descripcion' => 'nullable|string|max:3000',
             ],
             'productos' => [
@@ -162,13 +173,12 @@ class CatalogController extends Controller
                 'empresa_id' => 'required|exists:empresas,id',
                 'cliente_id' => 'required|exists:clientes,id',
                 'numero_interno' => [
-                    'nullable',
-                    'required_without:numero_externo',
+                    'required',
                     'string',
-                    'max:255',
-                    Rule::unique('ordenes_compra')->where('empresa_id', $r->empresa_id)->ignore($id),
+                    'max:120',
+                    Rule::unique('ordenes_compra', 'numero_interno')->ignore($id),
                 ],
-                'numero_externo' => 'nullable|required_without:numero_interno|string|max:255',
+                'numero_externo' => 'nullable|string|max:120',
                 'fecha_compra' => 'nullable|date',
                 'fecha_compromiso' => ['nullable', 'date', Rule::when($r->filled('fecha_compra'), 'after_or_equal:fecha_compra')],
             ],
@@ -184,6 +194,9 @@ class CatalogController extends Controller
         }
         if ($catalog === 'materiales') {
             $data['tipo'] = $data['tipo'] ?: 'fundicion';
+            $data['familia_carga'] = $data['tipo'] === 'modelo'
+                ? null
+                : ($data['familia_carga'] ?? null ?: null);
         }
         if ($catalog === 'levels') {
             $nivelNum = (int) $data['nivel'];

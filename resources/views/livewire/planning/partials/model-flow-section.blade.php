@@ -3,7 +3,6 @@
 
     $isModelOnly = $tipo_pedido === 'modelo';
     $effectiveFlow = $isModelOnly ? 'sin_modelo' : $flujo_entrada;
-    $showExceptionBox = $confirmar_sin_evidencia || $errors->has('evidencia') || $errors->has('motivo_excepcion_evidencia');
 @endphp
 
 <div class="space-y-4">
@@ -25,7 +24,7 @@
                 </span>
                 <div>
                     <div class="text-section text-ember-400">3. ¿Necesitan fabricar el modelo? <span aria-hidden="true">*</span></div>
-                    <p class="text-meta">Indica si se debe fabricar un modelo nuevo o si ya existe un modelo físico en almacén o del cliente.</p>
+                    <p class="text-meta">Indica si se debe fabricar un modelo nuevo o si el cliente entrega el modelo físico.</p>
                 </div>
             </div>
 
@@ -42,9 +41,9 @@
                             </span>
                             <span>Sí · Necesitan fabricar el modelo</span>
                         </span>
-                        <x-ui.badge variant="warn">Plano o medidas</x-ui.badge>
+                        <x-ui.badge variant="warn">Dibujo obligatorio en flujo</x-ui.badge>
                     </div>
-                    <p class="text-meta mt-2">Pide plano o medidas → se envía a Fabricación de Modelo → pasa a Liberación de Calidad → Hoja de Proceso.</p>
+                    <p class="text-meta mt-2">Flujo secuencial: Dibujo o levantamiento en Ingeniería → Fabricación de modelo → Control de calidad → Hoja de Proceso.</p>
                 </button>
 
                 <button
@@ -57,11 +56,11 @@
                             <span class="h-11 w-11 rounded-xl border border-ok/35 bg-ok/15 text-ok flex items-center justify-center shrink-0">
                                 <x-ui.icon name="action.view" size="lg" />
                             </span>
-                            <span>No · Ya existe modelo</span>
+                            <span>No · El cliente entrega el modelo</span>
                         </span>
-                        <x-ui.badge variant="ok">Acreditación visual</x-ui.badge>
+                        <x-ui.badge variant="ok">Foto de acreditación</x-ui.badge>
                     </div>
-                    <p class="text-meta mt-2">Selecciona el modelo existente y sube su foto física → pasa a Liberación de Calidad → Hoja de Proceso.</p>
+                    <p class="text-meta mt-2">Flujo secuencial: Foto de condiciones físicas del modelo → Control de calidad → Hoja de Proceso.</p>
                 </button>
             </div>
             @error('flujo_entrada')
@@ -75,7 +74,7 @@
                     </span>
                     <div>
                         <div class="text-section text-ember-400">3. Requisitos de fabricación del modelo</div>
-                        <p class="text-meta">Modo <strong>Solo Modelo</strong>: requiere plano o medidas de fabricación y concluye en Calidad.</p>
+                        <p class="text-meta">Modo <strong>Solo Modelo</strong>: requiere dibujo acreditado antes de fabricar y concluye al liberar Calidad.</p>
                     </div>
                 </div>
                 <x-ui.badge variant="warn" icon="phase.model_fabrication">Fabricación obligatoria</x-ui.badge>
@@ -86,17 +85,17 @@
             <div class="rounded-xl bg-white/5 border border-ember-500/25 p-4 space-y-4">
                 <div class="flex items-center gap-2 text-section text-ember-400">
                     <x-ui.icon name="phase.drawing" size="md" />
-                    <span>Plano y especificaciones para fabricar el modelo</span>
+                    <span>Dibujo y especificaciones iniciales</span>
                 </div>
 
                 <div class="grid gap-4 md:grid-cols-2">
                     <x-ui.dropzone
                         name="evidencia_archivo"
-                        label="Plano o dibujo de la pieza"
+                        label="Dibujo o plano de la pieza (opcional aquí)"
                         wire-model="evidencia_archivo"
                         :file="$evidencia_archivo"
                         accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
-                        hint="Sube el plano técnico o croquis en PDF, DWG, JPG, PNG o WEBP (máx. 20 MB)"
+                        hint="PDF, DWG, JPG, PNG o WEBP (máx. 20 MB). Si aún no lo tienes, se solicitará en Flujo de modelos."
                         clear-action="clearEvidenceFile"
                     />
                     <x-ui.field
@@ -111,143 +110,44 @@
 
                 <x-ui.field
                     name="medidas_bosquejo"
-                    label="Medidas y detalles de fabricación"
+                    label="Notas o medidas de referencia (opcional)"
                     type="textarea"
                     wire:model.live.debounce.250ms="medidas_bosquejo"
-                    placeholder="Ej. Diámetro ext. 320 mm, barreno central 80 mm, altura total 145 mm, tolerancias…"
-                    help="Indispensable si no adjuntas plano técnico."
+                    placeholder="Ej. Diámetro ext. 320 mm, barreno central 80 mm, indicaciones para Ingeniería…"
                     autocomplete="off"
                 />
             </div>
         @elseif ($effectiveFlow === 'con_modelo')
             <div class="rounded-xl bg-white/5 border border-white/10 p-4 space-y-4">
                 <div class="flex items-center gap-2 text-section text-ember-400">
-                    <x-ui.icon name="nav.warehouse" size="md" />
-                    <span>Concentrado de modelos y acreditación visual</span>
-                </div>
-
-                {{-- Buscador dual: inline al escribir + mini ventana modal dentro de la vista --}}
-                <div class="space-y-2">
-                    @if ($selectedWarehouseModel)
-                        @php
-                            $loc = collect([$selectedWarehouseModel->zona, $selectedWarehouseModel->estante, $selectedWarehouseModel->repisa])->filter()->implode(' · ');
-                        @endphp
-                        <div class="rounded-xl border border-ok/40 bg-ok/10 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <span class="h-10 w-10 rounded-xl border border-ok/40 bg-ok/15 text-ok flex items-center justify-center shrink-0">
-                                    <x-ui.icon name="nav.warehouse" size="md" />
-                                </span>
-                                <div class="min-w-0">
-                                    <div class="text-sm font-semibold text-slate-50 num truncate">
-                                        {{ $selectedWarehouseModel->codigo_interno }} · {{ $selectedWarehouseModel->nombre }}
-                                    </div>
-                                    <div class="text-meta flex items-center gap-1.5">
-                                        <x-ui.icon name="field.location" size="sm" class="text-ok" />
-                                        <span>{{ $loc ?: 'Sin ubicación registrada en almacén' }}</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <x-ui.btn size="sm" variant="ghost" icon="action.search" x-on:click="$dispatch('open-modal', 'warehouse-model-picker')">
-                                    Cambiar en ventana
-                                </x-ui.btn>
-                                <x-ui.btn size="sm" variant="ghost" wire:click="clearWarehouseModel">Quitar</x-ui.btn>
-                            </div>
-                        </div>
-                    @else
-                        <div class="flex flex-wrap items-end gap-2">
-                            <div class="flex-1 min-w-60">
-                                <x-ui.field
-                                    name="modelSearch"
-                                    label="Buscar en Concentrado de Modelos (Almacén)"
-                                    wire:model.live.debounce.250ms="modelSearch"
-                                    placeholder="Si conoces el código o nombre escríbelo aquí…"
-                                    autocomplete="off"
-                                />
-                            </div>
-                            <x-ui.btn
-                                size="md"
-                                variant="secondary"
-                                icon="action.search"
-                                x-on:click="$dispatch('open-modal', 'warehouse-model-picker')"
-                            >
-                                Buscar en ventana
-                            </x-ui.btn>
-                        </div>
-
-                        @if (trim($modelSearch) !== '')
-                            <div class="rounded-xl border border-white/15 bg-ink-950/90 overflow-hidden">
-                                <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b border-white/10 bg-white/4 text-xs">
-                                    <span class="text-meta num">Coincidencias: {{ $warehouseModels->count() }} de {{ $warehouseModelsTotal }}</span>
-                                    <button
-                                        type="button"
-                                        x-on:click="$dispatch('open-modal', 'warehouse-model-picker')"
-                                        class="text-ember-400 hover:underline font-medium cursor-pointer"
-                                    >
-                                        Ver más en ventana →
-                                    </button>
-                                </div>
-                                @if ($warehouseModels->isNotEmpty())
-                                    <div class="max-h-48 overflow-y-auto divide-y divide-white/10">
-                                        @foreach ($warehouseModels as $wm)
-                                            @php
-                                                $wmLoc = collect([$wm->zona, $wm->estante, $wm->repisa])->filter()->implode(' / ');
-                                            @endphp
-                                            <button
-                                                type="button"
-                                                wire:key="wm-inline-{{ $wm->id }}"
-                                                wire:click="selectWarehouseModel({{ $wm->id }})"
-                                                class="w-full text-left px-3 py-2 text-xs hover:bg-white/8 transition flex flex-wrap items-center justify-between gap-2 cursor-pointer"
-                                            >
-                                                <div class="min-w-0">
-                                                    <div class="font-medium text-slate-100 truncate num">
-                                                        {{ $wm->codigo_interno }} · {{ $wm->nombre }}
-                                                    </div>
-                                                    @if ($wm->client || $wm->product)
-                                                        <div class="text-meta truncate">
-                                                            {{ collect([$wm->client?->nombre, $wm->product?->nombre])->filter()->implode(' · ') }}
-                                                        </div>
-                                                    @endif
-                                                </div>
-                                                <span class="text-meta shrink-0">{{ $wmLoc ?: 'Sin ubicación' }}</span>
-                                            </button>
-                                        @endforeach
-                                    </div>
-                                @else
-                                    <div class="p-3 text-xs text-slate-300">
-                                        Sin coincidencias para «{{ $modelSearch }}». Usa <strong>Buscar en ventana</strong> para explorar por cliente o ubicación.
-                                    </div>
-                                @endif
-                            </div>
-                        @endif
-                    @endif
+                    <x-ui.icon name="action.view" size="md" />
+                    <span>Acreditación física del modelo entregado por cliente</span>
                 </div>
 
                 <div class="grid gap-4 md:grid-cols-2">
                     <x-ui.dropzone
                         name="evidencia_archivo"
-                        label="Foto del modelo físico (imagen o PDF)"
+                        label="Foto del modelo físico (opcional aquí)"
                         wire-model="evidencia_archivo"
                         :file="$evidencia_archivo"
                         accept=".jpg,.jpeg,.png,.webp,.pdf"
-                        hint="Sube una fotografía del modelo o su ficha técnica en JPG, PNG, WEBP o PDF (máx. 20 MB)"
+                        hint="Acredita en qué condiciones físicas llegó el modelo (JPG, PNG, WEBP o PDF)."
                         clear-action="clearEvidenceFile"
-                        required
                     />
                     <x-ui.dropzone
                         name="dibujo_cliente_archivo"
-                        label="Plano del cliente (opcional)"
+                        label="Dibujo del cliente (opcional)"
                         wire-model="dibujo_cliente_archivo"
                         :file="$dibujo_cliente_archivo"
                         accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
-                        hint="Adjúntalo solo si el cliente también entregó el plano técnico de la pieza"
+                        hint="Adjúntalo si el cliente también entregó el plano de la pieza."
                         clear-action="clearClientDrawingFile"
                     />
                 </div>
 
                 <x-ui.field
                     name="acreditacion_visual_notas"
-                    label="Estado físico del modelo (opcional)"
+                    label="Condiciones físicas del modelo (opcional)"
                     wire:model.blur="acreditacion_visual_notas"
                     placeholder="Ej. Modelo completo en buen estado, incluye 2 cajas de corazones"
                     autocomplete="off"
@@ -256,36 +156,11 @@
         @endif
 
         @if ($effectiveFlow !== '')
-            <div class="rounded-xl border {{ $showExceptionBox ? 'border-warn/45 bg-warn/10' : 'border-white/10 bg-white/3' }} p-3.5 space-y-2.5">
-                @error('evidencia')
-                    <p class="text-sm font-medium text-bad" role="alert">{{ $message }}</p>
-                @enderror
-
-                <label class="inline-flex items-center gap-2.5 text-sm text-slate-200 cursor-pointer">
-                    <input type="checkbox" wire:model.live="confirmar_sin_evidencia" class="h-4 w-4 rounded border-white/20 bg-ink-900">
-                    <x-ui.icon name="action.confirm_override" size="md" class="text-warn shrink-0" />
-                    <span>
-                        {{ $effectiveFlow === 'sin_modelo'
-                            ? 'Registrar pedido sin plano ni medidas por el momento'
-                            : 'Registrar pedido sin foto del modelo por el momento' }}
-                    </span>
-                </label>
-
-                @if ($showExceptionBox)
-                    <div class="text-xs text-warn flex items-start gap-2">
-                        <x-ui.icon name="state.warn" size="sm" class="shrink-0 mt-0.5" />
-                        <span>Advertencia: el pedido avanzará con documentación pendiente. Indica el motivo para que Fabricación y Calidad sepan qué esperar.</span>
-                    </div>
-
-                    <x-ui.field
-                        name="motivo_excepcion_evidencia"
-                        :label="$effectiveFlow === 'sin_modelo' ? 'Motivo para continuar sin plano ni medidas' : 'Motivo para continuar sin foto del modelo'"
-                        wire:model.live.debounce.250ms="motivo_excepcion_evidencia"
-                        placeholder="Ej. El cliente envía el plano mañana a primera hora…"
-                        autocomplete="off"
-                        required
-                    />
-                @endif
+            <div class="rounded-xl border border-info/30 bg-info/10 p-3.5 text-xs text-slate-200 flex items-start gap-2.5">
+                <x-ui.icon name="state.info" size="md" class="text-info shrink-0 mt-0.5" />
+                <span>
+                    Si aún no cuentas con el dibujo o la foto del modelo, puedes registrar el pedido ahora y completarlo paso a paso en <strong>Flujo de modelos</strong>. Ningún pedido podrá fabricarse ni planearse sin cumplir la secuencia completa.
+                </span>
             </div>
         @endif
     @endif

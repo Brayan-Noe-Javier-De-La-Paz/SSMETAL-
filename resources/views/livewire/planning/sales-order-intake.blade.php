@@ -4,13 +4,12 @@
             title="Nuevo pedido"
             eyebrow="01 · Comercial y Planeación"
             icon="view.order_new"
-            subtitle="Registra la orden de compra, el tipo de pedido, el modelo, el maquinado y el producto en un solo flujo"
+            subtitle="Registra la Orden de Compra Interna obligatoria, el tipo de pedido, si existe modelo y los datos de partida"
             :help-steps="[
-                '1. Orden de compra: registra una compra nueva (con Fecha compromiso obligatoria) o selecciona una existente.',
+                '1. Orden de Compra Interna: es obligatoria y única en todo el sistema; al guardar se genera el PDF de respaldo automáticamente.',
                 '2. Tipo de pedido: elige Fundición (piezas) o Solo Fabricación de Modelo (concluye al liberar Calidad).',
-                '3. Modelo: sube el plano o medidas si se fabricará uno nuevo, o la foto física si ya existe el modelo.',
-                '4. Maquinado: indica si las piezas requerirán maquinado después de fundición (solo aplica en Fundición).',
-                '5. Producto y cantidad: elige producto, material, cantidad y peso antes de crear el pedido.',
+                '3. Modelo y dibujo: puedes adjuntar el dibujo o foto aquí mismo, o subirlo después paso a paso en Flujo de modelos.',
+                '4. Flujo estricto: ningún pedido puede avanzar a fabricación sin dibujo ni planearse sin Hoja de Proceso.',
             ]"
         >
             <x-ui.btn variant="ghost" icon="nav.orders" :href="route('backlog')">
@@ -43,9 +42,22 @@
 
                 @include('livewire.planning.partials.order-item-section')
 
-                @if ($createdOrderCode)
-                    <x-ui.alert variant="ok" title="Pedido registrado en el sistema" :actionLabel="'Ver ' . $createdOrderCode . ' en Backlog'" :actionHref="route('backlog', ['q' => $createdOrderCode])" dismissible>
-                        El pedido <strong class="num">{{ $createdOrderCode }}</strong> y su compra quedaron registrados. Si deseas agregar otro pedido a la misma orden de compra, selecciona «Usar orden existente».
+                @if ($createdOrderCode && $createdOrderId)
+                    <x-ui.alert variant="ok" title="Pedido y PDF de OC Interna generados" dismissible>
+                        <p>
+                            El pedido <strong class="num">{{ $createdOrderCode }}</strong> quedó registrado en el Backlog y su PDF de Orden de Compra Interna ya está disponible en la columna <strong>Archivos</strong>.
+                        </p>
+                        <div class="flex flex-wrap gap-2 mt-2.5">
+                            <x-ui.btn size="sm" variant="primary" icon="action.download_pdf" :href="route('exports.pdf.internal-po', $createdOrderId)" target="_blank">
+                                Imprimir PDF OC Interna
+                            </x-ui.btn>
+                            <x-ui.btn size="sm" variant="secondary" icon="nav.models_flow" :href="route('models.workflow', ['pedido' => $createdOrderId])">
+                                Continuar en Flujo de modelos
+                            </x-ui.btn>
+                            <x-ui.btn size="sm" variant="ghost" icon="nav.orders" :href="route('backlog', ['q' => $createdOrderCode])">
+                                Ver en Backlog
+                            </x-ui.btn>
+                        </div>
                     </x-ui.alert>
                 @endif
 
@@ -63,8 +75,6 @@
             </form>
         </x-ui.card>
     </x-ui.page>
-
-    @include('livewire.planning.partials.model-picker-modal')
 
     <livewire:planning.quick-catalog-modal :key="'quick-catalog-modal'" />
 </div>

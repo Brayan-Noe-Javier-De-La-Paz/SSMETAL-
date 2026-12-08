@@ -58,6 +58,7 @@
                                     'cliente_id' => $clientes->pluck('nombre', 'id')->all(),
                                     'material_id' => $materiales->pluck('nombre', 'id')->all(),
                                     'tipo' => $materialKindOptions,
+                                    'familia_carga' => $materialLoadFamilyOptions,
                                     'estado' => $furnaceStatusOptions,
                                     default => null,
                                 };
@@ -80,7 +81,7 @@
                                     'materiales' => in_array($nombre, ['nombre', 'tipo'], true),
                                     'productos' => in_array($nombre, ['codigo_interno', 'nombre', 'material_id', 'peso_unitario_kg'], true),
                                     'hornos' => in_array($nombre, ['nombre', 'capacidad_kg', 'estado'], true),
-                                    'purchases' => in_array($nombre, ['empresa_id', 'cliente_id'], true),
+                                    'purchases' => in_array($nombre, ['empresa_id', 'cliente_id', 'numero_interno'], true),
                                     'levels' => $nombre === 'nivel',
                                     default => false,
                                 };
@@ -182,6 +183,12 @@
                                                 </x-ui.badge>
                                             @elseif ($nombre === 'tipo')
                                                 <x-ui.badge group="material_kind" :value="$record->tipo" />
+                                            @elseif ($nombre === 'familia_carga')
+                                                @if ($record->familia_carga)
+                                                    <x-ui.badge group="material_load_family" :value="$record->familia_carga" />
+                                                @else
+                                                    {{ Format::EMPTY }}
+                                                @endif
                                             @elseif ($nombre === 'estado')
                                                 <x-ui.badge group="furnace_status" :value="$record->estado" />
                                             @elseif ($nombre === 'empresa_id')
@@ -230,6 +237,8 @@
                                                     {{ $record->$nombre ? 'Sí' : 'No' }}
                                                 @elseif ($nombre === 'tipo')
                                                     {{ \App\Support\Labels::get('material_kind', $record->tipo) }}
+                                                @elseif ($nombre === 'familia_carga')
+                                                    {{ \App\Support\Labels::get('material_load_family', $record->familia_carga) }}
                                                 @elseif ($nombre === 'estado')
                                                     {{ \App\Support\Labels::get('furnace_status', $record->estado) }}
                                                 @elseif ($nombre === 'empresa_id')

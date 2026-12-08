@@ -15,6 +15,7 @@ use App\Livewire\Admin\AuditLogViewer;
 use App\Livewire\Dashboard\ExecutiveDashboard;
 use App\Livewire\Dashboard\OperationsDashboard;
 use App\Livewire\Engineering\TechnicalValidation;
+use App\Livewire\Models\ModelWorkflowBoard;
 use App\Livewire\Orders\OrderProgress;
 use App\Livewire\Orders\OrderProgressIndex;
 use App\Livewire\Planning\BacklogBoard;
@@ -40,6 +41,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/piso', FloorBoard::class)->name('floor.board');
     Route::get('/maquinados', MachiningQueue::class)->name('machining.queue');
     Route::get('/almacen/modelos', ModelsCatalog::class)->name('warehouse.models');
+    Route::get('/modelos/flujo', ModelWorkflowBoard::class)->name('models.workflow');
     Route::get('/ingenieria', TechnicalValidation::class)->name('engineering.index');
     Route::get('/calidad', QualityCenter::class)->name('quality.center');
     Route::get('/adjuntos/{attachment}/descargar', [AttachmentController::class, 'download'])
@@ -81,6 +83,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/exportar/excel/kilos-semanales', [ExportController::class, 'weeklyKilosExcel'])->name('exports.excel.weekly-kilos');
     Route::get('/exportar/pdf/checklist/{order}', [ExportController::class, 'orderChecklistPdf'])->name('exports.pdf.checklist');
     Route::get('/exportar/pdf/hoja-proceso/{order}', [ExportController::class, 'processSheetPdf'])->name('exports.pdf.process-sheet');
+    Route::get('/exportar/pdf/oc-interna/{order}', [ExportController::class, 'internalPurchaseOrderPdf'])->name('exports.pdf.internal-po');
     Route::get('/exportar/pdf/fusiones', [ExportController::class, 'weeklyMeltsPdf'])->name('exports.pdf.weekly-melts');
     Route::get('/exportar/pdf/modelo/{model}', [ExportController::class, 'modelReceiptPdf'])->name('exports.pdf.model-receipt');
     Route::get('/exportar/pdf/calidad/{workOrder}', [ExportController::class, 'qualityInspectionPdf'])->name('exports.pdf.quality');

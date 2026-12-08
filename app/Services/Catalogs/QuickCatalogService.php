@@ -69,6 +69,7 @@ class QuickCatalogService
         $data = Validator::make($payload, [
             'nombre' => ['required', 'string', 'max:255', Rule::unique('materiales', 'nombre')],
             'tipo' => ['required', Rule::in(['fundicion', 'modelo'])],
+            'familia_carga' => ['nullable', Rule::in(['hierro_gris', 'acero'])],
             'descripcion' => ['nullable', 'string', 'max:3000'],
         ], [
             'nombre.unique' => 'Ya existe un material registrado con ese nombre.',
@@ -78,6 +79,7 @@ class QuickCatalogService
         $material = $this->persist('materiales', new Material, [
             'nombre' => trim($data['nombre']),
             'tipo' => $data['tipo'],
+            'familia_carga' => $data['tipo'] === 'fundicion' ? ($data['familia_carga'] ?? null ?: null) : null,
             'descripcion' => $this->nullableTrim($data['descripcion'] ?? null),
         ], $user);
 

@@ -51,6 +51,8 @@ class QuickCatalogModal extends Component
 
     public string $material_tipo = 'fundicion';
 
+    public string $material_familia_carga = '';
+
     public string $material_descripcion = '';
 
     // Producto
@@ -142,6 +144,7 @@ class QuickCatalogModal extends Component
         return view('livewire.planning.quick-catalog-modal', [
             'materials' => Material::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
             'materialKindOptions' => Labels::options('material_kind'),
+            'materialLoadFamilyOptions' => Labels::options('material_load_family'),
             'canSave' => $this->canSave(),
         ]);
     }
@@ -191,6 +194,7 @@ class QuickCatalogModal extends Component
         $material = $service->createMaterial([
             'nombre' => $this->material_nombre,
             'tipo' => $this->material_tipo,
+            'familia_carga' => $this->material_tipo === 'fundicion' ? ($this->material_familia_carga ?: null) : null,
             'descripcion' => $this->material_descripcion,
         ], $user);
 
@@ -251,7 +255,7 @@ class QuickCatalogModal extends Component
             'client_telefono', 'client_contacto_nombre', 'client_contacto_puesto',
             'client_ciudad_estado', 'client_direccion_fiscal', 'client_direccion_entrega',
             'client_condiciones_pago', 'client_notas',
-            'material_nombre', 'material_descripcion',
+            'material_nombre', 'material_familia_carga', 'material_descripcion',
             'product_codigo_interno', 'product_codigo_cliente', 'product_nombre',
             'product_material_id', 'product_peso_unitario_kg',
             'level_nivel', 'level_nombre',
