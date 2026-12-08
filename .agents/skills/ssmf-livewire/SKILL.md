@@ -5,7 +5,7 @@ description: >-
   área, filtros en vivo con debounce, paginación, wire:key, polling, drawers y modales, autorización por rol,
   validación, estados de carga y reglas de tamaño. Usar al crear o modificar cualquier componente Livewire
   o al migrar un controlador+vista a Livewire.
-version: 1.0.0
+version: 1.1.0
 ---
 
 # SSMF — Livewire
@@ -159,8 +159,10 @@ class AdvanceWorkOrderForm extends Component
 | Un componente "pantalla completa" de 600 líneas | Página + hijos (tabla, filtros, drawer) |
 | Duplicar consultas en `render()` y en acciones | `#[Computed]` o método `query()` |
 | `session()->flash` + redirect para avisos | Evento `toast` |
+| Incrustar acciones/mutaciones de otra área en un componente ajeno | Cada componente ejecuta solo su proceso y enlaza con `route()` a la vista dueña |
 
 ## 9. Lecciones aprendidas
 
-_(Agrega aquí cada error corregido: síntoma → causa → regla.)_
+- **Cada vista ejecuta su propio proceso:** `ModelWorkflowBoard` (`/modelos/flujo`) no debe exponer `releaseInQuality()` ni capturar dictámenes de Calidad ni subidas de levantamiento de Ingeniería; cuando una orden está en turno de Calidad o Ingeniería muestra tarjeta de estado con enlace a `quality.center` o `engineering.index`, y `QualityCenter` solo muestra controles de dictamen cuando `gate1Step->estado === 'en_curso'`.
+- **Nombres reales de rutas antes de usar `route()`:** confirmar siempre el nombre exacto en `routes/web.php` (ej. `quality.center`, `models.workflow`, `engineering.index`) para evitar `RouteNotFoundException` por asumir sufijos como `*.index`.
 

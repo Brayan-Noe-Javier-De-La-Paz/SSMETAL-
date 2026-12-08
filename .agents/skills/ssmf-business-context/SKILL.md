@@ -6,7 +6,7 @@ description: >-
   avance, calidad, roles, reglas objetivo del Plan v3 (fusiones multi-horno/multi-OT, franjas Verde/Naranja/Roja,
   checklist de 13 etapas, almacén de modelos, PDF/DWG/Excel) y vocabulario. Usar antes de tocar reglas de
   pedidos, OTs, hornos, folios, calidad o al redactar textos de interfaz.
-version: 1.1.0
+version: 1.3.0
 ---
 
 # SSMF — Contexto de negocio
@@ -57,12 +57,21 @@ flowchart LR
 
 ## 5. Reglas objetivo del Plan v3 (se implementan desde Fase 3)
 
-### 5.1 Nacimiento del pedido y ciclo de vida (13 etapas por checklist)
-1. **Alta unificada (Ventas y Compras en un solo punto) con dos ramas según "¿Necesitan fabricar el modelo?":**
-   - **Sí — Fabricar modelo (`sin_modelo`):** pide dibujo, medidas o bosquejo (archivo o texto; estricto con excepción auditada) → **Fabricación de modelo** → **Liberación por Calidad**. Si Calidad no libera, genera un **CAR (`<EMPRESA>-CAR-<AÑO>-<00000>`)** y regresa a Fabricación hasta ser atendido y liberado. Al liberarse pasa a **Hoja de proceso**.
-   - **No — Modelo existente (`con_modelo`):** pide acreditación visual del modelo (foto/archivo; estricto con excepción auditada) → **Liberación por Calidad** (inspección; si rechaza genera CAR y pasa a Fabricación) → converge al mismo punto de **Hoja de proceso**.
-2. **Checklist de 13 etapas** (con responsable, fecha y check):
-   `Alta de pedido y requisitos` → `Fabricación de modelo` → `Resguardo de modelo` (Almacén) → `Liberación de modelo` (Calidad + CAR si rechaza) → `Hoja de proceso` (Ingeniería: alimentación, camisa, simulación, planos) → `Moldeo` → `Preparado` → `Vaciado` → `Desmoldeo / Corte` → `Acabados` → `Maquinado` *(opcional, pregunta explícita)* → `Inspección final / Liberación` (Calidad) → `Logística y Envío`.
+### 5.1 Nacimiento del pedido y flujo secuencial certificado (13 etapas por checklist)
+1. **Orden de Compra Interna obligatoria y única globalmente:** Nada sube al Backlog sin OC Interna (llave de control; rechaza duplicados en todo el sistema). La OC Externa (cliente) sí puede repetirse entre distintos clientes. Al crear el pedido se genera automáticamente el **PDF de OC Interna** (con nivel de fundición incluido) en la columna **Archivos** del Backlog.
+2. **Backlogs separados:** El Backlog separa **Fundición (piezas)** de **Modelos** y muestra tablas separadas por empresa (**SS Metal Foundry** y **Steel Fused Solutions**), unificándose al llegar a Planeación.
+3. **Flujo secuencial estricto sin excepciones y separado por vista:**
+   - **En `Flujo de modelos` (`/modelos/flujo`):**
+     - **Sin modelo (`sin_modelo`):** **Acreditación de Dibujo** (si no existe, se turna a Ingeniería en `/ingenieria`; regla: sin dibujo no se fabrica modelo) → **Fabricación de modelo** → envío a **Control de calidad**.
+     - **Con modelo del cliente (`con_modelo`):** **Foto física de acreditación** → envío a **Control de calidad**.
+     - Cuando una orden está en turno de Ingeniería o Calidad, `/modelos/flujo` solo muestra el estado y enlaza a la vista correspondiente (nunca permite ejecutar acciones de otro departamento).
+   - **En `Control de calidad` (`/calidad`):** único lugar para dictaminar la **Liberación de modelo** cuando el pedido está en turno (`en_curso`). Si rechaza, abre **CAR** con origen atómico `fabricacion_interna`, `dano_almacen` o `dano_cliente`, o **SCAR** de proveedor externo obligatorio, y regresa a corrección en `/modelos/flujo` en ciclo hasta liberar.
+   - **En `Hoja de proceso` (`/ingenieria`):** único lugar donde Ingeniería atiende levantamientos de dibujo (`estado=drawing`) y carga/aprueba la **Hoja de Proceso**.
+   - **Almacén de Modelos** está desacoplado del flujo principal y opera únicamente como catálogo e inventario físico aparte (`/almacen/modelos`).
+   - **Candado de Planeación:** Ningún pedido de fundición puede programarse (semana, fusión ni OT) hasta que Ingeniería apruebe su **Hoja de Proceso**.
+4. **Separación por material en Planeación:** Las cargas de fusión se separan en **Hierro gris** (`hierro_gris`) y **Acero** (`acero`), sin importar la aleación específica dentro de cada familia.
+5. **Checklist de 13 etapas** (con responsable, fecha y check):
+   `Alta de pedido y requisitos` → `Fabricación de modelo` → `Resguardo de modelo` (omitido al desacoplar Almacén) → `Liberación de modelo` (Calidad + CAR/SCAR si rechaza) → `Hoja de proceso` (Ingeniería: alimentación, camisa, simulación, planos) → `Moldeo` → `Preparado` → `Vaciado` → `Desmoldeo / Corte` → `Acabados` → `Maquinado` *(opcional, pregunta explícita)* → `Inspección final / Liberación` (Calidad) → `Logística y Envío`.
 
 ### 5.2 Armador de Fusiones, Agenda y Piso
 - **4 datos clave por partida/OT:** Material, Cantidad de piezas, Peso por pieza, Peso total.
@@ -103,6 +112,6 @@ flowchart LR
 ## 8. Vocabulario y reglas de datos
 
 - **Backlog:** pedidos pendientes · **Fusión / colada:** carga programada por día/franja en uno o más hornos · **Tachado:** marcado de piezas hechas en moldeo o vaciado · **Compromiso:** fecha entrega de la compra · **Dictamen:** aprobado / rechazado.
-- Tono: español neutro, directo, unidades `kg`, `pzas`, `°C`, `%`.
+- Tono: español neutro y directo de planta, unidades `kg`, `pzas`, `°C`, `%`. Sin jerga interna en la interfaz como "Compuerta 1/2" ni "G1", y sin paréntesis innecesarios en títulos, botones o etiquetas.
 - **No inventar:** sin datos ficticios de producción/calidad; importación inicial usa SSMF hasta confirmar; niveles "Nivel 1 … Nivel 5" hasta confirmar nombres.
 - **KPIs:** ver definiciones en `ssmf-pattern-data-views` y cálculos agregados con `Format`.

@@ -1,6 +1,6 @@
 ---
 name: ssmf-ux-edge-states-and-feedback
-version: 1.0.0
+version: 1.2.0
 description: Estados límite (carga, vacío, error, éxito), protección anti-doble clic, confirmaciones graduadas y ergonomía de planta en SSMF.
 ---
 
@@ -36,7 +36,26 @@ En planta con red intermitente o pantallas táctiles, el doble clic es habitual:
 - Semáforo (Verde/Naranja/Roja) siempre acompañado de **texto o icono** (`x-ui.badge` + `x-ui.icon`), nunca depender únicamente del color.
 - Preservar foco visible (`focus-visible:ring-*`) y objetivos táctiles ≥ 44×44 px en controles usados en piso.
 
+## 5. Opciones atómicas (regla estricta: nunca mezclar dos opciones en una)
+- Todo `<option>`, botón de radio, chip de filtro y etiqueta de `App\Support\Labels` debe representar **una sola opción atómica**.
+- Está estrictamente prohibido combinar dos alternativas en la misma opción usando `/` u `o` (por ejemplo: `"Fabricación / reparación"`, `"Daño en almacén o cliente"`, `"Interno / Almacén / Cliente"`, `"Modelo / Foto"`).
+- Si existen dos orígenes o casos reales, deben separarse en opciones individuales (ej. `Daño en almacén` y `Daño en modelo del cliente`), o mostrarse de forma contextual según el estado del flujo (ej. `Reparación interna` cuando hay un CAR abierto, `Fabricación interna` cuando es modelo nuevo).
+
+## 6. Separación estricta de procesos por vista (una vista = un dueño operativo)
+- Cada vista ejecuta **únicamente** las acciones del departamento dueño de ese paso; nunca se mezclan acciones de otras pantallas en una sola vista.
+  - Ejemplo: `Flujo de modelos` (`/modelos/flujo`) gestiona dibujo inicial, foto física del modelo del cliente, fabricación y correcciones CAR/SCAR, pero **nunca** ejecuta liberación de Calidad ni sube el levantamiento de Ingeniería.
+  - Ejemplo: `Control de calidad` (`/calidad`) solo habilita controles de dictamen cuando el pedido ya fue enviado y está en turno (`estado === 'en_curso'`).
+- Cuando un pedido se encuentra en turno de otra área, la vista actual muestra una tarjeta informativa de solo estado + botón de enlace directo con filtro URL hacia la vista dueña (`route('quality.center', ...)`, `route('engineering.index', ...)`, `route('models.workflow', ...)`).
+
+## 7. Lenguaje directo de planta (sin jerga interna ni paréntesis innecesarios)
+- Prohibido mostrar en la interfaz jerga interna del código como `"Compuerta 1"`, `"Compuerta 2"`, `"Calidad G1"` o `"(G1)"`. Usar siempre términos reales de operación: **Liberación de modelo**, **Control de calidad** e **Inspección final**.
+- Evitar aclaraciones entre paréntesis en títulos, botones, chips, badges y descripciones. Redactar la idea de forma natural en la propia frase o descripción y reservar los paréntesis únicamente cuando sean estrictamente indispensables (por ejemplo unidades de medida como `(kg)`).
+
 ## Anti-patrones prohibidos
+- Jerga interna como `"Compuerta 1"`, `"Compuerta 2"` o `"G1"` visible en pantallas, botones o mensajes al usuario.
+- Abusar de paréntesis explicativos en etiquetas y botones en lugar de describirlo en la frase.
+- Incrustar formularios o acciones de otra área dentro de una vista distinta (hacer "todo en una sola pantalla").
+- Opciones combinadas tipo `"Opción 1 / Opción 2"` o `"A o B"` en `<select>`, radios, chips o `Labels`.
 - Botones de submit sin estado `wire:loading` que permiten enviar dos veces la misma colada.
 - Modales con texto genérico `"¿Estás seguro?"` y botones `"Sí" / "No"`.
 - Dejar un formulario abierto tras guardar con éxito o cerrarlo antes de confirmar si falló la validación.

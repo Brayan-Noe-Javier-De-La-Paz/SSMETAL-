@@ -5,7 +5,7 @@ description: >-
     Kanban de OTs por fase, tarjetas de hornos en vivo, ficha de OT en drawer, dashboard ejecutivo y de
     producción, formulario en modal y reportes. Usar al construir o migrar una pantalla completa; combina las
     skills de componentes, responsive, iconos y Livewire.
-version: 1.0.0
+version: 1.1.0
 ---
 
 # SSMF — Patrones de pantalla
@@ -119,6 +119,8 @@ Hornos + tablero resumido + cola (pedidos sin programar, modelos faltantes, OTs 
 3. Texto largo siempre recortado con `title`; folios sin romperse.
 4. Verifica la matriz de resoluciones de `ssmf-responsive-design` antes de cerrar.
 5. Una pantalla nueva no pasa de ~150 líneas de Blade: subdivide en componentes.
+6. **Una vista = su propio proceso:** nunca incrustar formularios de otra bandeja/departamento dentro de la misma pantalla; si el pedido está en turno de otra vista, enlazar hacia su ruta dueña.
+7. **Opciones atómicas:** ningún `<option>`, chip o entrada de `Labels` puede juntar dos alternativas con `/` u `o`.
 
 ## 10. Checklist de entrega por pantalla
 
@@ -126,6 +128,8 @@ Hornos + tablero resumido + cola (pedidos sin programar, modelos faltantes, OTs 
 - [ ] Estados: cargando, vacío, error, datos.
 - [ ] Tabla con `cards` para móvil y prioridad de columnas.
 - [ ] Iconos por clave (`ui_icons`) y badges desde `Labels`.
+- [ ] Opciones atómicas en selects, chips y etiquetas (sin `"Opción 1 / Opción 2"` ni `"A o B"`).
+- [ ] Separación estricta por vista (sin mutaciones de otras áreas incrustadas).
 - [ ] Permisos verificados en servidor.
 - [ ] Sin scroll horizontal de página en 360, 768, 1093, 1366, 1920, 2560.
 - [ ] Reglas de negocio llamadas desde `app/Services`, no reimplementadas.

@@ -4,7 +4,7 @@ description: >-
   Define qué módulos de SSMF · SFS están ACTIVOS vs PAUSADOS temporalmente mediante
   config/ssmf_modules.php y App\Support\Modules, cómo reactivar cada uno paso a paso
   y la prohibición de borrar código pausado hasta confirmación expresa del usuario.
-version: 1.0.0
+version: 1.2.0
 ---
 
 # SSMF · SFS — Alcance Activo y Módulos Pausados
@@ -29,13 +29,17 @@ El cliente pidió enfocar la operación visual únicamente en el tramo del diagr
 2. **01 · Comercial y Planeación:**
    - **Backlog de pedidos** (`/backlog`)
    - **Nuevo pedido** (`/comercial/alta`)
-3. **02 · Modelos, Calidad e Ingeniería (cadena del diagrama):**
-   - **Ventas da de alta pedido** → pregunta *¿Fabricar modelo?*
-     - **Sí (`sin_modelo`):** Dibujo/bosquejo → **Fabricación de modelo** (`/almacen/modelos`) → **Liberación de Calidad (Compuerta 1)**.
-     - **No (`con_modelo`):** Acreditación visual del modelo → **Liberación de Calidad (Compuerta 1)**.
-   - **Compuerta 1 (`/calidad`):**
-     - **No libera:** genera **CAR** y regresa a **Fabricación de modelo**.
-     - **Sí libera:** avanza a **Hoja de proceso (Ingeniería)** (`/ingenieria`).
+3. **02 · Modelos, Calidad e Ingeniería (flujo secuencial certificado):**
+   - **Nuevo pedido (`/comercial/alta`):** exige **OC Interna obligatoria y única globalmente**; genera automáticamente el **PDF de OC Interna** (con nivel de fundición) visible en la columna **Archivos** del Backlog.
+   - **Flujo de modelos (`/modelos/flujo`, `models.workflow`):** vista dedicada exclusivamente a dibujo inicial (acreditación o envío a levantamiento con Ingeniería), foto física del modelo del cliente, fabricación de modelo y atención de correcciones de CAR/SCAR:
+     - **Sin modelo:** Dibujo acreditado (o envío a Ingeniería para levantamiento; regla: sin dibujo no se fabrica) → Fabricación de modelo → envío a **Control de calidad (`/calidad`)**.
+     - **Con modelo del cliente:** Foto física de acreditación → envío a **Control de calidad (`/calidad`)**.
+     - **Regla estricta por vista:** `/modelos/flujo` **nunca** ejecuta liberación de Calidad ni carga el dibujo de levantamiento de Ingeniería; cuando el pedido está en turno de otra área muestra tarjeta de estado con enlace directo a la vista dueña.
+   - **Control de calidad (`/calidad`, `quality.center`):** único lugar donde Calidad dictamina la liberación de modelos que ya llegaron a su turno (`estado === 'en_curso'`):
+     - **No libera:** genera **CAR** con origen atómico (`fabricacion_interna`, `dano_almacen` o `dano_cliente`) o **SCAR** (`proveedor_externo` obligatorio) y regresa a corrección en `/modelos/flujo` hasta liberar.
+     - **Sí libera:** avanza a **Hoja de proceso (`/ingenieria`)** (o cierra si es pedido `Solo Modelo`).
+   - **Hoja de proceso (`/ingenieria`, `engineering.index`):** único lugar donde Ingeniería atiende el levantamiento de dibujo (`estado=drawing`) y elabora/aprueba la Hoja de Proceso (habilitando Planeación).
+   - **Almacén de modelos (`/almacen/modelos`):** desacoplado del flujo principal; opera únicamente como catálogo e inventario físico independiente bajo **Administración**.
 4. **Administración:** Catálogos, Usuarios y Bitácora.
 
 ---
@@ -49,11 +53,12 @@ El cliente pidió enfocar la operación visual únicamente en el tramo del diagr
 | `executive_dashboard` | Panel general | `dashboard.executive` (`/dashboard/ejecutivo`) |
 | `operations_dashboard` | Producción hoy | `dashboard.operations` (`/dashboard/produccion`) |
 | `order_progress` | Progreso de pedidos | `orders.progress.index`, `orders.progress` |
-| `backlog` | Backlog de pedidos | `backlog`, `orders.create`, `orders.edit` |
+| `backlog` | Backlog de pedidos (separado Fundición/Modelos y SS Metal/Steel) | `backlog`, `orders.create`, `orders.edit` |
 | `sales_intake` | Nuevo pedido | `sales.intake` (`/comercial/alta`) |
-| `warehouse_models` | Almacén de modelos (Fabricación, Por recibir, Catálogo) | `warehouse.models` (`/almacen/modelos`) |
-| `quality_gate1` | Control de calidad · Compuerta 1 | `quality.center` (`/calidad`) |
-| `engineering_sheet` | Hoja de proceso (Ingeniería) | `engineering.index` (`/ingenieria`) |
+| `models_workflow` | Flujo de modelos (solo dibujo inicial, modelo y correcciones CAR/SCAR) | `models.workflow` (`/modelos/flujo`) |
+| `warehouse_models` | Almacén de modelos (Catálogo e inventario físico desacoplado) | `warehouse.models` (`/almacen/modelos`) |
+| `quality_gate1` | Control de calidad · Liberación de modelo | `quality.center` (`/calidad`) |
+| `engineering_sheet` | Hoja de proceso y levantamientos de dibujo (Ingeniería) | `engineering.index` (`/ingenieria`) |
 | `admin` | Catálogos, Usuarios, Bitácora | `catalogs.*`, `users.*`, `admin.audit` |
 
 ### B. Módulos PAUSADOS temporalmente (`false`)
@@ -68,7 +73,7 @@ El cliente pidió enfocar la operación visual únicamente en el tramo del diagr
 | `casting_process` | Menú "Proceso de fundición" y botón en Producción hoy | `process`, `WorkOrderController@process` |
 | `machining` | Menú "Maquinados", fila en atención y tarjeta "¿Esta pieza pasa a Maquinados?" | `machining.queue`, `MachiningQueue` |
 | `completed_orders` | Menú "Órdenes terminadas" | `terminado`, `WorkOrderController@completed` |
-| `quality_gate2` | Pestaña "Compuerta 2 · Inspección final" en `/calidad` | `quality.center` (`tab=inspecciones`), `QualityGateService::inspectAndRelease` |
+| `quality_gate2` | Pestaña "Inspección final" en `/calidad` | `quality.center` (`tab=inspecciones`), `QualityGateService::inspectAndRelease` |
 | `warehouse_shipping` | Pestaña "Logística y embarque" en `/almacen/modelos` y fila en atención | `warehouse.models` (`tab=embarques`), `ModelWarehouseService::completeShipping` |
 | `reports` | Menú y botones de "Reportes" e "Histórico de reportes" | `reports.index`, `reports.print`, `ReportsCenter`, `ExportController` |
 
@@ -78,7 +83,7 @@ El cliente pidió enfocar la operación visual únicamente en el tramo del diagr
 
 1. Cambia la clave deseada de `false` a `true` en [`config/ssmf_modules.php`](../../../config/ssmf_modules.php).
 2. En cualquier vista o menú nuevo, usa **`Modules::enabled('clave')`** o **`Modules::anyEnabled([...])`**; nunca ocultes elementos con `false` hardcodeado ni comentarios HTML.
-3. **Nota crítica al reactivar `production_ots`:** al habilitar OTs de nuevo, alinear la regla de "Levantar OT" en [`backlog-table.blade.php`](../../../resources/views/livewire/planning/partials/backlog-table.blade.php) y [`WorkOrderFlow.php`](../../../app/Services/WorkOrderFlow.php) para exigir que la etapa 5 (**Hoja de proceso · Ingeniería**) esté completada antes de levantar OT de fundición (no solo `modelo_recibido`), respetando el diagrama del pizarrón.
+3. **Nota crítica al reactivar `production_ots`:** al habilitar OTs de nuevo, la regla de "Levantar OT" en [`backlog-company-table.blade.php`](../../../resources/views/livewire/planning/partials/backlog-company-table.blade.php) y [`WorkOrderFlow.php`](../../../app/Services/WorkOrderFlow.php) exige que la etapa 5 (**Hoja de proceso · Ingeniería**) esté completada antes de levantar OT de fundición o planear semanas/fusiones.
 
 ---
 
