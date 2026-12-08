@@ -3,16 +3,16 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasUuid;
-use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
  * @property string $codigo
  * @property int $material_id
  * @property int $creado_por
- * @property DateTimeInterface $fecha
+ * @property Carbon $fecha
  * @property string $hora_inicio
  * @property string $hora_fin
  * @property string $franja

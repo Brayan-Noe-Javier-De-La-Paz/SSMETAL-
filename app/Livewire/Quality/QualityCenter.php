@@ -10,6 +10,7 @@ use App\Models\WorkOrder;
 use App\Services\Floor\ChecklistService;
 use App\Services\Quality\QualityGateService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -196,6 +197,16 @@ class QualityCenter extends Component
 
         $like = trim($this->search) !== '' ? '%' . trim($this->search) . '%' : null;
 
+        return view('livewire.quality.quality-center', [
+            'gate1Rows' => $this->buildGate1Rows($like, $checklist),
+            'workOrders' => $this->loadGate2WorkOrders($like),
+            'canInspect' => $user->canInspect(),
+        ]);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function buildGate1Rows(?string $like, ChecklistService $checklist): array
+    {
         $orders = Order::query()
             ->with([
                 'purchaseOrder.company:id,codigo',
@@ -209,10 +220,10 @@ class QualityCenter extends Component
             ->whereNull('pedido_padre_id')
             ->when($like, function ($q) use ($like): void {
                 $q->where(function ($sub) use ($like): void {
-                    $sub->where('codigo', 'like', $like)
-                        ->orWhereHas('product', fn($p) => $p->where('nombre', 'like', $like))
-                        ->orWhereHas('purchaseOrder', fn($po) => $po->where('numero_interno', 'like', $like))
-                        ->orWhereHas('purchaseOrder.client', fn($c) => $c->where('nombre', 'like', $like));
+                    $sub->whereLike('codigo', $like)
+                        ->orWhereHas('product', fn($p) => $p->whereLike('nombre', $like))
+                        ->orWhereHas('purchaseOrder', fn($po) => $po->whereLike('numero_interno', $like))
+                        ->orWhereHas('purchaseOrder.client', fn($c) => $c->whereLike('nombre', $like));
                 });
             })
             ->orderByDesc('actualizado_en')
@@ -268,7 +279,13 @@ class QualityCenter extends Component
 
         usort($gate1Rows, static fn(array $a, array $b): int => $a['priority'] <=> $b['priority']);
 
-        $workOrders = WorkOrder::query()
+        return $gate1Rows;
+    }
+
+    /** @return Collection<int, WorkOrder> */
+    private function loadGate2WorkOrders(?string $like): Collection
+    {
+        return WorkOrder::query()
             ->with([
                 'order.purchaseOrder.company:id,codigo',
                 'order.purchaseOrder.client:id,nombre',
@@ -279,19 +296,13 @@ class QualityCenter extends Component
             ->where('estado', 'terminado')
             ->when($like, function ($q) use ($like): void {
                 $q->where(function ($sub) use ($like): void {
-                    $sub->where('codigo', 'like', $like)
-                        ->orWhereHas('order', fn($o) => $o->where('codigo', 'like', $like));
+                    $sub->whereLike('codigo', $like)
+                        ->orWhereHas('order', fn($o) => $o->whereLike('codigo', $like));
                 });
             })
             ->orderByDesc('terminado_en')
             ->limit(30)
             ->get();
-
-        return view('livewire.quality.quality-center', [
-            'gate1Rows' => $gate1Rows,
-            'workOrders' => $workOrders,
-            'canInspect' => $user->canInspect(),
-        ]);
     }
 
     private function currentUser(): ?User
