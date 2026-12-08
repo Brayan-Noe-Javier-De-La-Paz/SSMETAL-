@@ -1,7 +1,7 @@
 ---
 name: ssmf-database-and-concurrency
-version: 1.0.0
-description: Integridad relacional, folios consecutivos, bloqueo pesimista, índices y borrado seguro en MySQL para SSMF.
+version: 1.1.0
+description: Integridad relacional, folios consecutivos, bloqueo pesimista, índices, borrado seguro y portabilidad PostgreSQL 17 / MySQL para SSMF.
 ---
 
 # SSMF · Base de Datos y Concurrencia
@@ -9,7 +9,7 @@ description: Integridad relacional, folios consecutivos, bloqueo pesimista, índ
 - **Usar cuando:** Se crean/modifican migraciones, consultas pesadas, generación de folios (`PF`/`PM`/`OTI`/`OTE`), coladas parciales, fusiones multi-horno/multi-OT o cierres de producción.
 - **NO usar cuando:** Cambios puramente visuales en Blade/CSS o textos de interfaz.
 
-## 1. Integridad a nivel motor (MySQL manda)
+## 1. Integridad a nivel motor (PostgreSQL 17 / MySQL mandan)
 Nunca delegues la integridad únicamente a Form Requests o Livewire:
 - Llaves foráneas explícitas (`foreignId()->constrained()`) con política definida (`restrictOnDelete()` en catálogos y órdenes activas).
 - Índices `UNIQUE` reales en folios (`tipo`, `folio`), códigos de modelo y combinaciones irrepetibles.
@@ -56,7 +56,14 @@ DB::transaction(function () use ($otId, $piezasColadas): void {
 - **Prohibido `DELETE` físico** en pedidos (`PF`/`PM`), órdenes (`OTI`/`OTE`), coladas, fusiones y bitácora de etapas.
 - Usar estado terminal (`cancelado`) o `SoftDeletes` acompañado de `cancelado_por`, `cancelado_en` y `motivo_cancelacion`.
 
+## 5. Portabilidad PostgreSQL 17 / MySQL / SQLite
+- **Búsquedas insensibles a mayúsculas:** usar `whereLike()` / `orWhereLike()` (genera `ILIKE` en PostgreSQL y `LIKE` en MySQL/SQLite), nunca `'like'` directo cuando deba ignorar mayúsculas.
+- **Expresiones booleanas SQL:** usar `IS TRUE` / `IS FALSE` en `selectRaw`/`whereRaw`, nunca comparar booleano contra entero (`= 1`).
+- **Columnas no texto en buscadores:** nunca aplicar `LIKE`/`ILIKE` directo sobre `integer`/`smallint` o `json` — para enteros validar `ctype_digit($term)` y usar `=`; para `json` usar `CAST(col AS TEXT) ILIKE ?` en `pgsql` y `CAST(col AS CHAR) LIKE ?` en `mysql`/`mariadb`.
+- **DDL y vistas adaptadoras:** en SQL crudo envolver identificadores con `DB::getQueryGrammar()->wrap(...)`, nunca comillas invertidas fijas `` `...` ``. En PostgreSQL usar `SESSION_DRIVER=file` y `CACHE_STORE=file` para evitar `ON CONFLICT` sobre vistas `adaptador_*`.
+
 ## Anti-patrones prohibidos
+- Usar backticks `` `tabla` ``, `col = 1` sobre booleanos, o `LIKE` sobre columnas `json`/`smallint` en SQL crudo.
 - Calcular el siguiente folio con `MAX(folio) + 1` fuera de transacción y sin bloqueo.
 - Ejecutar llamadas HTTP, generación de PDFs o envío de correos dentro de una `DB::transaction()` (mantiene locks abiertos).
 - Guardar sumas/totales en `float` o `double` provocando errores de redondeo en kilos.

@@ -5,14 +5,14 @@ description: >-
   8.4+), php -l, artisan test, auditoría de tamaño de archivos, build de Vite/Tailwind cuando exista, limpieza
   de archivos temporales, checklist de cierre, convención de commits y disciplina de git. Usar al terminar
   cualquier cambio y antes de reportar éxito.
-version: 1.0.0
+version: 1.1.0
 ---
 
 # SSMF — Verificación y flujo de trabajo
 
 ## 1. Entorno (importante en esta máquina)
 
-El PHP global puede ser **8.2**; el proyecto exige **8.4+** (Symfony 8 en `composer.lock`). Todo comando PHP/Artisan/Composer pasa por el runtime del proyecto:
+El PHP global puede ser **8.2**; el proyecto exige **8.4+** (Symfony 8 en `composer.lock`). Todo comando PHP/Artisan/Composer pasa por el runtime del proyecto (`tools/runtime.ps1` habilita automáticamente `pdo_pgsql` + `pgsql` y `pdo_mysql`):
 
 ```powershell
 . .\tools\runtime.ps1                       # elige PHP 8.4+, configura pdo_mysql local
@@ -42,7 +42,7 @@ La verificación **visual** (se ve bien, responsive, glass) la valida el usuario
 ## 3. Pruebas
 
 - Ubicación: `tests/Unit` (utilidades puras, componentes, límites) y `tests/Feature` (flujos HTTP/Livewire).
-- Línea base actual: **50 pruebas en verde**. Un cambio nunca deja menos pruebas ni rojas.
+- Línea base actual: **133 pruebas en verde**. Un cambio nunca deja menos pruebas ni rojas.
 - Convención: nombre descriptivo (`test_progress_is_clamped_and_accessible`), un comportamiento por prueba, datos generados (no dependas de filas reales).
 - Una utilidad nueva (`Format`, `Labels`, `Presets`, `x-ui.*`) **trae su prueba** en el mismo cambio.
 - Bug corregido → prueba que lo reproduce **antes** del arreglo.

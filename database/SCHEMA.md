@@ -100,6 +100,6 @@ Laravel necesita ciertos nombres de columna en su interfaz interna. Para conserv
 
 Estas vistas no duplican información. Exponen alias técnicos al framework y escriben sobre las tablas con columnas en español. No deben eliminarse. `migraciones` usa el repositorio adaptado `app/Database/RepositorioMigraciones.php` y no requiere una vista.
 
-El despliegue de la aplicación utiliza MySQL/MariaDB. SQLite en memoria se utiliza para probar los flujos de negocio; los servicios internos con vistas actualizables se verifican sobre MySQL.
+El despliegue local y en producción soporta **PostgreSQL 17** (con `SESSION_DRIVER=file` y `CACHE_STORE=file`) y **MySQL / MariaDB**; SQLite en memoria se utiliza para probar los flujos de negocio en `artisan test`.
 
 Las 6 migraciones base consolidadas mantienen el esquema completo en español (incluyendo las 7 vistas `adaptador_*` generadas por `VistasLaravel::crear()`).
