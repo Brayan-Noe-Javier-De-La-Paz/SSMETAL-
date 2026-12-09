@@ -30,6 +30,36 @@
             </strong>
         </div>
     </div>
+
+    @if ($order->tipo_pago)
+        <div class="rounded-xl border border-white/10 bg-ink-950/55 p-3 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-meta">Condición de pago</span>
+                <x-ui.badge group="payment_terms" :value="$order->tipo_pago" />
+            </div>
+            <dl class="grid grid-cols-3 gap-2 num">
+                <div>
+                    <dt class="text-meta">Total</dt>
+                    <dd class="font-semibold text-slate-100">{{ Format::money($order->monto_total) }}</dd>
+                </div>
+                <div>
+                    <dt class="text-meta">Abonado</dt>
+                    <dd class="font-semibold text-ok">{{ Format::money($order->monto_anticipo) }}</dd>
+                </div>
+                <div>
+                    <dt class="text-meta">Resta</dt>
+                    <dd class="font-semibold {{ (float) $order->saldo_pendiente > 0 ? 'text-ember-400' : 'text-ok' }}">
+                        {{ Format::money($order->saldo_pendiente) }}
+                    </dd>
+                </div>
+            </dl>
+            @if ($order->fecha_proximo_pago && (float) $order->saldo_pendiente > 0)
+                <div class="pt-1.5 border-t border-white/10 text-slate-300 num">
+                    Próximo pago: <strong class="text-ember-400">{{ Format::date($order->fecha_proximo_pago) }}</strong>
+                </div>
+            @endif
+        </div>
+    @endif
 </x-ui.card>
 
 {{-- Datos editables del pedido --}}
@@ -45,12 +75,15 @@
             />
 
             @if ($order->tipo_pedido === 'fundicion')
-                <x-ui.field
-                    name="editCastingLevelId"
-                    label="Nivel de fundición"
-                    :options="$castingLevels"
-                    wire:model="editCastingLevelId"
-                />
+                <div class="space-y-2">
+                    <x-ui.field
+                        name="editCastingLevelId"
+                        label="Nivel de fundición"
+                        :options="$castingLevels"
+                        wire:model.live="editCastingLevelId"
+                    />
+                    <x-ui.casting-level-spec :level="$selectedCastingLevel" :total-characteristics="$totalLevelCharacteristics" />
+                </div>
             @endif
 
             <x-ui.field
@@ -127,8 +160,9 @@
             @if ($order->castingLevel)
                 <div class="flex items-baseline justify-between gap-2">
                     <dt class="text-meta">Nivel</dt>
-                    <dd class="font-medium text-slate-100">{{ $order->castingLevel->nombre }}</dd>
+                    <dd class="font-medium text-slate-100">{{ \App\Models\CastingLevel::formatLabel((int) $order->castingLevel->nivel, (string) $order->castingLevel->nombre) }}</dd>
                 </div>
+                <x-ui.casting-level-spec :level="$order->castingLevel" :total-characteristics="$totalLevelCharacteristics" />
             @endif
             <div class="flex items-baseline justify-between gap-2">
                 <dt class="text-meta">Peso unitario</dt>

@@ -8,8 +8,9 @@
             :help-steps="[
                 '1. Orden de Compra Interna: es obligatoria y única en todo el sistema; al guardar se genera el PDF de respaldo automáticamente.',
                 '2. Producto, material y cantidad: selecciona la pieza, su aleación o material, las piezas y el peso unitario.',
-                '3. Tipo de pedido: elige Fundición de piezas o Solo Fabricación de Modelo.',
-                '4. Modelo y dibujo: adjunta el dibujo o foto aquí mismo, o súbelo después paso a paso en Flujo de modelos.',
+                '3. Condiciones y monto de pago: define si es de contado, con anticipo, sin anticipo o a crédito con su fecha de pago.',
+                '4. Tipo de pedido: elige Fundición de piezas o Solo Fabricación de Modelo.',
+                '5. Modelo y dibujo: adjunta el dibujo o foto aquí mismo, o súbelo después paso a paso en Flujo de modelos.',
             ]"
         >
             <x-ui.btn variant="ghost" icon="nav.orders" :href="route('backlog')">
@@ -33,6 +34,8 @@
                 @include('livewire.planning.partials.purchase-section')
 
                 @include('livewire.planning.partials.order-item-section')
+
+                @include('livewire.planning.partials.payment-section')
 
                 @include('livewire.planning.partials.order-type-section')
 

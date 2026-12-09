@@ -7,6 +7,7 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -39,6 +40,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property DateTimeInterface|null $inicio_programacion
  * @property DateTimeInterface|null $fin_programacion
  * @property string|null $observaciones
+ * @property string|null $tipo_pago
+ * @property string|float|null $monto_total
+ * @property string|float|null $monto_anticipo
+ * @property string|float|null $saldo_pendiente
+ * @property Carbon|null $fecha_proximo_pago
  * @property string|null $medidas_bosquejo
  * @property string|null $acreditacion_visual_notas
  * @property string|null $excepcion_evidencia_motivo
@@ -197,6 +203,7 @@ class Order extends Model
         return [
             'inicio_programacion' => 'date',
             'fin_programacion' => 'date',
+            'fecha_proximo_pago' => 'date',
             'bloqueo_desde' => 'datetime',
             'excepcion_evidencia_en' => 'datetime',
             'dibujo_acreditado_en' => 'datetime',

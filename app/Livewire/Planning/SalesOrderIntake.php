@@ -12,6 +12,8 @@ use App\Models\User;
 use App\Services\Engineering\AttachmentService;
 use App\Services\Planning\OrderIntakeService;
 use App\Services\Planning\OrderIntakeValidator;
+use App\Support\Labels;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -78,6 +80,15 @@ class SalesOrderIntake extends Component
 
     public string $observaciones = '';
 
+    // Condiciones y monto de pago
+    public string $tipo_pago = '';
+
+    public string $monto_total = '';
+
+    public string $monto_anticipo = '';
+
+    public string $fecha_proximo_pago = '';
+
     public ?string $createdOrderCode = null;
 
     public ?int $createdOrderId = null;
@@ -88,6 +99,7 @@ class SalesOrderIntake extends Component
     {
         $user = $this->currentUser();
         abort_unless($user && $user->canManage(), 403);
+        $this->nivel_fundicion_id = $this->defaultCastingLevelId();
     }
 
     public function setPoMode(string $mode): void
@@ -113,6 +125,8 @@ class SalesOrderIntake extends Component
             $this->nivel_fundicion_id = '';
             $this->requiere_maquinado = null;
             $this->dibujo_cliente_archivo = null;
+        } elseif ($this->nivel_fundicion_id === '') {
+            $this->nivel_fundicion_id = $this->defaultCastingLevelId();
         }
 
         if ($this->material_id !== '' && is_numeric($this->material_id)) {
@@ -142,6 +156,28 @@ class SalesOrderIntake extends Component
         $this->resetErrorBag(['evidencia_archivo', 'dibujo_cliente_archivo']);
     }
 
+    public function updatedTipoPago(string $value): void
+    {
+        if ($value === '') {
+            $this->reset(['monto_total', 'monto_anticipo', 'fecha_proximo_pago']);
+        } elseif ($value === 'contado') {
+            $this->reset(['monto_anticipo', 'fecha_proximo_pago']);
+        } elseif ($value === 'sin_anticipo') {
+            $this->monto_anticipo = '';
+        } elseif (str_starts_with($value, 'credito_')) {
+            $this->fecha_proximo_pago = $this->suggestCreditDueDate($value);
+        }
+
+        $this->resetErrorBag(['tipo_pago', 'monto_total', 'monto_anticipo', 'fecha_proximo_pago']);
+    }
+
+    public function updatedPoFechaCompra(): void
+    {
+        if (str_starts_with($this->tipo_pago, 'credito_')) {
+            $this->fecha_proximo_pago = $this->suggestCreditDueDate($this->tipo_pago);
+        }
+    }
+
     #[On('quick-catalog-created')]
     public function onQuickCatalogCreated(string $kind, int $id): void
     {
@@ -157,9 +193,6 @@ class SalesOrderIntake extends Component
             $this->producto_id = (string) $id;
             $this->updatedProductoId((string) $id);
             $this->resetErrorBag(['producto_id', 'material_id', 'peso_unitario_kg']);
-        } elseif ($kind === 'level') {
-            $this->nivel_fundicion_id = (string) $id;
-            $this->resetErrorBag('nivel_fundicion_id');
         }
     }
 
@@ -239,6 +272,10 @@ class SalesOrderIntake extends Component
                 'peso_unitario_kg' => $this->peso_unitario_kg !== '' ? $this->peso_unitario_kg : null,
                 'requiere_maquinado' => $this->tipo_pedido === 'modelo' ? false : $this->requiere_maquinado,
                 'observaciones' => trim($this->observaciones) ?: null,
+                'tipo_pago' => $this->tipo_pago !== '' ? $this->tipo_pago : null,
+                'monto_total' => $this->monto_total !== '' ? $this->monto_total : null,
+                'monto_anticipo' => $this->monto_anticipo !== '' ? $this->monto_anticipo : null,
+                'fecha_proximo_pago' => $this->fecha_proximo_pago !== '' ? $this->fecha_proximo_pago : null,
                 'cotizacion_modelo' => trim($this->cotizacion_modelo) ?: null,
                 'medidas_bosquejo' => trim($this->medidas_bosquejo) ?: null,
                 'acreditacion_visual_notas' => trim($this->acreditacion_visual_notas) ?: null,
@@ -270,8 +307,10 @@ class SalesOrderIntake extends Component
             'medidas_bosquejo', 'acreditacion_visual_notas',
             'cantidad', 'producto_id', 'material_id', 'nivel_fundicion_id', 'peso_unitario_kg',
             'observaciones', 'cotizacion_modelo',
+            'tipo_pago', 'monto_total', 'monto_anticipo', 'fecha_proximo_pago',
         ]);
         $this->requiere_maquinado = null;
+        $this->nivel_fundicion_id = $this->defaultCastingLevelId();
 
         $this->dispatch('toast', type: 'success', message: "Pedido {$order->codigo} creado con PDF de OC Interna.");
     }
@@ -325,19 +364,71 @@ class SalesOrderIntake extends Component
             'material_id' => $this->material_id,
             'cantidad' => $this->cantidad,
             'peso_unitario_kg' => $this->peso_unitario_kg,
+            'tipo_pago' => $this->tipo_pago,
+            'monto_total' => $this->monto_total,
+            'monto_anticipo' => $this->monto_anticipo,
+            'fecha_proximo_pago' => $this->fecha_proximo_pago,
         ]);
+
+        $selectedLevel = is_numeric($this->nivel_fundicion_id)
+            ? CastingLevel::query()->find((int) $this->nivel_fundicion_id)
+            : null;
+
+        $selectedClientId = null;
+        if ($this->poMode === 'nueva' && is_numeric($this->po_cliente_id)) {
+            $selectedClientId = (int) $this->po_cliente_id;
+        } elseif ($this->poMode === 'existente' && is_numeric($this->orden_compra_id)) {
+            $selectedClientId = $purchases->firstWhere('id', (int) $this->orden_compra_id)?->cliente_id;
+        }
+
+        $selectedClient = $selectedClientId !== null
+            ? Client::query()->find($selectedClientId, ['id', 'nombre', 'rfc', 'uso_cfdi', 'fecha_constancia_fiscal'])
+            : null;
 
         return view('livewire.planning.sales-order-intake', [
             'companies' => Company::query()->orderBy('codigo')->pluck('nombre', 'id')->all(),
             'clients' => Client::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
+            'selectedClient' => $selectedClient,
             'purchases' => $purchaseOptions,
             'products' => Product::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
             'selectedProduct' => $selectedProduct,
             'materials' => $materials,
             'levels' => CastingLevel::dropdownOptions(),
+            'selectedLevel' => $selectedLevel,
+            'totalLevelCharacteristics' => count(CastingLevel::availableCharacteristics()),
+            'paymentTermsOptions' => Labels::options('payment_terms'),
             'missingFields' => $missingFields,
             'canSubmit' => $missingFields === [],
         ]);
+    }
+
+    private function suggestCreditDueDate(string $paymentType): string
+    {
+        $days = match ($paymentType) {
+            'credito_15' => 15,
+            'credito_30' => 30,
+            'credito_45' => 45,
+            'credito_60' => 60,
+            default => 0,
+        };
+
+        $base = today();
+        if ($this->po_fecha_compra !== '') {
+            try {
+                $base = CarbonImmutable::parse($this->po_fecha_compra);
+            } catch (\Throwable) {
+                $base = today();
+            }
+        }
+
+        return $base->addDays($days)->toDateString();
+    }
+
+    private function defaultCastingLevelId(): string
+    {
+        $id = CastingLevel::defaultLevelId();
+
+        return $id !== null ? (string) $id : '';
     }
 
     /** @param array<int, string> $allowedExtensions */

@@ -286,7 +286,11 @@ class OrderProgress extends Component
         $order = $data['order'];
 
         $data['statuses'] = ProcessStatus::query()->orderBy('posicion')->pluck('nombre', 'id')->all();
-        $data['castingLevels'] = CastingLevel::query()->orderBy('nivel')->pluck('nombre', 'id')->all();
+        $data['castingLevels'] = CastingLevel::dropdownOptions();
+        $data['selectedCastingLevel'] = is_numeric($this->editCastingLevelId)
+            ? CastingLevel::query()->find((int) $this->editCastingLevelId)
+            : null;
+        $data['totalLevelCharacteristics'] = count(CastingLevel::availableCharacteristics());
         $data['hasWorkOrders'] = $order->workOrders()->exists();
 
         return view('livewire.orders.order-progress', $data)

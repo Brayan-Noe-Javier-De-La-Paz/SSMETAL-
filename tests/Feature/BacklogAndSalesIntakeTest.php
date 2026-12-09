@@ -183,10 +183,13 @@ class BacklogAndSalesIntakeTest extends TestCase
             ->assertSeeInOrder([
                 '1. Datos de la orden de compra',
                 '2. Producto, material y cantidad',
-                '3. Tipo de pedido',
-                '4. Requisitos del modelo',
-                '5. ¿Requiere maquinado posterior?',
+                '3. Condiciones y monto de pago',
+                '4. Tipo de pedido',
+                '5. Requisitos del modelo',
+                '6. ¿Requiere maquinado posterior?',
             ])
+            ->assertSee('Resumen de pago')
+            ->assertSee('Sin definir')
             ->assertSee('Sí, necesitará maquinado')
             ->assertSee('No, no necesitará')
             ->assertDontSee('Concentrado de modelos')
@@ -336,5 +339,133 @@ class BacklogAndSalesIntakeTest extends TestCase
         $this->assertSame('en_curso', $order->checklistSteps()->where('numero', 2)->value('estado'));
         $this->assertSame('omitido', $order->checklistSteps()->where('numero', 5)->value('estado'));
         $this->assertSame('omitido', $order->checklistSteps()->where('numero', 13)->value('estado'));
+    }
+
+    public function test_sales_intake_handles_contado_anticipo_sin_anticipo_and_credit_payment_terms(): void
+    {
+        Storage::fake('local');
+        $sales = $this->user('ventas');
+        $ssmf = Company::where('codigo', 'SSMF')->firstOrFail();
+        $client = Client::create(['nombre' => 'Cliente Pagos SA']);
+        $material = Material::where('tipo', 'fundicion')->firstOrFail();
+        $product = Product::create([
+            'codigo_interno' => 'P-PAGOS-01',
+            'nombre' => 'Bomba Centrífuga',
+            'material_id' => $material->id,
+            'peso_unitario_kg' => 30,
+        ]);
+
+        $this->actingAs($sales);
+        $baseDate = today()->toDateString();
+        $due15 = today()->addDays(15)->toDateString();
+        $due30 = today()->addDays(30)->toDateString();
+
+        // 1. Contado: exige monto_total, liquida 100% con saldo_pendiente = 0
+        Livewire::test(SalesOrderIntake::class)
+            ->set('po_empresa_id', (string) $ssmf->id)
+            ->set('po_cliente_id', (string) $client->id)
+            ->set('po_numero_interno', 'OCI-PAGO-1')
+            ->set('po_fecha_compromiso', today()->addDays(14)->toDateString())
+            ->call('selectOrderType', 'fundicion')
+            ->set('flujo_entrada', 'con_modelo')
+            ->call('selectMachining', false)
+            ->set('producto_id', (string) $product->id)
+            ->set('material_id', (string) $material->id)
+            ->set('cantidad', '2')
+            ->set('peso_unitario_kg', '30')
+            ->set('tipo_pago', 'contado')
+            ->set('monto_total', '25000')
+            ->assertSee('$25,000.00')
+            ->assertSee('Pago de contado')
+            ->call('createOrder')
+            ->assertHasNoErrors();
+
+        $contadoOrder = Order::whereHas('purchaseOrder', fn ($q) => $q->where('numero_interno', 'OCI-PAGO-1'))->firstOrFail();
+        $this->assertSame('contado', $contadoOrder->tipo_pago);
+        $this->assertSame('25000.00', number_format((float) $contadoOrder->monto_total, 2, '.', ''));
+        $this->assertSame('25000.00', number_format((float) $contadoOrder->monto_anticipo, 2, '.', ''));
+        $this->assertSame('0.00', number_format((float) $contadoOrder->saldo_pendiente, 2, '.', ''));
+        $this->assertNull($contadoOrder->fecha_proximo_pago);
+
+        // 2. Con anticipo: rechaza anticipo mayor al total, calcula resta y guarda fecha próxima de pago
+        Livewire::test(SalesOrderIntake::class)
+            ->set('po_empresa_id', (string) $ssmf->id)
+            ->set('po_cliente_id', (string) $client->id)
+            ->set('po_numero_interno', 'OCI-PAGO-2')
+            ->set('po_fecha_compromiso', today()->addDays(14)->toDateString())
+            ->call('selectOrderType', 'fundicion')
+            ->set('flujo_entrada', 'con_modelo')
+            ->call('selectMachining', false)
+            ->set('producto_id', (string) $product->id)
+            ->set('material_id', (string) $material->id)
+            ->set('cantidad', '2')
+            ->set('peso_unitario_kg', '30')
+            ->set('tipo_pago', 'anticipo')
+            ->set('monto_total', '40000')
+            ->set('monto_anticipo', '50000')
+            ->set('fecha_proximo_pago', $due30)
+            ->call('createOrder')
+            ->assertHasErrors(['monto_anticipo'])
+            ->set('monto_anticipo', '15000')
+            ->assertSee('$25,000.00')
+            ->call('createOrder')
+            ->assertHasNoErrors();
+
+        $anticipoOrder = Order::whereHas('purchaseOrder', fn ($q) => $q->where('numero_interno', 'OCI-PAGO-2'))->firstOrFail();
+        $this->assertSame('anticipo', $anticipoOrder->tipo_pago);
+        $this->assertSame('40000.00', number_format((float) $anticipoOrder->monto_total, 2, '.', ''));
+        $this->assertSame('15000.00', number_format((float) $anticipoOrder->monto_anticipo, 2, '.', ''));
+        $this->assertSame('25000.00', number_format((float) $anticipoOrder->saldo_pendiente, 2, '.', ''));
+        $this->assertSame($due30, $anticipoOrder->fecha_proximo_pago?->toDateString());
+
+        // 3. Sin anticipo: exige monto_total y fecha próxima, abono 0 y resta = total
+        Livewire::test(SalesOrderIntake::class)
+            ->set('po_empresa_id', (string) $ssmf->id)
+            ->set('po_cliente_id', (string) $client->id)
+            ->set('po_numero_interno', 'OCI-PAGO-3')
+            ->set('po_fecha_compromiso', today()->addDays(20)->toDateString())
+            ->call('selectOrderType', 'fundicion')
+            ->set('flujo_entrada', 'con_modelo')
+            ->call('selectMachining', false)
+            ->set('producto_id', (string) $product->id)
+            ->set('material_id', (string) $material->id)
+            ->set('cantidad', '1')
+            ->set('peso_unitario_kg', '30')
+            ->set('tipo_pago', 'sin_anticipo')
+            ->set('monto_total', '18500')
+            ->set('fecha_proximo_pago', $due30)
+            ->call('createOrder')
+            ->assertHasNoErrors();
+
+        $sinAnticipoOrder = Order::whereHas('purchaseOrder', fn ($q) => $q->where('numero_interno', 'OCI-PAGO-3'))->firstOrFail();
+        $this->assertSame('sin_anticipo', $sinAnticipoOrder->tipo_pago);
+        $this->assertSame('0.00', number_format((float) $sinAnticipoOrder->monto_anticipo, 2, '.', ''));
+        $this->assertSame('18500.00', number_format((float) $sinAnticipoOrder->saldo_pendiente, 2, '.', ''));
+        $this->assertSame($due30, $sinAnticipoOrder->fecha_proximo_pago?->toDateString());
+
+        // 4. Crédito 15 días: sugiere fecha automáticamente (+15 días) y refleja el total y fecha en BD
+        Livewire::test(SalesOrderIntake::class)
+            ->set('po_empresa_id', (string) $ssmf->id)
+            ->set('po_cliente_id', (string) $client->id)
+            ->set('po_numero_interno', 'OCI-PAGO-4')
+            ->set('po_fecha_compra', $baseDate)
+            ->set('po_fecha_compromiso', today()->addDays(20)->toDateString())
+            ->call('selectOrderType', 'fundicion')
+            ->set('flujo_entrada', 'con_modelo')
+            ->call('selectMachining', false)
+            ->set('producto_id', (string) $product->id)
+            ->set('material_id', (string) $material->id)
+            ->set('cantidad', '3')
+            ->set('peso_unitario_kg', '30')
+            ->set('tipo_pago', 'credito_15')
+            ->assertSet('fecha_proximo_pago', $due15)
+            ->set('monto_total', '60000')
+            ->call('createOrder')
+            ->assertHasNoErrors();
+
+        $creditoOrder = Order::whereHas('purchaseOrder', fn ($q) => $q->where('numero_interno', 'OCI-PAGO-4'))->firstOrFail();
+        $this->assertSame('credito_15', $creditoOrder->tipo_pago);
+        $this->assertSame('60000.00', number_format((float) $creditoOrder->saldo_pendiente, 2, '.', ''));
+        $this->assertSame($due15, $creditoOrder->fecha_proximo_pago?->toDateString());
     }
 }

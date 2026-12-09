@@ -1,5 +1,10 @@
 @php
+    use App\Support\Format;
     use App\Support\Ui\Presets;
+
+    $selectedClientStatus = $selectedClient?->fiscalCertificateStatus();
+    $showClientFiscalAlert = $selectedClient && in_array($selectedClientStatus, ['vencida', 'por_vencer'], true);
+    $selectedClientExpiry = $selectedClient?->fiscalCertificateExpiresAt();
 @endphp
 
 <div class="rounded-xl border border-white/10 bg-white/3 p-4 space-y-4">
@@ -39,20 +44,22 @@
             <x-ui.field name="po_empresa_id" label="Empresa" :options="$companies" wire:model.live="po_empresa_id" autocomplete="off" required />
             <div class="min-w-0 space-y-1.5">
                 <x-ui.field name="po_cliente_id" label="Cliente" :options="$clients" wire:model.live="po_cliente_id" autocomplete="off" required />
-                <div class="flex justify-start">
-                    <button
-                        type="button"
+                <div class="flex justify-start pt-0.5">
+                    <x-ui.btn
+                        size="sm"
+                        variant="quick"
+                        icon="action.add"
                         wire:click="$dispatch('open-quick-catalog', { kind: 'client' })"
-                        class="inline-flex items-center gap-1 text-xs font-medium text-ember-400 hover:text-ember-300 cursor-pointer"
                     >
-                        <x-ui.icon name="action.add" size="sm" />
-                        <span>Nuevo cliente</span>
-                    </button>
+                        Nuevo cliente
+                    </x-ui.btn>
                 </div>
             </div>
             <x-ui.field
                 name="po_numero_interno"
                 label="Orden de Compra Interna"
+                maxlength="120"
+                data-input-mask="code"
                 wire:model.live.debounce.250ms="po_numero_interno"
                 placeholder="Ej. OCI-2026-100"
                 help="Obligatoria y única en todo el sistema; no se permiten duplicados."
@@ -62,6 +69,8 @@
             <x-ui.field
                 name="po_numero_externo"
                 label="OC Externa del cliente"
+                maxlength="120"
+                data-input-mask="code"
                 wire:model.live.debounce.250ms="po_numero_externo"
                 placeholder="Ej. PO-45009"
                 help="Opcional. Folio que envía el cliente; puede repetirse entre distintos clientes."
@@ -95,5 +104,29 @@
                 <x-ui.field name="orden_compra_id" label="Orden de compra registrada" :options="$purchases" wire:model.live="orden_compra_id" autocomplete="off" required />
             </div>
         </div>
+    @endif
+
+    @if ($showClientFiscalAlert && $selectedClientExpiry)
+        <x-ui.alert
+            :variant="$selectedClientStatus === 'vencida' ? 'bad' : 'warn'"
+            :title="$selectedClientStatus === 'vencida'
+                ? 'Constancia de Situación Fiscal vencida · ' . $selectedClient->nombre
+                : 'Constancia de Situación Fiscal próxima a vencer · ' . $selectedClient->nombre"
+        >
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span>
+                    {{ $selectedClientStatus === 'vencida' ? 'Caducó el' : 'Vence el' }}
+                    <strong class="text-slate-100 num">{{ Format::date($selectedClientExpiry) }}</strong>.
+                    Solicita al cliente su constancia actualizada para renovarla sin bloquear este pedido.
+                </span>
+                <a
+                    href="{{ route('catalogs.index', ['clientes', 'edit' => $selectedClient->id]) }}"
+                    target="_blank"
+                    class="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1 font-semibold text-slate-100 hover:bg-white/20"
+                >
+                    Renovar en Catálogos
+                </a>
+            </div>
+        </x-ui.alert>
     @endif
 </div>

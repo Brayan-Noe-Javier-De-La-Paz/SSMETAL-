@@ -12,6 +12,7 @@
     $levelLabel = $order->tipo_pedido === 'modelo'
         ? 'No aplica (Solo modelo)'
         : ($level ? CastingLevel::formatLabel((int) $level->nivel, (string) $level->nombre) : 'Sin nivel asignado');
+    $levelCharacteristics = ($order->tipo_pedido !== 'modelo' && $level) ? $level->characteristicsList() : [];
     $totalKg = (float) $order->cantidad * (float) $order->peso_unitario_kg;
     $grossKg = round($totalKg * 1.38, 1);
 @endphp
@@ -131,6 +132,11 @@
         <strong>Tipo de pedido:</strong> {{ Labels::get('order_type', $order->tipo_pedido) }}
         &nbsp;&nbsp;|&nbsp;&nbsp;
         <strong>Flujo de entrada:</strong> {{ Labels::get('entry_flow', $order->flujo_entrada) }}
+        @if ($levelCharacteristics !== [])
+            <div style="margin-top:5px;padding-top:5px;border-top:1px dashed #d1d5db;font-size:10px;color:#374151;">
+                <strong>Pruebas incluidas:</strong> {{ implode(' · ', $levelCharacteristics) }}
+            </div>
+        @endif
     </div>
 
     <table>
@@ -190,6 +196,20 @@
                 @endif
             </td>
         </tr>
+        @if ($order->tipo_pago)
+            <tr>
+                <th>Condiciones de pago</th>
+                <td colspan="3">
+                    <strong>{{ Labels::get('payment_terms', $order->tipo_pago) }}</strong>
+                    &nbsp;|&nbsp; Total: <strong>{{ Format::money($order->monto_total) }}</strong>
+                    &nbsp;|&nbsp; Abonado: <strong>{{ Format::money($order->monto_anticipo) }}</strong>
+                    &nbsp;|&nbsp; Resta: <strong>{{ Format::money($order->saldo_pendiente) }}</strong>
+                    @if ($order->fecha_proximo_pago && (float) $order->saldo_pendiente > 0)
+                        &nbsp;|&nbsp; Próximo pago: <strong>{{ Format::date($order->fecha_proximo_pago) }}</strong>
+                    @endif
+                </td>
+            </tr>
+        @endif
         @if ($order->observaciones)
             <tr>
                 <th>Observaciones</th>

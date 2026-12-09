@@ -12,8 +12,8 @@
                 <x-ui.icon name="phase.model_fabrication" size="md" />
             </span>
             <div>
-                <span class="text-section text-ember-400 block">4. Requisitos del modelo</span>
-                Selecciona primero el <strong>Tipo de pedido</strong> en el paso 3 para desplegar las opciones correspondientes.
+                <span class="text-section text-ember-400 block">5. Requisitos del modelo</span>
+                Selecciona primero el <strong>Tipo de pedido</strong> en el paso 4 para desplegar las opciones correspondientes.
             </div>
         </div>
     @else
@@ -23,7 +23,7 @@
                     <x-ui.icon name="phase.model_fabrication" size="md" />
                 </span>
                 <div>
-                    <div class="text-section text-ember-400">4. ¿Necesitan fabricar el modelo? <span aria-hidden="true">*</span></div>
+                    <div class="text-section text-ember-400">5. ¿Necesitan fabricar el modelo? <span aria-hidden="true">*</span></div>
                     <p class="text-meta">Indica si se debe fabricar un modelo nuevo o si el cliente entrega el modelo físico.</p>
                 </div>
             </div>
@@ -73,7 +73,7 @@
                         <x-ui.icon name="phase.model_fabrication" size="md" />
                     </span>
                     <div>
-                        <div class="text-section text-ember-400">4. Requisitos de fabricación del modelo</div>
+                        <div class="text-section text-ember-400">5. Requisitos de fabricación del modelo</div>
                         <p class="text-meta">Modo <strong>Solo Modelo</strong>: requiere dibujo acreditado antes de fabricar y concluye al liberar Calidad.</p>
                     </div>
                 </div>

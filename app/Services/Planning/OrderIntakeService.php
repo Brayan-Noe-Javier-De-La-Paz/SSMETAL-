@@ -91,6 +91,7 @@ class OrderIntakeService
                 default => 'pendiente',
             };
             $modelOrigin = $flow === 'con_modelo' ? 'cliente' : 'fabricacion_interna';
+            $paymentFields = $this->resolvePaymentFields($data);
 
             $order = Order::create([
                 'codigo' => DocumentCode::next($po->empresa_id, $kind === 'modelo' ? 'PM' : 'PF'),
@@ -116,6 +117,11 @@ class OrderIntakeService
                 'modelo_origen' => $modelOrigin,
                 'modelo_acreditado_en' => $hasPhoto ? $now : null,
                 'observaciones' => $data['observaciones'] ?? null,
+                'tipo_pago' => $paymentFields['tipo_pago'],
+                'monto_total' => $paymentFields['monto_total'],
+                'monto_anticipo' => $paymentFields['monto_anticipo'],
+                'saldo_pendiente' => $paymentFields['saldo_pendiente'],
+                'fecha_proximo_pago' => $paymentFields['fecha_proximo_pago'],
                 'medidas_bosquejo' => $this->validator->nullableTrim($data['medidas_bosquejo'] ?? null),
                 'acreditacion_visual_notas' => $this->validator->nullableTrim($data['acreditacion_visual_notas'] ?? null),
             ]);
@@ -371,6 +377,57 @@ class OrderIntakeService
                 'responsable_id' => $user->id,
                 'notas' => 'Ruta corta (Suborden PM): concluye al liberar Calidad',
             ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{tipo_pago: string|null, monto_total: float|null, monto_anticipo: float|null, saldo_pendiente: float|null, fecha_proximo_pago: string|null}
+     */
+    private function resolvePaymentFields(array $data): array
+    {
+        $type = $this->validator->nullableTrim(is_string($data['tipo_pago'] ?? null) ? $data['tipo_pago'] : null);
+        if ($type === null) {
+            return [
+                'tipo_pago' => null,
+                'monto_total' => null,
+                'monto_anticipo' => null,
+                'saldo_pendiente' => null,
+                'fecha_proximo_pago' => null,
+            ];
+        }
+
+        $total = round((float) ($data['monto_total'] ?? 0), 2);
+
+        if ($type === 'contado') {
+            return [
+                'tipo_pago' => $type,
+                'monto_total' => $total,
+                'monto_anticipo' => $total,
+                'saldo_pendiente' => 0.00,
+                'fecha_proximo_pago' => null,
+            ];
+        }
+
+        if ($type === 'sin_anticipo') {
+            return [
+                'tipo_pago' => $type,
+                'monto_total' => $total,
+                'monto_anticipo' => 0.00,
+                'saldo_pendiente' => $total,
+                'fecha_proximo_pago' => $data['fecha_proximo_pago'] ?? null,
+            ];
+        }
+
+        $deposit = round((float) ($data['monto_anticipo'] ?? 0), 2);
+        $balance = round(max(0, $total - $deposit), 2);
+
+        return [
+            'tipo_pago' => $type,
+            'monto_total' => $total,
+            'monto_anticipo' => $deposit,
+            'saldo_pendiente' => $balance,
+            'fecha_proximo_pago' => $balance > 0 ? ($data['fecha_proximo_pago'] ?? null) : null,
+        ];
     }
 
     /** @return array{anio_programacion: int|null, semana_programacion: int|null, inicio_programacion: string|null, fin_programacion: string|null} */

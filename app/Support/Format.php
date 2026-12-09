@@ -39,6 +39,11 @@ final class Format
         return is_numeric($value) ? self::number($value, $decimals).' %' : self::EMPTY;
     }
 
+    public static function money(float|int|string|null $value, int $decimals = 2): string
+    {
+        return is_numeric($value) ? '$'.number_format((float) $value, $decimals) : self::EMPTY;
+    }
+
     public static function date(DateTimeInterface|string|null $value): string
     {
         return self::toDate($value)?->format('d/m/Y') ?? self::EMPTY;
