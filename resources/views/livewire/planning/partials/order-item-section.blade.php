@@ -22,18 +22,18 @@
         </div>
     </div>
 
-    <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+    <div class="grid gap-3 md:grid-cols-2 items-start">
         <div class="min-w-0 space-y-1.5">
             <x-ui.field name="producto_id" label="Producto" :options="$products" wire:model.live="producto_id" autocomplete="off" required />
-            <div class="flex flex-col items-start gap-1.5">
-                <button
-                    type="button"
+            <div class="flex flex-col items-start gap-2 pt-0.5">
+                <x-ui.btn
+                    size="sm"
+                    variant="quick"
+                    icon="action.add"
                     wire:click="$dispatch('open-quick-catalog', { kind: 'product' })"
-                    class="inline-flex items-center gap-1 text-xs font-medium text-ember-400 hover:text-ember-300 cursor-pointer"
                 >
-                    <x-ui.icon name="action.add" size="sm" />
-                    <span>Nuevo producto</span>
-                </button>
+                    Nuevo producto
+                </x-ui.btn>
                 @if ($selectedProduct)
                     <div class="flex flex-wrap items-center gap-1.5">
                         <x-ui.badge variant="neutral" icon="field.code">Interno: {{ $selectedProduct->codigo_interno }}</x-ui.badge>
@@ -54,63 +54,99 @@
                 autocomplete="off"
                 required
             />
-            <div class="flex justify-start">
-                <button
-                    type="button"
+            <div class="flex justify-start pt-0.5">
+                <x-ui.btn
+                    size="sm"
+                    variant="quick"
+                    icon="action.add"
                     wire:click="$dispatch('open-quick-catalog', { kind: 'material', defaultMaterialKind: '{{ $isModelOnly ? 'modelo' : 'fundicion' }}' })"
-                    class="inline-flex items-center gap-1 text-xs font-medium text-ember-400 hover:text-ember-300 cursor-pointer"
                 >
-                    <x-ui.icon name="action.add" size="sm" />
-                    <span>Nuevo material</span>
-                </button>
+                    Nuevo material
+                </x-ui.btn>
             </div>
         </div>
+    </div>
 
-        <x-ui.field
-            name="cantidad"
-            :label="$isModelOnly ? 'Cantidad de modelos' : 'Cantidad de piezas'"
-            type="number"
-            min="1"
-            wire:model.live="cantidad"
-            placeholder="Ej. 10"
-            autocomplete="off"
-            required
-        />
-
-        <x-ui.field
-            name="peso_unitario_kg"
-            label="Peso unitario (kg)"
-            type="number"
-            step="0.001"
-            wire:model.live="peso_unitario_kg"
-            placeholder="{{ $isModelOnly ? 'Dejar vacío si no aplica' : 'Ej. 25.5' }}"
-            autocomplete="off"
-            :required="! $isModelOnly"
-        />
-
-        @if (! $isModelOnly)
-            <div class="min-w-0 space-y-1.5">
+    @if (! $isModelOnly)
+        <div class="grid gap-4 lg:grid-cols-12 items-stretch">
+            <div class="min-w-0 lg:col-span-4 rounded-xl border border-white/10 bg-ink-950/50 p-3.5 space-y-3">
+                <x-ui.field
+                    name="cantidad"
+                    label="Cantidad de piezas"
+                    type="number"
+                    min="1"
+                    max="1000000"
+                    step="1"
+                    inputmode="numeric"
+                    data-input-mask="integer"
+                    wire:model.live="cantidad"
+                    placeholder="Ej. 10"
+                    autocomplete="off"
+                    required
+                />
+                <x-ui.field
+                    name="peso_unitario_kg"
+                    label="Peso unitario (kg)"
+                    type="number"
+                    step="0.001"
+                    min="0.001"
+                    max="999999"
+                    inputmode="decimal"
+                    data-input-mask="decimal"
+                    wire:model.live="peso_unitario_kg"
+                    placeholder="Ej. 25.5"
+                    autocomplete="off"
+                    required
+                />
                 <x-ui.field
                     name="nivel_fundicion_id"
                     label="Nivel de fundición"
                     :options="$levels"
                     wire:model.live="nivel_fundicion_id"
-                    help="Opcional. Se incluye en el PDF de Orden de Compra Interna."
+                    help="Predeterminado: Nivel 3 (estándar comercial). Se incluye en el PDF de OC Interna."
                     autocomplete="off"
                 />
-                <div class="flex justify-start">
-                    <button
-                        type="button"
-                        wire:click="$dispatch('open-quick-catalog', { kind: 'level' })"
-                        class="inline-flex items-center gap-1 text-xs font-medium text-ember-400 hover:text-ember-300 cursor-pointer"
-                    >
-                        <x-ui.icon name="action.add" size="sm" />
-                        <span>Nuevo nivel</span>
-                    </button>
-                </div>
             </div>
-        @endif
-    </div>
+
+            <div class="min-w-0 lg:col-span-8">
+                <x-ui.casting-level-spec
+                    :level="$selectedLevel"
+                    :total-characteristics="$totalLevelCharacteristics"
+                    :expanded="true"
+                />
+            </div>
+        </div>
+    @else
+        <div class="grid gap-3 md:grid-cols-2 items-start">
+            <x-ui.field
+                name="cantidad"
+                label="Cantidad de modelos"
+                type="number"
+                min="1"
+                max="1000000"
+                step="1"
+                inputmode="numeric"
+                data-input-mask="integer"
+                wire:model.live="cantidad"
+                placeholder="Ej. 10"
+                autocomplete="off"
+                required
+            />
+            <x-ui.field
+                name="peso_unitario_kg"
+                label="Peso unitario (kg)"
+                type="number"
+                step="0.001"
+                min="0"
+                max="999999"
+                inputmode="decimal"
+                data-input-mask="decimal"
+                wire:model.live="peso_unitario_kg"
+                placeholder="Dejar vacío si no aplica"
+                autocomplete="off"
+            />
+        </div>
+    @endif
 
     <x-ui.field
         name="observaciones"

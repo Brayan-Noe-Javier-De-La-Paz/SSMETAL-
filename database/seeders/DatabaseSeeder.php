@@ -16,7 +16,14 @@ class DatabaseSeeder extends Seeder
         Company::firstOrCreate(['codigo' => 'SSMF'], ['nombre' => 'SS Metal Foundry']);
         Company::firstOrCreate(['codigo' => 'SFS'], ['nombre' => 'Steel Fused Solutions']);
         for ($n = 1; $n <= 5; $n++) {
-            CastingLevel::firstOrCreate(['nivel' => $n], ['nombre' => 'Nivel '.$n]);
+            CastingLevel::firstOrCreate(
+                ['nivel' => $n],
+                [
+                    'nombre' => 'Nivel '.$n,
+                    'caracteristicas' => CastingLevel::defaultCharacteristicsForLevel($n),
+                    'es_predeterminado' => $n === CastingLevel::DEFAULT_LEVEL_NUMBER,
+                ],
+            );
         }
         $statuses = [
             'pendiente' => 'Por fundir / pendiente',
