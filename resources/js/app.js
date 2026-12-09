@@ -1,5 +1,8 @@
 import axios from 'axios';
 import Swal from 'sweetalert2';
+import { registerPostalLookup } from './postal-lookup';
+
+registerPostalLookup();
 
 // Axios configurado con CSRF y cabecera AJAX estándar para Laravel.
 window.axios = axios;
@@ -182,15 +185,231 @@ function setupTopProgressBar() {
     });
 }
 
+/** Bloquea el scroll de la vista de fondo y redirige la rueda del mouse al modal activo cuando se scrollea fuera de su cuerpo. */
+function setupModalScrollControl() {
+    if (window.__ssmfModalScrollBound) return;
+    window.__ssmfModalScrollBound = true;
+
+    const isVisibleDialog = (el) => {
+        if (!(el instanceof HTMLElement) || !el.isConnected) return false;
+        const style = getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden' && el.getClientRects().length > 0;
+    };
+
+    const getVisibleModalDialogs = () =>
+        Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]'))
+            .filter(isVisibleDialog)
+            .sort((a, b) => {
+                const za = Number.parseInt(getComputedStyle(a).zIndex, 10) || 0;
+                const zb = Number.parseInt(getComputedStyle(b).zIndex, 10) || 0;
+                return za - zb;
+            });
+
+    const syncBodyScrollLock = () => {
+        const hasOpenModal = getVisibleModalDialogs().length > 0;
+        const wasOpen = document.documentElement.classList.contains('ssmf-modal-open');
+
+        if (hasOpenModal && !wasOpen) {
+            const gap = window.innerWidth - document.documentElement.clientWidth;
+            if (gap > 0) {
+                document.body.style.paddingRight = `${gap}px`;
+            }
+        } else if (!hasOpenModal && wasOpen) {
+            document.body.style.paddingRight = '';
+        }
+
+        document.documentElement.classList.toggle('ssmf-modal-open', hasOpenModal);
+        document.body.classList.toggle('ssmf-modal-open', hasOpenModal);
+    };
+
+    const isScrollableY = (el) => {
+        if (!(el instanceof HTMLElement)) return false;
+        const overflowY = getComputedStyle(el).overflowY;
+        return (overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1;
+    };
+
+    const canScrollInDirection = (el, deltaY) => {
+        if (deltaY < 0) return el.scrollTop > 0;
+        if (deltaY > 0) return el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+        return false;
+    };
+
+    const findPrimaryScrollBody = (dialog) => {
+        const explicit = dialog.querySelector('[data-modal-scroll]');
+        if (isScrollableY(explicit)) return explicit;
+        return Array.from(dialog.querySelectorAll('*')).find(isScrollableY) || null;
+    };
+
+    let rafPending = false;
+    const scheduleSync = () => {
+        if (rafPending) return;
+        rafPending = true;
+        requestAnimationFrame(() => {
+            rafPending = false;
+            syncBodyScrollLock();
+        });
+    };
+
+    window.__ssmfSyncModalScroll = syncBodyScrollLock;
+    syncBodyScrollLock();
+
+    const observer = new MutationObserver(scheduleSync);
+    observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['style', 'class', 'hidden'],
+    });
+
+    document.addEventListener(
+        'wheel',
+        (event) => {
+            if (event.ctrlKey) return;
+            const dialogs = getVisibleModalDialogs();
+            if (dialogs.length === 0) return;
+
+            const topDialog = dialogs[dialogs.length - 1];
+            const deltaY =
+                event.deltaMode === 1
+                    ? event.deltaY * 32
+                    : event.deltaMode === 2
+                      ? event.deltaY * 320
+                      : event.deltaY;
+
+            if (Math.abs(deltaY) < 0.01) return;
+
+            let node = event.target instanceof Element ? event.target : event.target?.parentElement;
+            while (node && node !== topDialog && topDialog.contains(node)) {
+                if (isScrollableY(node) && canScrollInDirection(node, deltaY)) {
+                    return;
+                }
+                node = node.parentElement;
+            }
+
+            event.preventDefault();
+            const primaryBody = findPrimaryScrollBody(topDialog);
+            if (primaryBody && !primaryBody.contains(event.target)) {
+                primaryBody.scrollTop += deltaY;
+            }
+        },
+        { passive: false },
+    );
+}
+
+/** Máscaras y restricciones en vivo para RFC, teléfono con LADA, correo, nombres, códigos y números. */
+function setupInputRestrictions() {
+    if (window.__ssmfInputRestrictionsBound) return;
+    window.__ssmfInputRestrictionsBound = true;
+
+    const twoDigitMxLadas = new Set(['33', '55', '81']);
+
+    const formatMxTen = (digits) => {
+        if (digits.length >= 2 && twoDigitMxLadas.has(digits.slice(0, 2))) {
+            return [digits.slice(0, 2), digits.slice(2, 6), digits.slice(6, 10)].filter(Boolean).join(' ');
+        }
+        return [digits.slice(0, 3), digits.slice(3, 6), digits.slice(6, 10)].filter(Boolean).join(' ');
+    };
+
+    const formatPhoneValue = (raw) => {
+        const hasPlus = raw.trimStart().startsWith('+');
+        const maxDigits = hasPlus ? 13 : 10;
+        const digits = raw.replace(/\D+/g, '').slice(0, maxDigits);
+
+        if (!digits) return hasPlus ? '+' : '';
+        if (!hasPlus) return formatMxTen(digits);
+
+        if (digits.startsWith('52')) {
+            const rest = digits.slice(2);
+            return rest ? `+52 ${formatMxTen(rest)}` : '+52';
+        }
+        if (digits.startsWith('1')) {
+            const rest = digits.slice(1);
+            if (!rest) return '+1';
+            return `+1 ${[rest.slice(0, 3), rest.slice(3, 6), rest.slice(6, 10)].filter(Boolean).join(' ')}`;
+        }
+        return `+${digits}`;
+    };
+
+    const sanitizeByMask = (mask, raw) => {
+        switch (mask) {
+            case 'rfc':
+                return raw.toUpperCase().replace(/[^A-ZÑ&0-9]/g, '').slice(0, 13);
+            case 'phone':
+                return formatPhoneValue(raw);
+            case 'email':
+                return raw.replace(/\s+/g, '');
+            case 'person-name':
+                return raw.replace(/[^\p{L}\s.'-]/gu, '');
+            case 'username':
+                return raw.toLowerCase().replace(/[^a-z0-9._-]/g, '');
+            case 'code':
+                return raw.toUpperCase().replace(/[^A-Z0-9._/-]/g, '');
+            case 'integer':
+                return raw.replace(/\D+/g, '');
+            default:
+                return raw;
+        }
+    };
+
+    document.addEventListener('keydown', (event) => {
+        const el = event.target;
+        if (!(el instanceof HTMLInputElement)) return;
+        const mask = el.dataset.inputMask;
+        if (!mask) return;
+
+        if (mask === 'integer' && ['e', 'E', '+', '-', '.', ','].includes(event.key)) {
+            event.preventDefault();
+        } else if (mask === 'decimal' && ['e', 'E', '+', '-'].includes(event.key)) {
+            event.preventDefault();
+        }
+    });
+
+    document.addEventListener(
+        'input',
+        (event) => {
+            const el = event.target;
+            if (!(el instanceof HTMLInputElement)) return;
+            const mask = el.dataset.inputMask;
+            if (!mask || mask === 'decimal') return;
+
+            const prev = el.value;
+            const next = sanitizeByMask(mask, prev);
+            if (next !== prev) {
+                el.value = next;
+            }
+        },
+        true,
+    );
+
+    document.addEventListener(
+        'blur',
+        (event) => {
+            const el = event.target;
+            if (!(el instanceof HTMLInputElement)) return;
+            const mask = el.dataset.inputMask;
+            if (mask === 'email') {
+                const next = el.value.trim().toLowerCase();
+                if (next !== el.value) el.value = next;
+            }
+        },
+        true,
+    );
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     startSsmfClock();
     setupTopProgressBar();
+    setupModalScrollControl();
+    setupInputRestrictions();
     if (document.querySelector('[aria-invalid="true"], [data-validation-alert]')) {
         const count = document.querySelectorAll('[aria-invalid="true"]').length;
         focusFirstValidationError(false, count);
     }
 });
-document.addEventListener('livewire:navigated', startSsmfClock);
+document.addEventListener('livewire:navigated', () => {
+    startSsmfClock();
+    window.__ssmfSyncModalScroll?.();
+});
 
 /** Evita doble envío en formularios clásicos POST/PUT/DELETE conservando el contenido y mostrando spinner. */
 document.addEventListener('submit', (event) => {

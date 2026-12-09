@@ -292,6 +292,11 @@
         overflow-x: clip; /* cero scroll horizontal de página */
     }
 
+    html.ssmf-modal-open,
+    body.ssmf-modal-open {
+        overflow: hidden;
+    }
+
     body {
         min-height: 100dvh;
         margin: 0;

@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\CastingLevel;
 use Illuminate\Support\Facades\Blade;
 use Tests\TestCase;
 
@@ -152,5 +153,57 @@ class UiComponentsTest extends TestCase
         $this->assertStringNotContainsString('Cerrar panel', $drawerForm);
         $this->assertStringContainsString('Cancelar', $warning);
         $this->assertStringNotContainsString('Cerrar modal', $warning);
+    }
+
+    public function test_quick_button_renders_prominent_variant_and_skips_magic_wire_target(): void
+    {
+        $html = Blade::render('<x-ui.btn size="sm" variant="quick" icon="action.add" wire:click="$dispatch(\'open-quick-catalog\', { kind: \'level\' })">Nuevo nivel</x-ui.btn>');
+
+        $this->assertStringContainsString('border-ember-400/60', $html);
+        $this->assertStringContainsString('bg-ember-500/20', $html);
+        $this->assertStringContainsString('data-icon="action.add"', $html);
+        $this->assertStringContainsString('Nuevo nivel', $html);
+        $this->assertStringNotContainsString('wire:target="$dispatch', $html);
+    }
+
+    public function test_casting_level_spec_component_renders_included_characteristics_and_default_badge(): void
+    {
+        $level = new CastingLevel([
+            'nivel' => 3,
+            'nombre' => 'Nivel 3',
+            'caracteristicas' => CastingLevel::defaultCharacteristicsForLevel(3),
+            'es_predeterminado' => true,
+        ]);
+
+        $html = Blade::render('<x-ui.casting-level-spec :level="$level" :total-characteristics="8" />', ['level' => $level]);
+
+        $this->assertStringContainsString('Alcance · Nivel 3', $html);
+        $this->assertStringContainsString('Estándar', $html);
+        $this->assertStringContainsString('75%', $html);
+        $this->assertStringContainsString('6/8 pruebas', $html);
+        $this->assertStringContainsString('role="img"', $html);
+        $this->assertStringContainsString('Análisis químico', $html);
+        $this->assertStringContainsString('Partículas magnéticas', $html);
+
+        $skeleton = Blade::render('<x-ui.casting-level-spec :level="null" :expanded="true" :total-characteristics="8" />');
+        $this->assertStringContainsString('Sin seleccionar', $skeleton);
+        $this->assertStringContainsString('0%', $skeleton);
+        $this->assertStringContainsString('0/8 pruebas', $skeleton);
+        $this->assertStringContainsString('Selecciona un nivel de fundición', $skeleton);
+
+        $hidden = Blade::render('<x-ui.casting-level-spec :level="null" />');
+        $this->assertSame('', trim($hidden));
+    }
+
+    public function test_phone_field_component_renders_country_dial_selector_and_hidden_input(): void
+    {
+        $html = Blade::render('<x-ui.phone-field name="telefono" value="+1 956 123 4567" />');
+
+        $this->assertStringContainsString('País y LADA', $html);
+        $this->assertStringContainsString('México (+52)', $html);
+        $this->assertStringContainsString('Estados Unidos (+1)', $html);
+        $this->assertStringContainsString('España (+34)', $html);
+        $this->assertStringContainsString('type="hidden" name="telefono"', $html);
+        $this->assertStringContainsString('9561234567', $html);
     }
 }

@@ -25,6 +25,10 @@ class PresetsTest extends TestCase
     {
         $this->assertSame('glass-modal', Presets::get('card.modal'));
         $this->assertSame('glass-2', Presets::get('card.raised'));
+        $this->assertStringContainsString('overscroll-contain', Presets::get('modal.backdrop'));
+        $this->assertStringContainsString('overscroll-contain', Presets::get('modal.body'));
+        $this->assertStringContainsString('overscroll-contain', Presets::get('drawer.backdrop'));
+        $this->assertStringContainsString('overscroll-contain', Presets::get('drawer.body'));
 
         foreach (['ok', 'warn', 'ember', 'bad', 'info'] as $state) {
             $this->assertSame("badge-{$state}", Presets::get("badge.{$state}"));
@@ -81,6 +85,8 @@ class PresetsTest extends TestCase
     public function test_secondary_button_alert_help_and_chip_count_presets_exist(): void
     {
         $this->assertStringContainsString('ember-400', Presets::get('btn.secondary'));
+        $this->assertStringContainsString('border-ember-400/60', Presets::get('btn.quick'));
+        $this->assertStringContainsString('bg-ember-500/20', Presets::get('btn.quick'));
         $this->assertStringContainsString('animate-fade-up', Presets::get('alert.base'));
         $this->assertStringContainsString('border-ok/35', Presets::get('alert.ok'));
         $this->assertStringContainsString('border-bad/35', Presets::get('alert.bad'));

@@ -22,6 +22,7 @@
                     <x-ui.field
                         name="nombre"
                         label="Nombre"
+                        maxlength="255"
                         :value="$editing->nombre"
                         :required="true"
                     />
@@ -31,6 +32,9 @@
                         :value="$editing->usuario"
                         :required="true"
                         autocomplete="off"
+                        minlength="3"
+                        maxlength="50"
+                        data-input-mask="username"
                         placeholder="ej. jperez"
                         pattern="[a-z0-9._\-]+"
                         title="Minúsculas, números, punto, guion y guion bajo; sin espacios"
@@ -39,6 +43,9 @@
                         name="correo"
                         label="Correo (opcional)"
                         type="email"
+                        inputmode="email"
+                        maxlength="255"
+                        data-input-mask="email"
                         :value="$editing->correo"
                     />
                     <x-ui.field
@@ -58,12 +65,16 @@
                         name="contrasena"
                         label="Contraseña (mínimo 12 caracteres)"
                         type="password"
+                        minlength="12"
+                        maxlength="128"
                         autocomplete="new-password"
                     />
                     <x-ui.field
                         name="contrasena_confirmation"
                         label="Confirmar contraseña"
                         type="password"
+                        minlength="12"
+                        maxlength="128"
                         autocomplete="new-password"
                     />
 

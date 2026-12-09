@@ -49,13 +49,14 @@
                             </div>
 
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <button
-                                    type="button"
+                                <x-ui.btn
+                                    size="sm"
+                                    variant="quick"
+                                    icon="action.add"
                                     wire:click="setTab('modelos'); $set('showModelForm', true)"
-                                    class="text-xs font-medium text-ember-400 hover:underline cursor-pointer"
                                 >
-                                    + Dar de alta modelo nuevo en catálogo
-                                </button>
+                                    Dar de alta modelo nuevo en catálogo
+                                </x-ui.btn>
                                 <x-ui.btn size="sm" variant="secondary" icon="action.check_off" wire:click="linkModelToOrder({{ $order->id }})">
                                     Confirmar recepción y pasar a Ingeniería
                                 </x-ui.btn>

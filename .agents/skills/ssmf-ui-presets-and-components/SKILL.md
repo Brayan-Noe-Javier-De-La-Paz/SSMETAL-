@@ -32,7 +32,7 @@ Archivos: [`Format`](../../../app/Support/Format.php) · [`Labels`](../../../app
 | `x-ui.page-header` | `title`, `icon`, `eyebrow`, `subtitle`, `helpTitle`, `helpSteps` · slot = acciones, `help` | Título con `truncate`; guía rápida desplegable opcional. |
 | `x-ui.card`            | `variant` (`flat` `raised` `modal` `accent` `solid`), `title`, `icon`, `padded`                | `solid` para contenido largo (sin blur); `raised` solo tarjetas flotantes.   |
 | `x-ui.table`           | slot = `<table>` · slot nombrado `cards`                                                       | HTML plano; el contenedor estiliza. `cards` → tarjetas `< md`.               |
-| `x-ui.btn`             | `variant` (`primary` `secondary` `ghost` `danger`), `size` (`sm` `md` `lg` `icon`), `icon`, `href`, `type`, `loadingTarget` | Con `href` es `<a>`. `size="icon"` exige `aria-label`. Spinner auto con `wire:click`. |
+| `x-ui.btn`             | `variant` (`primary` `secondary` `quick` `ghost` `danger`), `size` (`sm` `md` `lg` `icon`), `icon`, `href`, `type`, `loadingTarget` | Con `href` es `<a>`. `size="icon"` exige `aria-label`. Spinner auto con `wire:click`. |
 | `x-ui.alert`           | `variant` (`ok` `warn` `bad` `info` `ember`), `title`, `icon`, `dismissible`, `actionLabel`, `actionHref` | Aviso unificado con cierre opcional y botón de acción directa. |
 | `x-ui.help-tip`        | `title`, `steps`, `hint`                                                                       | Guía rápida colapsable con pasos numerados para usuarios nuevos. |
 | `x-ui.badge`           | `group` + `value` **o** `variant` (`ok` `warn` `ember` `bad` `info` `neutral`) + `icon`        | Etiqueta/color desde `Labels` cuando hay `group`.                            |
@@ -46,6 +46,7 @@ Archivos: [`Format`](../../../app/Support/Format.php) · [`Labels`](../../../app
 | `x-ui.confirm-warning` | `name`, `title`, `message`, `confirmLabel`, `requireReason`                                    | Advertencia con motivo obligatorio (subcarga o moldear/vaciar mismo día).    |
 | `x-ui.tabs`            | `tabs` (`['clave' => ['label', 'icon']]`), `active`                                            | Pestañas accesibles con Alpine (`x-show="tab === 'clave'"`).                 |
 | `x-ui.checklist`       | `steps` (array de etapas `number`, `title`, `area`, `status`, `owner`, `date`, `note`)         | Ruta de 13 etapas SSMETAL (`done`, `active`, `pending`, `skipped`).          |
+| `x-ui.casting-level-spec` | `level` (instancia de `CastingLevel` o `null`)                                             | Molde con pruebas/características incluidas en el nivel de fundición elegido.|
 | `x-ui.toast`           | —                                                                                              | Escucha evento `toast` (usa `window.ssmfToast` si está cargado).             |
 
 > El `<x-field>` antiguo (`components/field.blade.php`) sigue vivo para las vistas sin migrar. En vistas nuevas se usa `x-ui.field`. Se elimina en la Fase 9.
@@ -123,11 +124,14 @@ Reglas de tabla:
 - **Cierre de modales y drawers (regla única, nunca duplicar `X` + `Cancelar`):**
   - Modales/drawers de formulario, captura, confirmación o selector que ya incluyen botón `Cancelar` o `Cerrar` en el footer: pasar `:close-button="false"` para ocultar la `X` superior derecha (preferir solo `Cancelar`).
   - Modales informativos o de notificación: usar solo `Aceptar` (`:close-button="false"`) o `Aceptar` + `X` (`closeButton` en `true`). Modales/drawers de solo consulta o búsqueda sin footer usan únicamente la `X`.
+- **Etiquetas, títulos y opciones atómicas (prohibido combinar dos nombres):**
+  - Nunca escribir etiquetas de campo, títulos de sección ni opciones de selector combinando dos conceptos con `/` u `o` (ej. `Tratamiento / Título`, `Puesto o área`, `Dirección / planta`). Usa siempre un único nombre directo y natural del negocio (`Cargo`, `Puesto`, `Dirección de entrega`).
 
 ## 6. Anti-patrones
 
 | ❌                                                               | ✅                                                          |
 | ---------------------------------------------------------------- | ----------------------------------------------------------- |
+| `Tratamiento / Título` · `Puesto o área`                         | `Cargo` · `Puesto` (un único nombre claro)                  |
 | `{{ number_format($ot->peso_kg, 2) }} kg`                        | `{{ Format::kg($ot->peso_kg) }}`                            |
 | `['disponible' => 'Disponible', …][$f->estado]`                  | `Labels::get('furnace_status', $f->estado)`                 |
 | `<span class="rounded-full bg-green-500/20 …">Disponible</span>` | `<x-ui.badge group="furnace_status" :value="$f->estado" />` |
