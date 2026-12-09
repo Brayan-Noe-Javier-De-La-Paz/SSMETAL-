@@ -24,6 +24,8 @@
     </div>
 
     <div class="flex items-center gap-2 @2xl/topbar:gap-3 shrink-0">
+        <x-nav.fiscal-alerts :fiscal-alerts="$fiscalAlerts ?? []" />
+
         <button
             type="button"
             x-on:click="$dispatch('open-global-search')"

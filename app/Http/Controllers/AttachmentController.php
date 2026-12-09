@@ -3,9 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attachment;
-use Illuminate\Filesystem\FilesystemAdapter;
+use App\Services\Engineering\AttachmentService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -16,9 +15,8 @@ class AttachmentController extends Controller
     {
         abort_unless($request->user()?->activo, 403);
 
-        /** @var FilesystemAdapter $disk */
-        $disk = Storage::disk('local');
-        abort_unless($disk->exists($attachment->ruta_storage), 404);
+        $disk = AttachmentService::resolveDiskForPath($attachment->ruta_storage);
+        abort_unless($disk !== null, 404);
 
         return $disk->download(
             $attachment->ruta_storage,
@@ -30,9 +28,8 @@ class AttachmentController extends Controller
     {
         abort_unless($request->user()?->activo, 403);
 
-        /** @var FilesystemAdapter $disk */
-        $disk = Storage::disk('local');
-        abort_unless($disk->exists($attachment->ruta_storage), 404);
+        $disk = AttachmentService::resolveDiskForPath($attachment->ruta_storage);
+        abort_unless($disk !== null, 404);
 
         $ext = strtolower((string) $attachment->extension);
         $mime = $this->inlineMimeForExtension($ext, $attachment->mime_type ?: 'application/octet-stream');

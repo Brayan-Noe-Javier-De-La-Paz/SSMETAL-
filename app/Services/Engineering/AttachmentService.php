@@ -4,10 +4,12 @@ namespace App\Services\Engineering;
 
 use App\Models\Attachment;
 use App\Models\AuditLog;
+use App\Models\Client;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\WarehouseModel;
 use App\Support\Labels;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -18,11 +20,32 @@ use Illuminate\Validation\ValidationException;
 
 class AttachmentService
 {
+    public const DISK = 'documents';
+
     public const ALLOWED_EXTENSIONS = ['pdf', 'dwg', 'jpg', 'jpeg', 'png', 'webp'];
+
+    public const FISCAL_CERTIFICATE_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
 
     public const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 
     public const MAX_BYTES = 20_971_520; // 20 MB
+
+    public static function resolveDiskForPath(?string $path): ?FilesystemAdapter
+    {
+        if (! is_string($path) || $path === '') {
+            return null;
+        }
+
+        foreach ([self::DISK, 'local'] as $diskName) {
+            /** @var FilesystemAdapter $disk */
+            $disk = Storage::disk($diskName);
+            if ($disk->exists($path)) {
+                return $disk;
+            }
+        }
+
+        return null;
+    }
 
     public function store(
         UploadedFile $file,
@@ -44,16 +67,22 @@ class AttachmentService
         Validator::make(
             ['entidad_tipo' => $entityType, 'categoria' => $category, 'notas' => $notes],
             [
-                'entidad_tipo' => ['required', Rule::in([Order::class, WarehouseModel::class])],
+                'entidad_tipo' => ['required', Rule::in([Order::class, WarehouseModel::class, Client::class])],
                 'categoria' => ['required', Rule::in(array_keys(Labels::options('attachment_category')))],
                 'notas' => ['nullable', 'string', 'max:500'],
             ],
         )->validate();
 
         $extension = strtolower((string) (pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION) ?: $file->getClientOriginalExtension()));
-        if (! in_array($extension, self::ALLOWED_EXTENSIONS, true)) {
+        $allowedExtensions = $category === 'constancia_situacion_fiscal'
+            ? self::FISCAL_CERTIFICATE_EXTENSIONS
+            : self::ALLOWED_EXTENSIONS;
+
+        if (! in_array($extension, $allowedExtensions, true)) {
             throw ValidationException::withMessages([
-                'archivo' => 'Solo se permiten archivos PDF, DWG o imágenes (JPG, PNG, WEBP).',
+                'archivo' => $category === 'constancia_situacion_fiscal'
+                    ? 'La constancia debe ser un archivo PDF o imagen (JPG, PNG, WEBP).'
+                    : 'Solo se permiten archivos PDF, DWG o imágenes (JPG, PNG, WEBP).',
             ]);
         }
 
@@ -64,11 +93,10 @@ class AttachmentService
             ]);
         }
 
-        $slug = $entityType === Order::class ? 'pedidos' : 'modelos';
-        $filename = Str::uuid()->toString().'.'.$extension;
-        $directory = "documentos/{$slug}/{$entityId}";
+        $filename = now()->format('Y-m-d').'_'.Str::uuid()->toString().'.'.$extension;
+        $directory = $this->buildDirectory($entityType, $entityId, $category);
 
-        $storedPath = Storage::disk('local')->putFileAs($directory, $file, $filename);
+        $storedPath = Storage::disk(self::DISK)->putFileAs($directory, $file, $filename);
         if (! $storedPath) {
             throw ValidationException::withMessages([
                 'archivo' => 'No se pudo almacenar el archivo en el servidor.',
@@ -121,11 +149,11 @@ class AttachmentService
         abort_unless($user->activo, 403);
 
         $ext = strtolower($extension);
-        $slug = $entityType === Order::class ? 'pedidos' : 'modelos';
-        $filename = Str::uuid()->toString().'.'.$ext;
-        $storedPath = "documentos/{$slug}/{$entityId}/{$filename}";
+        $filename = now()->format('Y-m-d').'_'.Str::uuid()->toString().'.'.$ext;
+        $directory = $this->buildDirectory($entityType, $entityId, $category);
+        $storedPath = "{$directory}/{$filename}";
 
-        $written = Storage::disk('local')->put($storedPath, $contents);
+        $written = Storage::disk(self::DISK)->put($storedPath, $contents);
         if (! $written) {
             throw ValidationException::withMessages([
                 'archivo' => 'No se pudo almacenar el documento generado en el servidor.',
@@ -186,8 +214,8 @@ class AttachmentService
 
             $attachment->delete();
 
-            if ($path && Storage::disk('local')->exists($path)) {
-                Storage::disk('local')->delete($path);
+            if ($path) {
+                self::resolveDiskForPath($path)?->delete($path);
             }
 
             AuditLog::create([
@@ -198,5 +226,44 @@ class AttachmentService
                 'detalles' => ['archivo' => $name],
             ]);
         }, 3);
+    }
+
+    private function buildDirectory(string $entityType, int $entityId, string $category): string
+    {
+        $safeCategory = preg_replace('/[^a-z0-9_]+/', '_', strtolower($category)) ?: 'general';
+
+        return match ($entityType) {
+            Client::class => $this->buildClientDirectory($entityId, $safeCategory),
+            Order::class => $this->buildOrderDirectory($entityId, $safeCategory),
+            WarehouseModel::class => $this->buildModelDirectory($entityId, $safeCategory),
+            default => "otros/{$entityId}/{$safeCategory}",
+        };
+    }
+
+    private function buildClientDirectory(int $clientId, string $category): string
+    {
+        $name = Client::query()->whereKey($clientId)->value('nombre');
+        $slug = Str::limit(Str::slug((string) $name), 50, '');
+        $folder = $slug !== '' ? "{$clientId}-{$slug}" : "{$clientId}-cliente";
+
+        return "informacion_cliente/{$folder}/{$category}";
+    }
+
+    private function buildOrderDirectory(int $orderId, string $category): string
+    {
+        $code = Order::query()->whereKey($orderId)->value('codigo');
+        $safeCode = preg_replace('/[^A-Za-z0-9\-_]+/', '', (string) $code) ?? '';
+        $folder = $safeCode !== '' ? $safeCode : (string) $orderId;
+
+        return "pedidos/{$folder}/{$category}";
+    }
+
+    private function buildModelDirectory(int $modelId, string $category): string
+    {
+        $code = WarehouseModel::query()->whereKey($modelId)->value('codigo_interno');
+        $safeCode = preg_replace('/[^A-Za-z0-9\-_]+/', '', (string) $code) ?? '';
+        $folder = $safeCode !== '' ? $safeCode : (string) $modelId;
+
+        return "modelos/{$folder}/{$category}";
     }
 }

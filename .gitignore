@@ -5,6 +5,8 @@
 /storage/*.key
 /storage/app/*
 !/storage/app/.gitignore
+/storage/app/DOCUMENTACION_SSMF_AND_SFM
+/storage/app/DOCUMENTACION_SSMF_AND_SFM/*
 /storage/framework/cache/*
 !/storage/framework/cache/.gitignore
 /storage/framework/sessions/*
