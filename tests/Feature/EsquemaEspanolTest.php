@@ -29,20 +29,26 @@ class EsquemaEspanolTest extends TestCase
                 }
             }
         }
-        $this->assertSame(6, count($this->app['migration.repository']->getRan()));
+        $this->assertSame(12, count($this->app['migration.repository']->getRan()));
 
-        foreach (['modelos_almacen', 'fusiones', 'solicitudes_car', 'archivos_adjuntos', 'checklist_procesos'] as $tabla) {
+        foreach (['codigos_postales', 'modelos_almacen', 'fusiones', 'solicitudes_car', 'archivos_adjuntos', 'checklist_procesos'] as $tabla) {
             $this->assertTrue(Schema::hasTable($tabla), $tabla);
         }
 
         $this->assertTrue(Schema::hasColumns('usuarios', ['usuario', 'modo_piso']));
-        $this->assertTrue(Schema::hasColumns('clientes', ['razon_social', 'telefono', 'condiciones_pago']));
+        $this->assertTrue(Schema::hasColumns('clientes', [
+            'razon_social', 'rfc', 'uso_cfdi', 'correo_empresa', 'fecha_constancia_fiscal',
+            'telefono', 'contacto_titulo', 'contacto_nombres', 'contacto_apellido_paterno', 'contacto_apellido_materno',
+            'direccion_fiscal_datos', 'direccion_entrega_datos', 'condiciones_pago',
+        ]));
         $this->assertTrue(Schema::hasColumns('pedidos', [
             'bloqueo_motivo', 'ruta_flujo', 'hoja_proceso_datos',
             'dibujo_estado', 'modelo_estado', 'modelo_origen',
+            'tipo_pago', 'monto_total', 'monto_anticipo', 'saldo_pendiente', 'fecha_proximo_pago',
         ]));
         $this->assertTrue(Schema::hasColumns('solicitudes_car', ['tipo', 'categoria_origen', 'proveedor_externo']));
         $this->assertTrue(Schema::hasColumns('materiales', ['tipo', 'familia_carga']));
+        $this->assertTrue(Schema::hasColumns('niveles_fundicion', ['caracteristicas', 'es_predeterminado']));
     }
 
     public function test_factory_y_autenticacion_utilizan_las_columnas_traducidas(): void
@@ -77,6 +83,8 @@ class EsquemaEspanolTest extends TestCase
         $this->assertContains('ordenes_trabajo_pedido_estado_indice', array_column(Schema::getIndexes('ordenes_trabajo'), 'name'));
         $this->assertContains('bitacora_sistema_entidad_id_indice', array_column(Schema::getIndexes('bitacora_sistema'), 'name'));
         $this->assertContains('clientes_rfc_indice', array_column(Schema::getIndexes('clientes'), 'name'));
+        $this->assertContains('clientes_fecha_constancia_fiscal_indice', array_column(Schema::getIndexes('clientes'), 'name'));
+        $this->assertContains('codigos_postales_codigo_postal_indice', array_column(Schema::getIndexes('codigos_postales'), 'name'));
         $this->assertContains('modelos_almacen_ubicacion_indice', array_column(Schema::getIndexes('modelos_almacen'), 'name'));
         $this->assertContains('archivos_adjuntos_entidad_categoria_indice', array_column(Schema::getIndexes('archivos_adjuntos'), 'name'));
 

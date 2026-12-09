@@ -33,4 +33,12 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
+
+    // Capa 2 de códigos postales: consulta en línea opcional (por defecto Zippopotam MX).
+    // Vacío = solo catálogo local + captura manual. Usa {cp} como marcador.
+    'postal_codes' => [
+        'url' => env('POSTAL_CODE_API_URL', 'https://api.zippopotam.us/mx/{cp}'),
+        'token' => env('POSTAL_CODE_API_TOKEN', ''),
+        'timeout' => (float) env('POSTAL_CODE_API_TIMEOUT', 2.5),
+    ],
 ];

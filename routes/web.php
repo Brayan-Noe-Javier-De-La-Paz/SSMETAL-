@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BacklogController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\PostalCodeController;
 use App\Http\Controllers\PreferenceController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UiShowcaseController;
@@ -68,6 +69,9 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/catalogos/{catalog}/{id?}', [CatalogController::class, 'save'])
         ->whereNumber('id')
         ->name('catalogs.save');
+    Route::get('/codigos-postales/{codigo}', [PostalCodeController::class, 'show'])
+        ->where('codigo', '[0-9]{5}')
+        ->name('postal-codes.show');
     Route::get('/usuarios', [UserController::class, 'index'])->name('users.index');
     Route::post('/usuarios/{id?}', [UserController::class, 'save'])
         ->whereNumber('id')
