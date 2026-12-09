@@ -40,16 +40,24 @@
     </nav>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
+        @if ($catalog === 'clientes' && ($fiscalAlerts['total_count'] ?? 0) > 0)
+            <div class="lg:col-span-12 min-w-0">
+                @include('catalogs.partials.client-fiscal-alerts-banner')
+            </div>
+        @endif
+
         <div class="lg:col-span-4 min-w-0">
             <x-ui.card
                 variant="raised"
                 :title="$editing->exists ? 'Editar registro' : 'Nuevo registro'"
                 :icon="$editing->exists ? 'action.edit' : 'action.add'"
             >
-                <form class="space-y-4" method="post" autocomplete="off" action="{{ route('catalogs.save', [$catalog, $editing->id]) }}">
+                <form class="space-y-4" method="post" enctype="multipart/form-data" autocomplete="off" action="{{ route('catalogs.save', [$catalog, $editing->id]) }}">
                     @csrf
                     @if ($catalog === 'clientes')
                         @include('catalogs.partials.client-form')
+                    @elseif ($catalog === 'levels')
+                        @include('catalogs.partials.level-form')
                     @else
                         @foreach ($fields as $nombre => $label)
                             @php
@@ -100,42 +108,11 @@
                                     <span>{{ $label }}</span>
                                 </label>
                             @elseif ($catalog === 'materiales' && $nombre === 'familia_carga')
-                                <div x-data="{ nuevoGrupo: @js(old('nuevo_grupo_carga', '') !== '') }" class="space-y-1.5">
-                                    <div x-show="!nuevoGrupo">
-                                        <x-ui.field
-                                            name="familia_carga"
-                                            :label="$label"
-                                            :value="$value"
-                                            :options="$options"
-                                            help="Define con qué otras aleaciones puede fundirse en una misma carga."
-                                        />
-                                        <button
-                                            type="button"
-                                            x-on:click="nuevoGrupo = true"
-                                            class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-ember-400 hover:text-ember-300 cursor-pointer"
-                                        >
-                                            <x-ui.icon name="action.add" size="sm" />
-                                            <span>Nuevo grupo de carga</span>
-                                        </button>
-                                    </div>
-                                    <div x-show="nuevoGrupo" x-cloak>
-                                        <x-ui.field
-                                            name="nuevo_grupo_carga"
-                                            label="Nuevo grupo de carga"
-                                            :value="old('nuevo_grupo_carga', '')"
-                                            placeholder="Ej. Hierro nodular, Bronce o Aluminio"
-                                            help="Se agregará a la lista para usarla en este material y en futuras cargas."
-                                            autocomplete="off"
-                                        />
-                                        <button
-                                            type="button"
-                                            x-on:click="nuevoGrupo = false"
-                                            class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-slate-300 hover:text-ember-300 cursor-pointer"
-                                        >
-                                            <span>Elegir un grupo existente</span>
-                                        </button>
-                                    </div>
-                                </div>
+                                @include('catalogs.partials.load-group-field', [
+                                    'label' => $label,
+                                    'value' => $value,
+                                    'options' => $options,
+                                ])
                             @else
                                 <x-ui.field
                                     :name="$nombre"
@@ -144,10 +121,13 @@
                                     :type="$tipo"
                                     :options="$options"
                                     :required="$isRequired"
-                                    :min="$catalog === 'levels' && $nombre === 'nivel' ? 1 : null"
-                                    :max="$catalog === 'levels' && $nombre === 'nivel' ? 255 : null"
+                                    :min="$catalog === 'levels' && $nombre === 'nivel' ? 1 : (in_array($nombre, ['peso_unitario_kg', 'capacidad_kg', 'temperatura_actual'], true) ? 0 : null)"
+                                    :max="$catalog === 'levels' && $nombre === 'nivel' ? 255 : (in_array($nombre, ['peso_unitario_kg', 'capacidad_kg'], true) ? 999999 : ($nombre === 'temperatura_actual' ? 3000 : null))"
+                                    :maxlength="in_array($nombre, ['codigo_interno', 'codigo_cliente', 'numero_interno', 'numero_externo'], true) ? 120 : ($nombre === 'nombre' ? 255 : null)"
+                                    :inputmode="in_array($nombre, ['peso_unitario_kg', 'capacidad_kg'], true) ? 'decimal' : ($nombre === 'temperatura_actual' ? 'numeric' : null)"
+                                    :data-input-mask="in_array($nombre, ['codigo_interno', 'codigo_cliente', 'numero_interno', 'numero_externo'], true) ? 'code' : (in_array($nombre, ['peso_unitario_kg', 'capacidad_kg'], true) ? 'decimal' : ($nombre === 'temperatura_actual' ? 'integer' : null))"
                                     :help="$catalog === 'levels' && $nombre === 'nombre' ? 'Opcional: si lo dejas vacío se guarda como «Nivel N».' : null"
-                                    :step="in_array($nombre, ['peso_unitario_kg', 'capacidad_kg'], true) ? '0.001' : null"
+                                    :step="in_array($nombre, ['peso_unitario_kg', 'capacidad_kg'], true) ? '0.001' : ($nombre === 'temperatura_actual' ? '1' : null)"
                                     autocomplete="off"
                                 />
                             @endif
@@ -226,6 +206,23 @@
                                                 @else
                                                     {{ Format::EMPTY }}
                                                 @endif
+                                            @elseif ($nombre === 'caracteristicas')
+                                                @php($items = $record->characteristicsList())
+                                                @if ($items !== [])
+                                                    <div class="flex flex-wrap gap-1 max-w-md">
+                                                        @foreach ($items as $item)
+                                                            <x-ui.badge variant="neutral">{{ $item }}</x-ui.badge>
+                                                        @endforeach
+                                                    </div>
+                                                @else
+                                                    {{ Format::EMPTY }}
+                                                @endif
+                                            @elseif ($nombre === 'es_predeterminado')
+                                                @if ($record->es_predeterminado)
+                                                    <x-ui.badge variant="ember">Predeterminado</x-ui.badge>
+                                                @else
+                                                    {{ Format::EMPTY }}
+                                                @endif
                                             @elseif ($nombre === 'estado')
                                                 <x-ui.badge group="furnace_status" :value="$record->estado" />
                                             @elseif ($nombre === 'empresa_id')
@@ -234,6 +231,45 @@
                                                 {{ $clientes->firstWhere('id', $record->$nombre)?->nombre ?? Format::EMPTY }}
                                             @elseif ($nombre === 'material_id')
                                                 {{ $materiales->firstWhere('id', $record->$nombre)?->nombre ?? Format::EMPTY }}
+                                            @elseif ($nombre === 'uso_cfdi')
+                                                @if ($record->uso_cfdi)
+                                                    <x-ui.badge variant="neutral" :title="\App\Support\Labels::get('cfdi_use', $record->uso_cfdi)">{{ $record->uso_cfdi }}</x-ui.badge>
+                                                @else
+                                                    {{ Format::EMPTY }}
+                                                @endif
+                                            @elseif ($nombre === 'fecha_constancia_fiscal')
+                                                @php($csfStatus = $record->fiscalCertificateStatus())
+                                                @php($csfExpires = $record->fiscalCertificateExpiresAt())
+                                                @if ($record->fecha_constancia_fiscal && $csfExpires)
+                                                    <div class="flex flex-wrap items-center gap-1.5">
+                                                        <x-ui.badge group="fiscal_certificate_status" :value="$csfStatus" />
+                                                        <span class="text-xs text-slate-300 num" title="Emitida {{ Format::date($record->fecha_constancia_fiscal) }}">
+                                                            {{ $csfStatus === 'vencida' ? 'Venció' : 'Vence' }} {{ Format::date($csfExpires) }}
+                                                        </span>
+                                                        @if ($record->latestFiscalCertificate)
+                                                            <a
+                                                                href="{{ route('attachments.preview', $record->latestFiscalCertificate) }}"
+                                                                target="_blank"
+                                                                class="text-xs font-medium text-ember-400 hover:text-ember-300 underline underline-offset-2"
+                                                            >
+                                                                Ver
+                                                            </a>
+                                                        @endif
+                                                    </div>
+                                                @elseif ($record->latestFiscalCertificate)
+                                                    <div class="flex flex-wrap items-center gap-1.5">
+                                                        <x-ui.badge variant="warn">Sin fecha</x-ui.badge>
+                                                        <a
+                                                            href="{{ route('attachments.preview', $record->latestFiscalCertificate) }}"
+                                                            target="_blank"
+                                                            class="text-xs font-medium text-ember-400 hover:text-ember-300 underline underline-offset-2"
+                                                        >
+                                                            Ver
+                                                        </a>
+                                                    </div>
+                                                @else
+                                                    {{ Format::EMPTY }}
+                                                @endif
                                             @elseif ($record->$nombre instanceof \DateTimeInterface)
                                                 {{ Format::date($record->$nombre) }}
                                             @elseif ($nombre === 'peso_unitario_kg')
@@ -276,6 +312,11 @@
                                                     {{ \App\Support\Labels::get('material_kind', $record->tipo) }}
                                                 @elseif ($nombre === 'familia_carga')
                                                     {{ \App\Support\Labels::get('material_load_family', $record->familia_carga) }}
+                                                @elseif ($nombre === 'caracteristicas')
+                                                    @php($items = $record->characteristicsList())
+                                                    {{ $items !== [] ? implode(', ', $items) : Format::EMPTY }}
+                                                @elseif ($nombre === 'es_predeterminado')
+                                                    {{ $record->es_predeterminado ? 'Sí (Estándar)' : Format::EMPTY }}
                                                 @elseif ($nombre === 'estado')
                                                     {{ \App\Support\Labels::get('furnace_status', $record->estado) }}
                                                 @elseif ($nombre === 'empresa_id')
@@ -284,6 +325,30 @@
                                                     {{ $clientes->firstWhere('id', $record->$nombre)?->nombre ?? Format::EMPTY }}
                                                 @elseif ($nombre === 'material_id')
                                                     {{ $materiales->firstWhere('id', $record->$nombre)?->nombre ?? Format::EMPTY }}
+                                                @elseif ($nombre === 'uso_cfdi')
+                                                    {{ $record->uso_cfdi ? \App\Support\Labels::get('cfdi_use', $record->uso_cfdi) : Format::EMPTY }}
+                                                @elseif ($nombre === 'fecha_constancia_fiscal')
+                                                    @php($csfStatus = $record->fiscalCertificateStatus())
+                                                    @php($csfExpires = $record->fiscalCertificateExpiresAt())
+                                                    @if ($record->fecha_constancia_fiscal && $csfExpires)
+                                                        <span class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                                            <x-ui.badge group="fiscal_certificate_status" :value="$csfStatus" />
+                                                            <span class="num">{{ Format::date($csfExpires) }}</span>
+                                                        </span>
+                                                    @elseif ($record->latestFiscalCertificate)
+                                                        <span class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                                            <x-ui.badge variant="warn">Sin fecha</x-ui.badge>
+                                                            <a
+                                                                href="{{ route('attachments.preview', $record->latestFiscalCertificate) }}"
+                                                                target="_blank"
+                                                                class="text-xs font-medium text-ember-400 hover:text-ember-300 underline underline-offset-2"
+                                                            >
+                                                                Ver
+                                                            </a>
+                                                        </span>
+                                                    @else
+                                                        {{ Format::EMPTY }}
+                                                    @endif
                                                 @elseif ($record->$nombre instanceof \DateTimeInterface)
                                                     {{ Format::date($record->$nombre) }}
                                                 @elseif ($nombre === 'peso_unitario_kg')

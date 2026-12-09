@@ -1,5 +1,19 @@
 @php
+    use App\Models\Client;
+    use App\Support\Format;
     use App\Support\Ui\Presets;
+
+    $hasCsfFile = $client_constancia_archivo instanceof \Illuminate\Http\UploadedFile;
+    $previewClient = null;
+    if ($clientMode === 'extenso' && $hasCsfFile && trim($client_fecha_constancia_fiscal) !== '') {
+        try {
+            $previewClient = new Client(['fecha_constancia_fiscal' => $client_fecha_constancia_fiscal]);
+        } catch (\Throwable) {
+            $previewClient = null;
+        }
+    }
+    $csfPreviewStatus = $previewClient?->fiscalCertificateStatus() ?? 'sin_constancia';
+    $csfPreviewExpiry = $previewClient?->fiscalCertificateExpiresAt();
 @endphp
 
 <div class="space-y-4">
@@ -26,28 +40,30 @@
             label="Nombre comercial"
             wire:model.live.debounce.150ms="client_nombre"
             placeholder="Ej. Bombas Industriales del Norte"
+            maxlength="255"
             autocomplete="off"
             required
         />
-        <div class="grid gap-3 sm:grid-cols-2">
-            <x-ui.field
-                name="client_telefono"
-                label="Teléfono (opcional)"
-                wire:model.blur="client_telefono"
-                placeholder="Ej. 81 1234 5678"
-                autocomplete="off"
-            />
-            <x-ui.field
-                name="client_correo"
-                label="Correo (opcional)"
-                type="email"
-                wire:model.blur="client_correo"
-                placeholder="compras@cliente.com"
-                autocomplete="off"
-            />
-        </div>
+        <x-ui.phone-field
+            name="client_telefono"
+            label="Teléfono (opcional)"
+            wire-model="client_telefono"
+            :value="$client_telefono"
+            help="Elige el país de la LADA y captura los dígitos locales."
+        />
+        <x-ui.field
+            name="client_correo"
+            label="Correo (opcional)"
+            type="email"
+            inputmode="email"
+            maxlength="255"
+            data-input-mask="email"
+            wire:model.blur="client_correo"
+            placeholder="compras@cliente.com"
+            autocomplete="off"
+        />
     @else
-        <div class="space-y-4 max-h-96 overflow-y-auto pr-1">
+        <div class="space-y-4">
             <div class="rounded-xl border border-white/10 bg-white/3 p-3.5 space-y-3">
                 <div class="text-section text-ember-400">Datos básicos y fiscales</div>
                 <div class="grid gap-3 sm:grid-cols-2">
@@ -56,6 +72,7 @@
                         label="Nombre comercial"
                         wire:model.live.debounce.150ms="client_nombre"
                         placeholder="Ej. Bombas Industriales"
+                        maxlength="255"
                         autocomplete="off"
                         required
                     />
@@ -64,22 +81,96 @@
                         label="Razón social"
                         wire:model.blur="client_razon_social"
                         placeholder="Ej. Bombas Industriales SA de CV"
+                        maxlength="255"
                         autocomplete="off"
                     />
                     <x-ui.field
                         name="client_rfc"
                         label="RFC"
+                        maxlength="13"
+                        data-input-mask="rfc"
+                        class="uppercase placeholder:normal-case"
                         wire:model.blur="client_rfc"
                         placeholder="Ej. BIN010203ABC"
+                        help="12 caracteres para empresa o 13 para persona física (sin espacios)."
                         autocomplete="off"
                     />
                     <x-ui.field
-                        name="client_condiciones_pago"
-                        label="Condiciones de pago"
-                        wire:model.blur="client_condiciones_pago"
-                        placeholder="Ej. Crédito 30 días / Contado"
+                        name="client_uso_cfdi"
+                        label="Uso de CFDI"
+                        :options="$cfdiUseOptions"
+                        wire:model.live="client_uso_cfdi"
+                        help="Clave SAT para facturación electrónica (CFDI 4.0)."
                         autocomplete="off"
                     />
+                    <div class="sm:col-span-2">
+                        <x-ui.field
+                            name="client_correo_empresa"
+                            label="Correo de la empresa"
+                            type="email"
+                            inputmode="email"
+                            maxlength="255"
+                            data-input-mask="email"
+                            wire:model.blur="client_correo_empresa"
+                            placeholder="facturacion@empresa.com"
+                            help="Correo corporativo o de facturación de la empresa."
+                            autocomplete="off"
+                        />
+                    </div>
+                </div>
+            </div>
+
+            <div class="rounded-xl border border-white/10 bg-white/3 p-3.5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-section text-ember-400">Constancia de Situación Fiscal</div>
+                    @if ($hasCsfFile && $previewClient && $csfPreviewExpiry)
+                        <x-ui.badge group="fiscal_certificate_status" :value="$csfPreviewStatus" />
+                    @endif
+                </div>
+
+                <x-ui.dropzone
+                    name="client_constancia_archivo"
+                    label="Archivo de Constancia de Situación Fiscal"
+                    wireModel="client_constancia_archivo"
+                    :file="$client_constancia_archivo"
+                    accept=".pdf,.jpg,.jpeg,.png,.webp"
+                    hint="PDF, JPG, PNG o WEBP · Máx. 20 MB · Se archiva en la carpeta histórica del cliente."
+                    clearAction="clearClientCertificate"
+                />
+
+                <div class="grid gap-3 sm:grid-cols-2 items-start">
+                    <x-ui.field
+                        name="client_fecha_constancia_fiscal"
+                        label="Fecha de emisión de constancia (opcional)"
+                        type="date"
+                        max="{{ today()->toDateString() }}"
+                        wire:model.live="client_fecha_constancia_fiscal"
+                        :disabled="! $hasCsfFile"
+                        help="{{ $hasCsfFile ? 'Recomendada para alertas de vencimiento (3 meses); puedes guardarla después.' : 'Sube primero el archivo de la constancia para habilitar esta fecha.' }}"
+                        autocomplete="off"
+                    />
+                    <div class="rounded-xl border border-white/10 bg-ink-900/50 px-3 py-2.5 text-xs space-y-1">
+                        <div class="text-label">Estado de vigencia</div>
+                        @if (! $hasCsfFile)
+                            <div class="text-slate-400">Sube primero el archivo de la constancia para habilitar la fecha de emisión y calcular su vigencia.</div>
+                        @elseif ($previewClient && $csfPreviewExpiry)
+                            <div class="text-slate-100 font-medium num">
+                                {{ $csfPreviewStatus === 'vencida' ? 'Caducó el ' . Format::date($csfPreviewExpiry) : 'Vigente hasta ' . Format::date($csfPreviewExpiry) }}
+                            </div>
+                            <div class="text-meta">
+                                @if ($csfPreviewStatus === 'vencida')
+                                    Se activará alerta para solicitar renovación al cliente.
+                                @elseif ($csfPreviewStatus === 'por_vencer')
+                                    Próxima a vencer; se mostrará recordatorio en el sistema.
+                                @else
+                                    Vigencia correcta para facturación y archivo.
+                                @endif
+                            </div>
+                        @else
+                            <div class="text-warn font-medium">Fecha recomendada pendiente</div>
+                            <div class="text-meta">Recomendado capturar la fecha de emisión para activar alertas de vencimiento. Puedes guardar sin ella y agregarla después.</div>
+                        @endif
+                    </div>
                 </div>
             </div>
 
@@ -87,69 +178,72 @@
                 <div class="text-section text-ember-400">Contacto principal</div>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <x-ui.field
-                        name="client_contacto_nombre"
-                        label="Nombre de contacto"
-                        wire:model.blur="client_contacto_nombre"
-                        placeholder="Ej. Ing. Carlos Garza"
+                        name="client_contacto_titulo"
+                        label="Cargo"
+                        :options="$contactTitleOptions"
+                        wire:model.live="client_contacto_titulo"
+                        help="Se muestra el nombre completo; se guarda la sigla."
+                        autocomplete="off"
+                    />
+                    <x-ui.field
+                        name="client_contacto_nombres"
+                        label="Nombre(s)"
+                        maxlength="120"
+                        data-input-mask="person-name"
+                        wire:model.blur="client_contacto_nombres"
+                        placeholder="Ej. Carlos Alberto"
+                        autocomplete="off"
+                    />
+                    <x-ui.field
+                        name="client_contacto_apellido_paterno"
+                        label="Apellido paterno"
+                        maxlength="80"
+                        data-input-mask="person-name"
+                        wire:model.blur="client_contacto_apellido_paterno"
+                        placeholder="Ej. Garza"
+                        autocomplete="off"
+                    />
+                    <x-ui.field
+                        name="client_contacto_apellido_materno"
+                        label="Apellido materno"
+                        maxlength="80"
+                        data-input-mask="person-name"
+                        wire:model.blur="client_contacto_apellido_materno"
+                        placeholder="Ej. Treviño"
                         autocomplete="off"
                     />
                     <x-ui.field
                         name="client_contacto_puesto"
-                        label="Puesto o área"
+                        label="Puesto"
+                        maxlength="120"
                         wire:model.blur="client_contacto_puesto"
-                        placeholder="Ej. Compras / Ingeniería"
-                        autocomplete="off"
-                    />
-                    <x-ui.field
-                        name="client_telefono"
-                        label="Teléfono"
-                        wire:model.blur="client_telefono"
-                        placeholder="Ej. 81 1234 5678"
+                        placeholder="Ej. Compras"
                         autocomplete="off"
                     />
                     <x-ui.field
                         name="client_correo"
-                        label="Correo"
+                        label="Correo del contacto"
                         type="email"
+                        inputmode="email"
+                        maxlength="255"
+                        data-input-mask="email"
                         wire:model.blur="client_correo"
                         placeholder="compras@cliente.com"
                         autocomplete="off"
                     />
+                    <div class="sm:col-span-2">
+                        <x-ui.phone-field
+                            name="client_telefono"
+                            label="Teléfono"
+                            wire-model="client_telefono"
+                            :value="$client_telefono"
+                            help="Elige el país de la LADA y captura los dígitos locales."
+                        />
+                    </div>
                 </div>
             </div>
 
-            <div class="rounded-xl border border-white/10 bg-white/3 p-3.5 space-y-3">
-                <div class="text-section text-ember-400">Ubicación y entrega</div>
-                <x-ui.field
-                    name="client_ciudad_estado"
-                    label="Ciudad y Estado"
-                    wire:model.blur="client_ciudad_estado"
-                    placeholder="Ej. Monterrey, Nuevo León"
-                    autocomplete="off"
-                />
-                <x-ui.field
-                    name="client_direccion_fiscal"
-                    label="Dirección fiscal"
-                    wire:model.blur="client_direccion_fiscal"
-                    placeholder="Calle, número, colonia y código postal…"
-                    autocomplete="off"
-                />
-                <x-ui.field
-                    name="client_direccion_entrega"
-                    label="Dirección de entrega / planta"
-                    wire:model.blur="client_direccion_entrega"
-                    placeholder="Andén, nave o domicilio de entrega…"
-                    autocomplete="off"
-                />
-                <x-ui.field
-                    name="client_notas"
-                    label="Notas comerciales o requisitos especiales"
-                    type="textarea"
-                    wire:model.blur="client_notas"
-                    placeholder="Ej. Requiere certificado de calidad y empaque en tarima tratada…"
-                    autocomplete="off"
-                />
-            </div>
+            @include('livewire.planning.partials.quick-client-address')
         </div>
     @endif
 </div>

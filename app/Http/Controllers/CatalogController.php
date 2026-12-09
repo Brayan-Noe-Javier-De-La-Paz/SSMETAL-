@@ -11,8 +11,12 @@ use App\Models\Material;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Services\DocumentCode;
+use App\Services\Engineering\AttachmentService;
 use App\Support\AuditLogPresenter;
+use App\Support\Format;
+use App\Support\InputRules;
 use App\Support\Labels;
+use App\Support\Ui\FiscalAlerts;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,9 +36,10 @@ class CatalogController extends Controller
                     'contacto_nombre' => 'Contacto',
                     'telefono' => 'Teléfono',
                     'rfc' => 'RFC',
+                    'uso_cfdi' => 'Uso de CFDI',
+                    'fecha_constancia_fiscal' => 'Constancia fiscal',
                     'correo' => 'Correo',
-                    'ciudad_estado' => 'Ciudad / Estado',
-                    'condiciones_pago' => 'Condiciones de pago',
+                    'ciudad_estado' => 'Ciudad y estado',
                 ],
             ],
             'materiales' => [
@@ -81,7 +86,16 @@ class CatalogController extends Controller
                     'fecha_compromiso' => 'Fecha de compromiso',
                 ],
             ],
-            'levels' => [CastingLevel::class, 'Niveles de fundición', ['nivel' => 'Nivel', 'nombre' => 'Nombre']],
+            'levels' => [
+                CastingLevel::class,
+                'Niveles de fundición',
+                [
+                    'nivel' => 'Nivel',
+                    'nombre' => 'Nombre',
+                    'caracteristicas' => 'Pruebas incluidas',
+                    'es_predeterminado' => 'Predeterminado',
+                ],
+            ],
             default => abort(404),
         };
     }
@@ -99,15 +113,30 @@ class CatalogController extends Controller
             $this->applySearch($query, $catalog, $q);
         }
 
+        $orderedQuery = $catalog === 'levels'
+            ? $query->orderBy('nivel')->orderBy('id')
+            : $query->orderByDesc('id');
+
+        if ($catalog === 'clientes') {
+            $orderedQuery->with('latestFiscalCertificate');
+            if ($editing instanceof Client && $editing->exists) {
+                $editing->load(['fiscalCertificates.uploader:id,nombre']);
+            }
+        }
+
         return view(
             'catalogs.index',
             compact('catalog', 'title', 'fields', 'editing', 'q') + [
-                'records' => $query->orderByDesc('id')->paginate(30)->withQueryString(),
+                'records' => $orderedQuery->paginate(30)->withQueryString(),
                 'empresas' => Company::all(),
                 'clientes' => Client::orderBy('nombre')->get(),
                 'materiales' => Material::orderBy('nombre')->get(),
+                'cfdiUseOptions' => Labels::options('cfdi_use'),
+                'contactTitleOptions' => Labels::options('contact_title'),
+                'fiscalAlerts' => $catalog === 'clientes' ? FiscalAlerts::summary() : ['expired_count' => 0, 'soon_count' => 0, 'total_count' => 0, 'items' => collect()],
                 'materialKindOptions' => Labels::options('material_kind'),
                 'materialLoadFamilyOptions' => Material::loadGroupOptions(),
+                'levelCharacteristicOptions' => CastingLevel::availableCharacteristics(),
                 'furnaceStatusOptions' => Labels::options('furnace_status'),
                 'counts' => [
                     'clientes' => Client::count(),
@@ -126,20 +155,28 @@ class CatalogController extends Controller
         abort_unless($r->user()->canManage(), 403);
         [$class] = $this->definition($catalog);
         $record = $id ? $class::findOrFail($id) : new $class;
+        if ($catalog === 'clientes') {
+            $rawCfdi = trim((string) $r->input('uso_cfdi', ''));
+            $trimOrNull = static function (mixed $v): ?string {
+                $t = is_string($v) ? trim($v) : '';
+
+                return $t !== '' ? $t : null;
+            };
+            $r->merge([
+                'rfc' => InputRules::normalizeRfc($r->input('rfc')),
+                'uso_cfdi' => $rawCfdi !== '' ? mb_strtoupper($rawCfdi) : null,
+                'correo_empresa' => InputRules::normalizeEmail($r->input('correo_empresa')),
+                'telefono' => InputRules::normalizePhone($r->input('telefono')),
+                'correo' => InputRules::normalizeEmail($r->input('correo')),
+                'contacto_titulo' => $trimOrNull($r->input('contacto_titulo')),
+                'contacto_nombres' => $trimOrNull($r->input('contacto_nombres')),
+                'contacto_apellido_paterno' => $trimOrNull($r->input('contacto_apellido_paterno')),
+                'contacto_apellido_materno' => $trimOrNull($r->input('contacto_apellido_materno')),
+            ]);
+        }
         $rules = match ($catalog) {
-            'clientes' => [
-                'nombre' => ['required', 'string', 'max:255', Rule::unique('clientes')->ignore($id)],
-                'razon_social' => 'nullable|string|max:255',
-                'rfc' => 'nullable|string|max:30',
-                'correo' => 'nullable|email|max:255',
-                'telefono' => 'nullable|string|max:40',
-                'contacto_nombre' => 'nullable|string|max:180',
-                'contacto_puesto' => 'nullable|string|max:120',
-                'direccion_fiscal' => 'nullable|string|max:500',
-                'direccion_entrega' => 'nullable|string|max:500',
-                'ciudad_estado' => 'nullable|string|max:160',
-                'condiciones_pago' => 'nullable|string|max:120',
-                'notas' => 'nullable|string|max:3000',
+            'clientes' => InputRules::clientRules($id, $r->hasFile('constancia_fiscal')) + [
+                'constancia_fiscal' => InputRules::fiscalCertificateFileRules(),
             ],
             'materiales' => [
                 'nombre' => ['required', 'string', 'max:255', Rule::unique('materiales')->ignore($id)],
@@ -186,10 +223,37 @@ class CatalogController extends Controller
             'levels' => [
                 'nivel' => ['required', 'integer', 'between:1,255'],
                 'nombre' => 'nullable|string|max:255',
+                'caracteristicas' => 'nullable|array',
+                'caracteristicas.*' => 'nullable|string|max:120',
+                'es_predeterminado' => 'nullable|boolean',
             ],
             default => abort(404),
         };
-        $data = $r->validate($rules);
+        $data = $r->validate($rules, $catalog === 'clientes' ? InputRules::clientMessages() : []);
+        $fiscalCertificateFile = $catalog === 'clientes' && $r->hasFile('constancia_fiscal')
+            ? $r->file('constancia_fiscal')
+            : null;
+        unset($data['constancia_fiscal']);
+        if ($catalog === 'clientes' && $r->hasAny(['contacto_titulo', 'contacto_nombres', 'contacto_apellido_paterno', 'contacto_apellido_materno'])) {
+            $composedContact = Client::composeContactFullName(
+                $data['contacto_titulo'] ?? null,
+                $data['contacto_nombres'] ?? null,
+                $data['contacto_apellido_paterno'] ?? null,
+                $data['contacto_apellido_materno'] ?? null,
+            );
+            $data['contacto_nombre'] = $composedContact ?? ($data['contacto_nombre'] ?? null);
+        }
+        if ($catalog === 'clientes') {
+            if ($fiscalCertificateFile === null && ! ($record->exists && $record->fiscalCertificates()->exists())) {
+                $data['fecha_constancia_fiscal'] = null;
+            }
+            $addresses = Client::resolveAddressesForSave(
+                $data + ['misma_direccion_entrega' => $r->boolean('misma_direccion_entrega')],
+                $r->hasAny(['direccion_fiscal_datos', 'direccion_entrega_datos', 'misma_direccion_entrega']),
+            );
+            unset($data['misma_direccion_entrega']);
+            $data = array_merge($data, $addresses);
+        }
         if ($catalog === 'productos') {
             $data['requiere_maquinado'] = $r->boolean('requiere_maquinado');
         }
@@ -207,6 +271,8 @@ class CatalogController extends Controller
             $nivelNum = (int) $data['nivel'];
             $trimmedName = trim((string) ($data['nombre'] ?? ''));
             $data['nombre'] = $trimmedName !== '' ? $trimmedName : "Nivel {$nivelNum}";
+            $data['caracteristicas'] = CastingLevel::normalizeCharacteristics($r->input('caracteristicas', []));
+            $data['es_predeterminado'] = $r->boolean('es_predeterminado');
             $dupQuery = CastingLevel::query()->where('nivel', $nivelNum)->where('nombre', $data['nombre']);
             if ($id) {
                 $dupQuery->where('id', '!=', $id);
@@ -217,7 +283,12 @@ class CatalogController extends Controller
                 ]);
             }
         }
-        DB::transaction(function () use ($record, $data, $catalog, $r) {
+        DB::transaction(function () use ($record, $data, $catalog, $r, $fiscalCertificateFile) {
+            if ($catalog === 'levels' && ! empty($data['es_predeterminado'])) {
+                CastingLevel::query()
+                    ->when($record->exists, fn (Builder $q) => $q->where('id', '!=', $record->id))
+                    ->update(['es_predeterminado' => false]);
+            }
             if ($catalog === 'purchases' && $record->exists) {
                 $record = PurchaseOrder::lockForUpdate()->findOrFail($record->id);
                 $companyChanged = (int) $record->empresa_id !== (int) $data['empresa_id'];
@@ -243,6 +314,20 @@ class CatalogController extends Controller
             }
             $wasNew = ! $record->exists;
             $record->fill($data)->save();
+            if ($catalog === 'clientes' && $fiscalCertificateFile !== null) {
+                $note = $record->fecha_constancia_fiscal
+                    ? 'Constancia emitida el '.Format::date($record->fecha_constancia_fiscal)
+                    : 'Constancia de Situación Fiscal';
+
+                app(AttachmentService::class)->store(
+                    $fiscalCertificateFile,
+                    Client::class,
+                    $record->id,
+                    'constancia_situacion_fiscal',
+                    $r->user(),
+                    $note,
+                );
+            }
             AuditLog::create([
                 'usuario_id' => $r->user()->id,
                 'accion' => 'catalogo.guardado',
@@ -263,9 +348,14 @@ class CatalogController extends Controller
             'clientes' => $query->where(fn (Builder $q) => $q->whereLike('nombre', $like)
                 ->orWhereLike('razon_social', $like)
                 ->orWhereLike('rfc', $like)
+                ->orWhereLike('uso_cfdi', $like)
+                ->orWhereLike('correo_empresa', $like)
                 ->orWhereLike('correo', $like)
                 ->orWhereLike('telefono', $like)
                 ->orWhereLike('contacto_nombre', $like)
+                ->orWhereLike('contacto_nombres', $like)
+                ->orWhereLike('contacto_apellido_paterno', $like)
+                ->orWhereLike('contacto_apellido_materno', $like)
                 ->orWhereLike('ciudad_estado', $like)),
             'materiales' => $query->where(fn (Builder $q) => $q->whereLike('nombre', $like)
                 ->orWhereLike('tipo', $like)
@@ -281,6 +371,14 @@ class CatalogController extends Controller
                 ->orWhereHas('client', fn (Builder $c) => $c->whereLike('nombre', $like))),
             'levels' => $query->where(function (Builder $q) use ($like, $term): void {
                 $q->whereLike('nombre', $like);
+                $driver = DB::getDriverName();
+                if ($driver === 'pgsql') {
+                    $q->orWhereRaw('CAST(caracteristicas AS TEXT) ILIKE ?', [$like]);
+                } elseif (in_array($driver, ['mysql', 'mariadb'], true)) {
+                    $q->orWhereRaw('CAST(caracteristicas AS CHAR) LIKE ?', [$like]);
+                } else {
+                    $q->orWhereRaw('CAST(caracteristicas AS TEXT) LIKE ?', [$like]);
+                }
                 if (ctype_digit($term)) {
                     $q->orWhere('nivel', (int) $term);
                 }

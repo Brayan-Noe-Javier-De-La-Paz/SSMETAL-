@@ -198,7 +198,7 @@ class CatalogManagementAndQuickCreateTest extends TestCase
             ->assertSee('Nuevo cliente')
             ->assertSee('Nuevo producto')
             ->assertSee('Nuevo material')
-            ->assertSee('Nuevo nivel');
+            ->assertDontSee('Nuevo nivel');
 
         // Formato simple -> cambia a extenso conservando lo capturado y guarda ficha completa
         $modal = Livewire::test(QuickCatalogModal::class)
@@ -213,7 +213,7 @@ class CatalogManagementAndQuickCreateTest extends TestCase
             ->assertSet('client_telefono', '81 9988 7766')
             ->set('client_razon_social', 'Aceros del Golfo SA de CV')
             ->set('client_rfc', 'AGO010203XYZ')
-            ->set('client_condiciones_pago', 'Crédito 30 días')
+            ->set('client_uso_cfdi', 'G03')
             ->set('client_contacto_nombre', 'Ing. Laura Méndez')
             ->set('client_contacto_puesto', 'Compras')
             ->set('client_ciudad_estado', 'Tampico, Tamaulipas')
@@ -224,48 +224,39 @@ class CatalogManagementAndQuickCreateTest extends TestCase
 
         $client = Client::where('nombre', 'Aceros del Golfo')->firstOrFail();
         $this->assertSame('Aceros del Golfo SA de CV', $client->razon_social);
-        $this->assertSame('Crédito 30 días', $client->condiciones_pago);
+        $this->assertSame('G03', $client->uso_cfdi);
         $this->assertSame('Ing. Laura Méndez', $client->contacto_nombre);
         $this->assertSame('Parque Industrial Puerto Altamira Nave 3', $client->direccion_entrega);
         $modal->assertDispatched('quick-catalog-created', kind: 'client', id: $client->id);
 
-        // Nivel de fundición numérico libre: solo con número guarda «Nivel N» y admite repetir número con distinta descripción
-        CastingLevel::query()->delete();
+        // En Nuevo pedido no existe el botón rápido de Nuevo nivel, preselecciona Nivel 3 y muestra el molde en vivo
+        $level1 = CastingLevel::where('nivel', 1)->firstOrFail();
+        $level3 = CastingLevel::where('nivel', 3)->firstOrFail();
+        $level5 = CastingLevel::where('nivel', 5)->firstOrFail();
 
-        $levelAuto = Livewire::test(QuickCatalogModal::class)
-            ->call('open', 'level')
-            ->assertViewHas('canSave', false)
-            ->set('level_nivel', '1')
-            ->assertViewHas('canSave', true)
-            ->call('save')
-            ->assertHasNoErrors();
+        $this->assertTrue($level3->es_predeterminado);
+        $this->assertCount(8, $level1->characteristicsList());
+        $this->assertCount(6, $level3->characteristicsList());
+        $this->assertCount(3, $level5->characteristicsList());
 
-        $level1 = CastingLevel::where('nivel', 1)->where('nombre', 'Nivel 1')->firstOrFail();
-        $levelAuto->assertDispatched('quick-catalog-created', kind: 'level', id: $level1->id);
-
-        // Mismo número 1 con distinta descripción -> válido
         Livewire::test(QuickCatalogModal::class)
             ->call('open', 'level')
-            ->set('level_nivel', '1')
-            ->set('level_nombre', 'Pieza con corazones')
-            ->assertViewHas('canSave', true)
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $level1Alt = CastingLevel::where('nivel', 1)->where('nombre', 'Pieza con corazones')->firstOrFail();
-
-        // Duplicado exacto (1 + Nivel 1) -> error en nombre
-        Livewire::test(QuickCatalogModal::class)
-            ->call('open', 'level')
-            ->set('level_nivel', '1')
-            ->set('level_nombre', '')
-            ->call('save')
-            ->assertHasErrors('level_nombre');
+            ->assertSet('open', false);
 
         Livewire::test(SalesOrderIntake::class)
-            ->dispatch('quick-catalog-created', kind: 'level', id: $level1Alt->id)
-            ->assertSet('nivel_fundicion_id', (string) $level1Alt->id)
-            ->assertSee('Nivel 1 · Pieza con corazones');
+            ->assertSet('nivel_fundicion_id', (string) $level3->id)
+            ->assertDontSee('Nuevo nivel')
+            ->assertSee('Alcance · Nivel 3')
+            ->assertSee('Partículas magnéticas')
+            ->assertDontSee('Rayos X')
+            ->set('nivel_fundicion_id', (string) $level1->id)
+            ->assertSee('Ultrasonido')
+            ->assertSee('Rayos X')
+            ->set('nivel_fundicion_id', (string) $level5->id)
+            ->assertSee('Análisis químico')
+            ->assertSee('Inspección visual')
+            ->assertSee('Dureza')
+            ->assertDontSee('Reporte dimensional');
     }
 
     public function test_catalog_clients_view_supports_detailed_save_and_search(): void
@@ -273,13 +264,36 @@ class CatalogManagementAndQuickCreateTest extends TestCase
         $admin = $this->user('administrador');
         $this->actingAs($admin);
 
-        // Catálogo de niveles también admite mismo número con distinta descripción y autogenera «Nivel N»
-        $this->post(route('catalogs.save', 'levels'), ['nivel' => 1, 'nombre' => 'Variante especial de nivel 1'])
-            ->assertRedirect(route('catalogs.index', 'levels'));
-        $this->assertDatabaseHas('niveles_fundicion', [
-            'nivel' => 1,
-            'nombre' => 'Variante especial de nivel 1',
-        ]);
+        // Catálogo de niveles permite crear nuevos niveles, agregar características personalizadas y definir el predeterminado
+        $this->get(route('catalogs.index', 'levels'))
+            ->assertOk()
+            ->assertSee('Pruebas y características incluidas')
+            ->assertSee('Nueva característica');
+
+        $this->post(route('catalogs.save', 'levels'), [
+            'nivel' => 6,
+            'nombre' => 'Especial exportación',
+            'caracteristicas' => ['Análisis químico', 'Metalografía'],
+            'es_predeterminado' => '1',
+        ])->assertRedirect(route('catalogs.index', 'levels'));
+
+        $level6 = CastingLevel::where('nivel', 6)->where('nombre', 'Especial exportación')->firstOrFail();
+        $this->assertTrue($level6->es_predeterminado);
+        $this->assertSame(['Análisis químico', 'Metalografía'], $level6->characteristicsList());
+        $this->assertFalse(CastingLevel::where('nivel', 3)->firstOrFail()->es_predeterminado);
+        $this->assertContains('Metalografía', CastingLevel::availableCharacteristics());
+
+        // Editar el nivel existente para devolver Nivel 3 como predeterminado y ajustar características
+        $level3 = CastingLevel::where('nivel', 3)->firstOrFail();
+        $this->post(route('catalogs.save', ['levels', $level3->id]), [
+            'nivel' => 3,
+            'nombre' => 'Nivel 3',
+            'caracteristicas' => CastingLevel::defaultCharacteristicsForLevel(3),
+            'es_predeterminado' => '1',
+        ])->assertRedirect(route('catalogs.index', 'levels'));
+
+        $this->assertTrue($level3->fresh()->es_predeterminado);
+        $this->assertFalse($level6->fresh()->es_predeterminado);
 
         $this->get(route('catalogs.index', 'clientes'))
             ->assertOk()
@@ -303,7 +317,7 @@ class CatalogManagementAndQuickCreateTest extends TestCase
             ->assertOk()
             ->assertSee('Minera Sierra Madre')
             ->assertSee('Roberto Salazar')
-            ->assertSee('Crédito 45 días');
+            ->assertSee('662 444 5566');
     }
 
     public function test_quick_catalog_modal_shows_only_cancel_button_without_header_close_x(): void
@@ -331,9 +345,36 @@ class CatalogManagementAndQuickCreateTest extends TestCase
             ->assertDontSee('Familia de carga')
             ->assertSee('Nuevo grupo de carga')
             ->set('material_nombre', 'Hierro Nodular Dúctil 80-55-06')
-            ->call('toggleNewLoadGroup')
-            ->assertSet('creatingLoadGroup', true)
-            ->set('material_nuevo_grupo_carga', 'Hierro Nodular')
+            ->call('openLoadGroupModal')
+            ->assertSet('loadGroupModalOpen', true)
+            ->assertSee('Agregar grupo')
+            // Escape cierra primero el sub-modal sin cerrar el modal padre de material
+            ->call('handleEscape')
+            ->assertSet('loadGroupModalOpen', false)
+            ->assertSet('open', true)
+            // Rechaza texto vacío en el sub-modal
+            ->call('openLoadGroupModal')
+            ->set('new_load_group_name', '   ')
+            ->call('confirmLoadGroup')
+            ->assertHasErrors(['new_load_group_name'])
+            ->assertSet('loadGroupModalOpen', true)
+            // Agregar un grupo existente lo selecciona sin duplicar
+            ->set('new_load_group_name', 'Acero')
+            ->call('confirmLoadGroup')
+            ->assertHasNoErrors()
+            ->assertSet('loadGroupModalOpen', false)
+            ->assertSet('material_familia_carga', 'acero')
+            ->assertDispatched('toast', type: 'info')
+            // Agregar grupo nuevo lo añade, lo selecciona y muestra confirmación clara
+            ->call('openLoadGroupModal')
+            ->set('new_load_group_name', 'Hierro Nodular')
+            ->call('confirmLoadGroup')
+            ->assertHasNoErrors()
+            ->assertSet('loadGroupModalOpen', false)
+            ->assertSet('material_familia_carga', 'hierro_nodular')
+            ->assertSee('Hierro nodular')
+            ->assertSee('Guardar y usar')
+            ->assertDispatched('toast', type: 'success')
             ->call('save')
             ->assertHasNoErrors();
 
@@ -343,22 +384,173 @@ class CatalogManagementAndQuickCreateTest extends TestCase
         $options = Material::loadGroupOptions();
         $this->assertSame('Hierro nodular', $options['hierro_nodular'] ?? null);
 
-        // También desde Catálogos -> Materiales se puede crear otro grupo personalizado
+        // También desde Catálogos -> Materiales se puede crear otro grupo personalizado vía familia_carga (sub-modal) o nuevo_grupo_carga
         $this->actingAs($admin);
         $this->post(route('catalogs.save', 'materiales'), [
             'nombre' => 'Bronce al Aluminio C95400',
             'tipo' => 'fundicion',
-            'nuevo_grupo_carga' => 'Bronce',
+            'familia_carga' => 'Bronce',
+        ])->assertRedirect(route('catalogs.index', 'materiales'));
+
+        $this->post(route('catalogs.save', 'materiales'), [
+            'nombre' => 'Aluminio A356',
+            'tipo' => 'fundicion',
+            'nuevo_grupo_carga' => 'Aluminio',
         ])->assertRedirect(route('catalogs.index', 'materiales'));
 
         $bronze = Material::where('nombre', 'Bronce al Aluminio C95400')->firstOrFail();
         $this->assertSame('bronce', $bronze->familia_carga);
 
+        $aluminum = Material::where('nombre', 'Aluminio A356')->firstOrFail();
+        $this->assertSame('aluminio', $aluminum->familia_carga);
+
         // Armador de fusiones muestra y acepta los nuevos grupos dinámicamente
         Livewire::test(MeltingPlanner::class)
             ->assertSee('Hierro nodular')
             ->assertSee('Bronce')
+            ->assertSee('Aluminio')
             ->call('setLoadFamily', 'hierro_nodular')
             ->assertSet('loadFamily', 'hierro_nodular');
+    }
+
+    public function test_client_forms_enforce_rfc_phone_lada_and_contact_name_restrictions(): void
+    {
+        $sales = $this->user('ventas');
+        $admin = $this->user('administrador');
+
+        // Rechaza RFC incompleto, teléfono corto y contacto con números desde QuickCatalogModal
+        $this->actingAs($sales);
+        Livewire::test(QuickCatalogModal::class)
+            ->call('open', 'client')
+            ->set('client_nombre', 'Jacarandas Industrial')
+            ->set('client_rfc', 'JAC0102')
+            ->set('client_telefono', '5412548')
+            ->set('client_correo_empresa', 'correo-invalido')
+            ->set('client_contacto_titulo', 'Magistrado')
+            ->set('client_contacto_nombres', 'Carlos 123')
+            ->set('client_contacto_apellido_paterno', 'Garza 99')
+            ->call('save')
+            ->assertHasErrors([
+                'client_rfc', 'client_telefono', 'client_correo_empresa',
+                'client_contacto_titulo', 'client_contacto_nombres', 'client_contacto_apellido_paterno',
+            ]);
+
+        // Normaliza y guarda RFC en minúsculas, correo de empresa, sigla del título y nombre desglosado
+        Livewire::test(QuickCatalogModal::class)
+            ->call('open', 'client')
+            ->call('setClientMode', 'extenso')
+            ->assertSee('Correo de la empresa')
+            ->assertSee('Ingeniero (Ing.)')
+            ->assertSee('Ciudadano (C.)')
+            ->assertSee('Apellido paterno')
+            ->assertSee('Apellido materno')
+            ->set('client_nombre', 'Jacarandas Industrial')
+            ->set('client_rfc', 'jin010203abc')
+            ->set('client_correo_empresa', 'FACTURACION@Jacarandas.MX')
+            ->set('client_telefono', '5512345678')
+            ->set('client_correo', 'COMPRAS@Jacarandas.MX')
+            ->set('client_contacto_titulo', 'Ing.')
+            ->set('client_contacto_nombres', 'Laura Sofía')
+            ->set('client_contacto_apellido_paterno', 'Pérez')
+            ->set('client_contacto_apellido_materno', 'Mendoza')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $client = Client::where('nombre', 'Jacarandas Industrial')->firstOrFail();
+        $this->assertSame('JIN010203ABC', $client->rfc);
+        $this->assertSame('facturacion@jacarandas.mx', $client->correo_empresa);
+        $this->assertSame('55 1234 5678', $client->telefono);
+        $this->assertSame('compras@jacarandas.mx', $client->correo);
+        $this->assertSame('Ing.', $client->contacto_titulo);
+        $this->assertSame('Laura Sofía', $client->contacto_nombres);
+        $this->assertSame('Pérez', $client->contacto_apellido_paterno);
+        $this->assertSame('Mendoza', $client->contacto_apellido_materno);
+        $this->assertSame('Ing. Laura Sofía Pérez Mendoza', $client->contacto_nombre);
+
+        // Catálogos -> Clientes también rechaza formato inválido y guarda la sigla + nombre desglosado
+        $this->actingAs($admin);
+        $this->post(route('catalogs.save', 'clientes'), [
+            'nombre' => 'Cliente Inválido SA',
+            'rfc' => 'INVALIDO',
+            'correo_empresa' => 'no-es-correo',
+            'telefono' => '12345',
+            'contacto_titulo' => 'Otro',
+            'contacto_nombres' => 'Operador 99',
+        ])->assertSessionHasErrors(['rfc', 'correo_empresa', 'telefono', 'contacto_titulo', 'contacto_nombres']);
+
+        $this->post(route('catalogs.save', 'clientes'), [
+            'nombre' => 'Cliente Internacional SA',
+            'rfc' => 'cis240506xyz',
+            'correo_empresa' => 'ADMIN@Cliente.MX',
+            'telefono' => '+528112345678',
+            'correo' => 'VENTAS@Cliente.MX',
+            'contacto_titulo' => 'C.',
+            'contacto_nombres' => 'María',
+            'contacto_apellido_paterno' => 'Rodríguez',
+            'contacto_apellido_materno' => 'Salazar',
+        ])->assertRedirect(route('catalogs.index', 'clientes'));
+
+        $intl = Client::where('nombre', 'Cliente Internacional SA')->firstOrFail();
+        $this->assertSame('CIS240506XYZ', $intl->rfc);
+        $this->assertSame('admin@cliente.mx', $intl->correo_empresa);
+        $this->assertSame('+52 81 1234 5678', $intl->telefono);
+        $this->assertSame('ventas@cliente.mx', $intl->correo);
+        $this->assertSame('C.', $intl->contacto_titulo);
+        $this->assertSame('C. María Rodríguez Salazar', $intl->contacto_nombre);
+
+        // Condiciones de pago ya no aparece en el formulario de clientes (se movió al formulario principal de pedidos)
+        $this->get(route('catalogs.index', 'clientes'))
+            ->assertOk()
+            ->assertDontSee('Condiciones de pago');
+
+        $this->actingAs($sales);
+        Livewire::test(QuickCatalogModal::class)
+            ->call('open', 'client')
+            ->call('setClientMode', 'extenso')
+            ->assertDontSee('Condiciones de pago')
+            ->assertSee('Usar la misma dirección fiscal')
+            ->set('client_nombre', 'Aceros Estructurados SA')
+            ->set('client_fiscal_addr.calle', 'Av. Industrias')
+            ->set('client_fiscal_addr.numero', '450')
+            ->set('client_fiscal_addr.colonia', 'Mitras Norte')
+            ->set('client_fiscal_addr.codigo_postal', '64320')
+            ->set('client_fiscal_addr.ciudad', 'Monterrey')
+            ->set('client_fiscal_addr.estado', 'Nuevo León')
+            ->set('client_misma_direccion_entrega', true)
+            ->set('client_entrega_addr.referencias', 'Andén 2')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $structured = Client::where('nombre', 'Aceros Estructurados SA')->firstOrFail();
+        $this->assertSame('Av. Industrias 450, Col. Mitras Norte, C.P. 64320, Monterrey, Nuevo León', $structured->direccion_fiscal);
+        $this->assertSame('Av. Industrias 450, Col. Mitras Norte, C.P. 64320, Monterrey, Nuevo León (Andén 2)', $structured->direccion_entrega);
+        $this->assertSame('Monterrey, Nuevo León', $structured->ciudad_estado);
+        $this->assertSame('64320', $structured->direccion_entrega_datos['codigo_postal']);
+
+        $this->actingAs($admin);
+        $this->post(route('catalogs.save', ['clientes', $structured->id]), [
+            'nombre' => 'Aceros Estructurados SA',
+            'direccion_fiscal_datos' => [
+                'calle' => 'Av. Industrias',
+                'numero' => '450',
+                'colonia' => 'Mitras Norte',
+                'codigo_postal' => '64320',
+                'ciudad' => 'Monterrey',
+                'estado' => 'Nuevo León',
+            ],
+            'direccion_entrega_datos' => [
+                'calle' => 'Blvd. Parque Industrial',
+                'numero' => 'Nave 8',
+                'colonia' => 'Santa Catarina',
+                'codigo_postal' => '66350',
+                'ciudad' => 'Santa Catarina',
+                'estado' => 'Nuevo León',
+                'referencias' => 'Puerta Sur',
+            ],
+        ])->assertRedirect(route('catalogs.index', 'clientes'));
+
+        $structured->refresh();
+        $this->assertSame('Blvd. Parque Industrial Nave 8, Col. Santa Catarina, C.P. 66350, Santa Catarina, Nuevo León (Puerta Sur)', $structured->direccion_entrega);
+        $this->assertSame('Santa Catarina, Nuevo León', $structured->ciudad_estado);
     }
 }

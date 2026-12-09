@@ -2,19 +2,23 @@
 
 namespace App\Livewire\Planning;
 
-use App\Models\CastingLevel;
 use App\Models\Material;
 use App\Models\User;
 use App\Services\Catalogs\QuickCatalogService;
+use App\Services\Engineering\AttachmentService;
 use App\Support\Labels;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 class QuickCatalogModal extends Component
 {
+    use WithFileUploads;
+
     public bool $open = false;
 
     public string $kind = 'client';
@@ -28,9 +32,25 @@ class QuickCatalogModal extends Component
 
     public string $client_rfc = '';
 
+    public string $client_uso_cfdi = '';
+
+    public string $client_correo_empresa = '';
+
+    public string $client_fecha_constancia_fiscal = '';
+
+    public mixed $client_constancia_archivo = null;
+
     public string $client_correo = '';
 
     public string $client_telefono = '';
+
+    public string $client_contacto_titulo = '';
+
+    public string $client_contacto_nombres = '';
+
+    public string $client_contacto_apellido_paterno = '';
+
+    public string $client_contacto_apellido_materno = '';
 
     public string $client_contacto_nombre = '';
 
@@ -42,7 +62,28 @@ class QuickCatalogModal extends Component
 
     public string $client_direccion_entrega = '';
 
-    public string $client_condiciones_pago = '';
+    /** @var array<string, string> */
+    public array $client_fiscal_addr = [
+        'calle' => '',
+        'numero' => '',
+        'colonia' => '',
+        'codigo_postal' => '',
+        'ciudad' => '',
+        'estado' => '',
+    ];
+
+    /** @var array<string, string> */
+    public array $client_entrega_addr = [
+        'calle' => '',
+        'numero' => '',
+        'colonia' => '',
+        'codigo_postal' => '',
+        'ciudad' => '',
+        'estado' => '',
+        'referencias' => '',
+    ];
+
+    public bool $client_misma_direccion_entrega = false;
 
     public string $client_notas = '';
 
@@ -53,9 +94,12 @@ class QuickCatalogModal extends Component
 
     public string $material_familia_carga = '';
 
-    public bool $creatingLoadGroup = false;
+    public bool $loadGroupModalOpen = false;
 
-    public string $material_nuevo_grupo_carga = '';
+    public string $new_load_group_name = '';
+
+    /** @var array<string, string> */
+    public array $customLoadGroups = [];
 
     public string $material_descripcion = '';
 
@@ -72,17 +116,12 @@ class QuickCatalogModal extends Component
 
     public bool $product_requiere_maquinado = false;
 
-    // Nivel de fundición
-    public string $level_nivel = '';
-
-    public string $level_nombre = '';
-
     #[On('open-quick-catalog')]
     public function open(string $kind, string $defaultMaterialKind = 'fundicion'): void
     {
         abort_unless($this->currentUser()?->canManage(), 403);
 
-        if (! in_array($kind, ['client', 'material', 'product', 'level'], true)) {
+        if (! in_array($kind, ['client', 'material', 'product'], true)) {
             return;
         }
 
@@ -104,7 +143,20 @@ class QuickCatalogModal extends Component
     public function close(): void
     {
         $this->open = false;
+        $this->loadGroupModalOpen = false;
+        $this->new_load_group_name = '';
         $this->resetErrorBag();
+    }
+
+    public function handleEscape(): void
+    {
+        if ($this->loadGroupModalOpen) {
+            $this->closeLoadGroupModal();
+
+            return;
+        }
+
+        $this->close();
     }
 
     public function switchToMaterial(): void
@@ -115,16 +167,85 @@ class QuickCatalogModal extends Component
         $this->resetErrorBag();
     }
 
-    public function toggleNewLoadGroup(): void
+    public function openLoadGroupModal(): void
     {
         abort_unless($this->currentUser()?->canManage(), 403);
-        $this->creatingLoadGroup = ! $this->creatingLoadGroup;
-        if ($this->creatingLoadGroup) {
-            $this->material_familia_carga = '';
-        } else {
-            $this->material_nuevo_grupo_carga = '';
+        $this->new_load_group_name = '';
+        $this->resetErrorBag(['new_load_group_name']);
+        $this->loadGroupModalOpen = true;
+    }
+
+    public function updatedClientConstanciaArchivo(): void
+    {
+        $this->resetErrorBag('client_constancia_archivo');
+
+        if (! $this->client_constancia_archivo instanceof UploadedFile) {
+            return;
         }
-        $this->resetErrorBag(['material_familia_carga', 'material_nuevo_grupo_carga']);
+
+        $ext = strtolower((string) (pathinfo($this->client_constancia_archivo->getClientOriginalName(), PATHINFO_EXTENSION)
+            ?: $this->client_constancia_archivo->getClientOriginalExtension()));
+
+        if (! in_array($ext, AttachmentService::FISCAL_CERTIFICATE_EXTENSIONS, true)) {
+            $this->client_constancia_archivo = null;
+            $this->client_fecha_constancia_fiscal = '';
+            $this->addError('client_constancia_archivo', 'La constancia fiscal debe ser PDF o imagen (JPG, PNG, WEBP).');
+
+            return;
+        }
+
+        if ((int) ($this->client_constancia_archivo->getSize() ?? 0) > AttachmentService::MAX_BYTES) {
+            $this->client_constancia_archivo = null;
+            $this->client_fecha_constancia_fiscal = '';
+            $this->addError('client_constancia_archivo', 'La constancia fiscal no debe superar 20 MB.');
+        }
+    }
+
+    public function clearClientCertificate(): void
+    {
+        $this->client_constancia_archivo = null;
+        $this->client_fecha_constancia_fiscal = '';
+        $this->resetErrorBag('client_constancia_archivo');
+    }
+
+    public function closeLoadGroupModal(): void
+    {
+        $this->loadGroupModalOpen = false;
+        $this->new_load_group_name = '';
+        $this->resetErrorBag(['new_load_group_name']);
+    }
+
+    public function confirmLoadGroup(): void
+    {
+        abort_unless($this->currentUser()?->canManage(), 403);
+        $this->resetErrorBag(['new_load_group_name']);
+
+        $slug = Material::normalizeLoadGroup($this->new_load_group_name);
+        if ($slug === null) {
+            $this->addError('new_load_group_name', 'Escribe un nombre válido para el nuevo grupo de carga.');
+
+            return;
+        }
+
+        $existing = $this->loadGroupOptions();
+        $alreadyExists = array_key_exists($slug, $existing);
+        $label = $alreadyExists ? $existing[$slug] : Labels::get('material_load_family', $slug);
+
+        if (! $alreadyExists) {
+            $this->customLoadGroups[$slug] = $label;
+        }
+
+        $this->material_familia_carga = $slug;
+        $this->loadGroupModalOpen = false;
+        $this->new_load_group_name = '';
+
+        $this->dispatch(
+            'toast',
+            type: $alreadyExists ? 'info' : 'success',
+            message: $alreadyExists
+                ? "El grupo «{$label}» ya existía y fue seleccionado."
+                : "Grupo «{$label}» agregado y seleccionado. Se guardará junto con este material.",
+        );
     }
 
     public function save(QuickCatalogService $service): void
@@ -137,7 +258,6 @@ class QuickCatalogModal extends Component
             [$createdId, $label] = match ($this->kind) {
                 'client' => $this->saveClient($service, $user),
                 'material' => $this->saveMaterial($service, $user),
-                'level' => $this->saveLevel($service, $user),
                 default => $this->saveProduct($service, $user),
             };
         } catch (ValidationException $e) {
@@ -157,10 +277,16 @@ class QuickCatalogModal extends Component
     {
         abort_unless($this->currentUser()?->canManage(), 403);
 
+        $loadGroupOptions = $this->loadGroupOptions();
+
         return view('livewire.planning.quick-catalog-modal', [
             'materials' => Material::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
+            'cfdiUseOptions' => Labels::options('cfdi_use'),
+            'contactTitleOptions' => Labels::options('contact_title'),
             'materialKindOptions' => Labels::options('material_kind'),
-            'materialLoadFamilyOptions' => Material::loadGroupOptions(),
+            'materialLoadFamilyOptions' => $loadGroupOptions,
+            'selectedCustomLoadGroupLabel' => $this->customLoadGroups[$this->material_familia_carga] ?? null,
+            'canConfirmLoadGroup' => Material::normalizeLoadGroup($this->new_load_group_name) !== null,
             'canSave' => $this->canSave(),
         ]);
     }
@@ -170,16 +296,12 @@ class QuickCatalogModal extends Component
         return match ($this->kind) {
             'client' => trim($this->client_nombre) !== '',
             'material' => trim($this->material_nombre) !== ''
-                && in_array($this->material_tipo, ['fundicion', 'modelo'], true)
-                && (! ($this->material_tipo === 'fundicion' && $this->creatingLoadGroup) || trim($this->material_nuevo_grupo_carga) !== ''),
+                && in_array($this->material_tipo, ['fundicion', 'modelo'], true),
             'product' => trim($this->product_codigo_interno) !== ''
                 && trim($this->product_nombre) !== ''
                 && is_numeric($this->product_material_id)
                 && is_numeric($this->product_peso_unitario_kg)
                 && (float) $this->product_peso_unitario_kg >= 0,
-            'level' => is_numeric($this->level_nivel)
-                && (int) $this->level_nivel >= 1
-                && (int) $this->level_nivel <= 255,
             default => false,
         };
     }
@@ -187,20 +309,33 @@ class QuickCatalogModal extends Component
     /** @return array{0: int, 1: string} */
     private function saveClient(QuickCatalogService $service, User $user): array
     {
+        $fiscalFile = $this->client_constancia_archivo instanceof UploadedFile
+            ? $this->client_constancia_archivo
+            : null;
+
         $client = $service->createClient([
             'nombre' => $this->client_nombre,
             'razon_social' => $this->client_razon_social,
             'rfc' => $this->client_rfc,
+            'uso_cfdi' => $this->client_uso_cfdi,
+            'correo_empresa' => $this->client_correo_empresa,
+            'fecha_constancia_fiscal' => $this->client_fecha_constancia_fiscal,
             'correo' => $this->client_correo,
             'telefono' => $this->client_telefono,
+            'contacto_titulo' => $this->client_contacto_titulo,
+            'contacto_nombres' => $this->client_contacto_nombres,
+            'contacto_apellido_paterno' => $this->client_contacto_apellido_paterno,
+            'contacto_apellido_materno' => $this->client_contacto_apellido_materno,
             'contacto_nombre' => $this->client_contacto_nombre,
             'contacto_puesto' => $this->client_contacto_puesto,
             'ciudad_estado' => $this->client_ciudad_estado,
             'direccion_fiscal' => $this->client_direccion_fiscal,
+            'direccion_fiscal_datos' => $this->client_fiscal_addr,
             'direccion_entrega' => $this->client_direccion_entrega,
-            'condiciones_pago' => $this->client_condiciones_pago,
+            'direccion_entrega_datos' => $this->client_entrega_addr,
+            'misma_direccion_entrega' => $this->client_misma_direccion_entrega,
             'notas' => $this->client_notas,
-        ], $user);
+        ], $user, $fiscalFile);
 
         return [$client->id, "Cliente {$client->nombre}"];
     }
@@ -208,19 +343,9 @@ class QuickCatalogModal extends Component
     /** @return array{0: int, 1: string} */
     private function saveMaterial(QuickCatalogService $service, User $user): array
     {
-        $loadGroup = null;
-        if ($this->material_tipo === 'fundicion') {
-            if ($this->creatingLoadGroup) {
-                $loadGroup = Material::normalizeLoadGroup($this->material_nuevo_grupo_carga);
-                if ($loadGroup === null) {
-                    throw ValidationException::withMessages([
-                        'nuevo_grupo_carga' => 'Escribe el nombre del nuevo grupo de carga.',
-                    ]);
-                }
-            } else {
-                $loadGroup = $this->material_familia_carga ?: null;
-            }
-        }
+        $loadGroup = $this->material_tipo === 'fundicion'
+            ? ($this->material_familia_carga ?: null)
+            : null;
 
         $material = $service->createMaterial([
             'nombre' => $this->material_nombre,
@@ -247,17 +372,6 @@ class QuickCatalogModal extends Component
         return [$product->id, "Producto {$product->nombre}"];
     }
 
-    /** @return array{0: int, 1: string} */
-    private function saveLevel(QuickCatalogService $service, User $user): array
-    {
-        $level = $service->createLevel([
-            'nivel' => $this->level_nivel,
-            'nombre' => $this->level_nombre,
-        ], $user);
-
-        return [$level->id, CastingLevel::formatLabel((int) $level->nivel, (string) $level->nombre)];
-    }
-
     /**
      * @param  array<string, array<int, string>>  $errors
      * @return array<string, array<int, string>>
@@ -267,13 +381,25 @@ class QuickCatalogModal extends Component
         $prefix = match ($this->kind) {
             'client' => 'client_',
             'material' => 'material_',
-            'level' => 'level_',
             default => 'product_',
         };
 
         $mapped = [];
         foreach ($errors as $key => $messages) {
-            $mapped[$prefix . $key] = $messages;
+            if ($this->kind === 'client') {
+                if ($key === 'constancia_fiscal') {
+                    $mappedKey = 'client_constancia_archivo';
+                } elseif (str_starts_with($key, 'direccion_fiscal_datos.')) {
+                    $mappedKey = 'client_fiscal_addr.'.substr($key, strlen('direccion_fiscal_datos.'));
+                } elseif (str_starts_with($key, 'direccion_entrega_datos.')) {
+                    $mappedKey = 'client_entrega_addr.'.substr($key, strlen('direccion_entrega_datos.'));
+                } else {
+                    $mappedKey = $prefix.$key;
+                }
+            } else {
+                $mappedKey = $prefix.$key;
+            }
+            $mapped[$mappedKey] = $messages;
         }
 
         return $mapped;
@@ -282,19 +408,35 @@ class QuickCatalogModal extends Component
     private function resetFields(): void
     {
         $this->reset([
-            'client_nombre', 'client_razon_social', 'client_rfc', 'client_correo',
-            'client_telefono', 'client_contacto_nombre', 'client_contacto_puesto',
+            'client_nombre', 'client_razon_social', 'client_rfc',
+            'client_uso_cfdi', 'client_correo_empresa', 'client_fecha_constancia_fiscal', 'client_constancia_archivo',
+            'client_correo', 'client_telefono',
+            'client_contacto_titulo', 'client_contacto_nombres', 'client_contacto_apellido_paterno', 'client_contacto_apellido_materno',
+            'client_contacto_nombre', 'client_contacto_puesto',
             'client_ciudad_estado', 'client_direccion_fiscal', 'client_direccion_entrega',
-            'client_condiciones_pago', 'client_notas',
-            'material_nombre', 'material_familia_carga', 'material_nuevo_grupo_carga', 'material_descripcion',
+            'client_notas',
+            'material_nombre', 'material_familia_carga', 'new_load_group_name', 'material_descripcion',
             'product_codigo_interno', 'product_codigo_cliente', 'product_nombre',
             'product_material_id', 'product_peso_unitario_kg',
-            'level_nivel', 'level_nombre',
         ]);
+        $this->client_fiscal_addr = [
+            'calle' => '', 'numero' => '', 'colonia' => '', 'codigo_postal' => '', 'ciudad' => '', 'estado' => '',
+        ];
+        $this->client_entrega_addr = [
+            'calle' => '', 'numero' => '', 'colonia' => '', 'codigo_postal' => '', 'ciudad' => '', 'estado' => '', 'referencias' => '',
+        ];
+        $this->client_misma_direccion_entrega = false;
         $this->clientMode = 'simple';
         $this->material_tipo = 'fundicion';
-        $this->creatingLoadGroup = false;
+        $this->loadGroupModalOpen = false;
+        $this->customLoadGroups = [];
         $this->product_requiere_maquinado = false;
+    }
+
+    /** @return array<string, string> */
+    private function loadGroupOptions(): array
+    {
+        return Material::loadGroupOptions() + $this->customLoadGroups;
     }
 
     private function currentUser(): ?User
