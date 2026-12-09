@@ -2,6 +2,7 @@
 
 namespace App\Services\Planning;
 
+use App\Models\Product;
 use App\Support\Labels;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -28,6 +29,9 @@ class OrderIntakeValidator
         if ($kind === 'modelo') {
             $normalized['nivel_fundicion_id'] = null;
             $normalized['requiere_maquinado'] = false;
+        }
+        if (empty($normalized['material_id']) && is_numeric($normalized['producto_id'] ?? null)) {
+            $normalized['material_id'] = Product::query()->whereKey((int) $normalized['producto_id'])->value('material_id');
         }
 
         $paymentType = $this->nullableTrim(is_string($normalized['tipo_pago'] ?? null) ? $normalized['tipo_pago'] : null);
@@ -266,8 +270,7 @@ class OrderIntakeValidator
         }
         if (! is_numeric($state['producto_id'] ?? null)) {
             $missing[] = 'Producto';
-        }
-        if (! is_numeric($state['material_id'] ?? null)) {
+        } elseif (! is_numeric($state['material_id'] ?? null)) {
             $missing[] = 'Material';
         }
         $qty = $state['cantidad'] ?? null;

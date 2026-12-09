@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Catalogs\QuickCatalogService;
 use App\Services\Engineering\AttachmentService;
 use App\Support\Labels;
+use App\Support\Ui\SearchableOptions;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -278,9 +279,13 @@ class QuickCatalogModal extends Component
         abort_unless($this->currentUser()?->canManage(), 403);
 
         $loadGroupOptions = $this->loadGroupOptions();
+        $materialRecords = Material::query()
+            ->orderBy('nombre')
+            ->get(['id', 'nombre', 'tipo', 'familia_carga', 'descripcion']);
 
         return view('livewire.planning.quick-catalog-modal', [
-            'materials' => Material::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
+            'materials' => $materialRecords->pluck('nombre', 'id')->all(),
+            'materialOptions' => SearchableOptions::materials($materialRecords, true),
             'cfdiUseOptions' => Labels::options('cfdi_use'),
             'contactTitleOptions' => Labels::options('contact_title'),
             'materialKindOptions' => Labels::options('material_kind'),

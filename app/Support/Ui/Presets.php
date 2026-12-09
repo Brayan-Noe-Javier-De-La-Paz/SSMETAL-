@@ -118,10 +118,10 @@ final class Presets
         ],
         'modal' => [
             'backdrop' => 'fixed inset-0 z-50 flex items-center justify-center bg-ink-950/75 p-4 backdrop-blur-xs overscroll-contain',
-            'panel' => 'glass-modal flex max-h-[90dvh] w-[min(100%-2rem,40rem)] min-w-0 flex-col overflow-hidden text-slate-100',
-            'header' => 'flex shrink-0 items-start justify-between gap-3 border-b border-white/10 px-5 py-4',
-            'body' => 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4',
-            'footer' => 'flex shrink-0 flex-col-reverse gap-2 border-t border-white/10 px-5 py-4 sm:flex-row sm:justify-end',
+            'panel' => 'glass-modal flex max-h-[90dvh] w-full max-w-3xl min-w-0 flex-col overflow-hidden text-slate-100',
+            'header' => 'flex shrink-0 items-start justify-between gap-3 border-b border-white/10 px-6 py-4 sm:px-7',
+            'body' => 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 sm:px-7',
+            'footer' => 'flex shrink-0 flex-col-reverse gap-2 border-t border-white/10 px-6 py-4 sm:flex-row sm:justify-end sm:px-7',
         ],
         'drawer' => [
             'backdrop' => 'fixed inset-0 z-50 flex justify-end bg-ink-950/75 backdrop-blur-xs overscroll-contain',

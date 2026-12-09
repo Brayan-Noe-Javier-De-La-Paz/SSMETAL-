@@ -148,14 +148,22 @@ class QuickCatalogService
     {
         abort_unless($user->canManage(), 403);
 
-        $data = Validator::make($payload, [
+        $normalized = $payload;
+        $internalCode = mb_strtoupper(trim((string) ($payload['codigo_interno'] ?? '')));
+        $normalized['codigo_interno'] = $internalCode;
+
+        $data = Validator::make($normalized, [
             'codigo_interno' => [
                 'required',
                 'string',
                 'max:255',
-                Rule::unique('productos', 'codigo_interno')
-                    ->where('nombre', $payload['nombre'] ?? null)
-                    ->where('material_id', $payload['material_id'] ?? null),
+                Rule::unique('productos', 'codigo_interno'),
+                static function (string $attribute, mixed $value, \Closure $fail): void {
+                    $code = mb_strtoupper(trim((string) $value));
+                    if ($code !== '' && Product::query()->whereRaw('UPPER(codigo_interno) = ?', [$code])->exists()) {
+                        $fail('Ese código interno ya está registrado en el sistema. Cada variante o material debe tener un código interno único.');
+                    }
+                },
             ],
             'codigo_cliente' => ['nullable', 'string', 'max:120'],
             'nombre' => ['required', 'string', 'max:500'],
@@ -163,12 +171,12 @@ class QuickCatalogService
             'peso_unitario_kg' => ['required', 'numeric', 'min:0', 'max:999999999'],
             'requiere_maquinado' => ['nullable', 'boolean'],
         ], [
-            'codigo_interno.unique' => 'Ya existe un producto con ese código interno, nombre y material.',
+            'codigo_interno.unique' => 'Ese código interno ya está registrado en el sistema. Cada variante o material debe tener un código interno único.',
         ])->validate();
 
         /** @var Product $product */
         $product = $this->persist('productos', new Product, [
-            'codigo_interno' => trim($data['codigo_interno']),
+            'codigo_interno' => $internalCode,
             'codigo_cliente' => $this->nullableTrim($data['codigo_cliente'] ?? null),
             'nombre' => trim($data['nombre']),
             'material_id' => (int) $data['material_id'],

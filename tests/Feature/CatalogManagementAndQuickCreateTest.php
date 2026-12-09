@@ -125,7 +125,7 @@ class CatalogManagementAndQuickCreateTest extends TestCase
             ->assertSee('Catálogo pendiente de captura')
             ->assertSee('Nuevo cliente')
             ->assertSee('Nuevo producto')
-            ->assertSee('Nuevo material');
+            ->assertDontSee('Nuevo material');
 
         Material::query()->delete();
 
@@ -197,7 +197,7 @@ class CatalogManagementAndQuickCreateTest extends TestCase
             ->assertOk()
             ->assertSee('Nuevo cliente')
             ->assertSee('Nuevo producto')
-            ->assertSee('Nuevo material')
+            ->assertDontSee('Nuevo material')
             ->assertDontSee('Nuevo nivel');
 
         // Formato simple -> cambia a extenso conservando lo capturado y guarda ficha completa
@@ -552,5 +552,60 @@ class CatalogManagementAndQuickCreateTest extends TestCase
         $structured->refresh();
         $this->assertSame('Blvd. Parque Industrial Nave 8, Col. Santa Catarina, C.P. 66350, Santa Catarina, Nuevo León (Puerta Sur)', $structured->direccion_entrega);
         $this->assertSame('Santa Catarina, Nuevo León', $structured->ciudad_estado);
+    }
+
+    public function test_product_internal_code_is_globally_unique_while_client_code_can_repeat(): void
+    {
+        $sales = $this->user('ventas');
+        $this->actingAs($sales);
+
+        $matA = Material::create(['nombre' => 'Acero A-Test-'.uniqid(), 'tipo' => 'fundicion']);
+        $matB = Material::create(['nombre' => 'Acero B-Test-'.uniqid(), 'tipo' => 'fundicion']);
+
+        // Primer producto con código interno SS-UNQ-01 y código cliente CLI-SHARED
+        Livewire::test(QuickCatalogModal::class)
+            ->call('open', 'product')
+            ->set('product_codigo_interno', 'SS-UNQ-01')
+            ->set('product_codigo_cliente', 'CLI-SHARED')
+            ->set('product_nombre', 'Impulsor 10"')
+            ->set('product_material_id', (string) $matA->id)
+            ->set('product_peso_unitario_kg', '25')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        // Mismo código interno aunque cambie nombre y material -> rechazado en QuickCatalogModal
+        Livewire::test(QuickCatalogModal::class)
+            ->call('open', 'product')
+            ->set('product_codigo_interno', 'ss-unq-01')
+            ->set('product_codigo_cliente', 'CLI-OTRO')
+            ->set('product_nombre', 'Impulsor 10" Inox')
+            ->set('product_material_id', (string) $matB->id)
+            ->set('product_peso_unitario_kg', '26')
+            ->call('save')
+            ->assertHasErrors('product_codigo_interno');
+
+        // Mismo código interno en Catálogos -> rechazado
+        $this->post(route('catalogs.save', 'productos'), [
+            'codigo_interno' => 'SS-UNQ-01',
+            'codigo_cliente' => 'CLI-OTRO',
+            'nombre' => 'Impulsor 10" Inox',
+            'material_id' => $matB->id,
+            'peso_unitario_kg' => 26,
+        ])->assertSessionHasErrors('codigo_interno');
+
+        // Distinto código interno + mismo código de cliente + otro material -> permitido
+        Livewire::test(QuickCatalogModal::class)
+            ->call('open', 'product')
+            ->set('product_codigo_interno', 'SS-UNQ-02')
+            ->set('product_codigo_cliente', 'CLI-SHARED')
+            ->set('product_nombre', 'Impulsor 10"')
+            ->set('product_material_id', (string) $matB->id)
+            ->set('product_peso_unitario_kg', '26')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame(2, Product::where('codigo_cliente', 'CLI-SHARED')->count());
+        $this->assertSame(1, Product::where('codigo_interno', 'SS-UNQ-01')->count());
+        $this->assertSame(1, Product::where('codigo_interno', 'SS-UNQ-02')->count());
     }
 }

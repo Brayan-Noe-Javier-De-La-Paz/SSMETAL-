@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\WarehouseModel;
 use App\Services\Floor\ChecklistService;
 use App\Support\Labels;
+use App\Support\Ui\SearchableOptions;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -39,6 +40,13 @@ class ModelWarehouseQuery
                 ->get()
                 ->groupBy('entidad_id');
 
+        $clientRecords = Client::query()
+            ->orderBy('nombre')
+            ->get(['id', 'nombre', 'razon_social', 'rfc', 'ciudad_estado']);
+        $productRecords = Product::query()
+            ->orderBy('nombre')
+            ->get(['id', 'nombre', 'codigo_interno', 'codigo_cliente']);
+
         return [
             'models' => $this->loadModels($search, $statusFilter),
             'fabricationOrders' => $fabricationOrders,
@@ -46,8 +54,10 @@ class ModelWarehouseQuery
             'pendingModelOrders' => $pendingModelOrders,
             'allModelsOptions' => $this->loadModelOptions(),
             'shippingOrders' => $this->loadShippingOrders(),
-            'clients' => Client::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
-            'products' => Product::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
+            'clients' => $clientRecords->pluck('nombre', 'id')->all(),
+            'clientOptions' => SearchableOptions::clients($clientRecords),
+            'products' => $productRecords->pluck('nombre', 'id')->all(),
+            'productOptions' => SearchableOptions::products($productRecords),
             'statusOptions' => Labels::options('model_status'),
             'ownershipOptions' => Labels::options('model_ownership'),
             'movementOptions' => Labels::options('model_movement'),

@@ -34,11 +34,13 @@ return [
         ],
     ],
 
-    // Capa 2 de códigos postales: consulta en línea opcional (por defecto Zippopotam MX).
+    // Capa 2 de códigos postales: consulta en línea opcional (SEPOMEX comunitario con respaldo Zippopotam MX).
     // Vacío = solo catálogo local + captura manual. Usa {cp} como marcador.
     'postal_codes' => [
-        'url' => env('POSTAL_CODE_API_URL', 'https://api.zippopotam.us/mx/{cp}'),
+        'url' => env('POSTAL_CODE_API_URL', 'https://sepomex.kurenn.dev/api/v1/zip_codes?zip_code={cp}&per_page=100'),
+        'fallback_url' => env('POSTAL_CODE_FALLBACK_URL', 'https://api.zippopotam.us/mx/{cp}'),
         'token' => env('POSTAL_CODE_API_TOKEN', ''),
-        'timeout' => (float) env('POSTAL_CODE_API_TIMEOUT', 2.5),
+        'timeout' => (float) env('POSTAL_CODE_API_TIMEOUT', 4.0),
+        'ca_bundle' => env('POSTAL_CODE_CA_BUNDLE', ''),
     ],
 ];

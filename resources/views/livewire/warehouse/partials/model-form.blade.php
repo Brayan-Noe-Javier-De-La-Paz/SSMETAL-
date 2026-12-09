@@ -24,8 +24,27 @@
     <div class="grid gap-3 sm:grid-cols-2">
         <x-ui.field name="codigo_interno" label="Código interno" wire:model.live.debounce.250ms="codigo_interno" placeholder="Ej. MOD-2026-001" required />
         <x-ui.field name="nombre" label="Nombre del modelo" wire:model.live.debounce.250ms="nombre" placeholder="Ej. Vaso verde código 2020" required />
-        <x-ui.field name="cliente_id" label="Cliente (opcional)" :options="$clients" wire:model.live="cliente_id" />
-        <x-ui.field name="producto_id" label="Producto catálogo (opcional)" :options="$products" wire:model.live="producto_id" />
+        <x-ui.searchable-select
+            name="cliente_id"
+            label="Cliente (opcional)"
+            :options="$clientOptions"
+            :value="$cliente_id"
+            wire-model="cliente_id"
+            code-label="RFC"
+            placeholder="Buscar cliente por nombre o RFC…"
+            empty-text="Sin clientes coincidentes."
+        />
+        <x-ui.searchable-select
+            name="producto_id"
+            label="Producto catálogo (opcional)"
+            :options="$productOptions"
+            :value="$producto_id"
+            wire-model="producto_id"
+            code-label="Interno"
+            secondary-code-label="Cliente"
+            placeholder="Buscar por nombre o código…"
+            empty-text="Sin productos coincidentes."
+        />
 
         <div class="min-w-0">
             <label for="wh-prop" class="{{ Presets::get('field.label') }}">Propiedad <span class="text-ember-400">*</span></label>

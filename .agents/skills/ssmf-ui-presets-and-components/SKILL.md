@@ -37,6 +37,7 @@ Archivos: [`Format`](../../../app/Support/Format.php) · [`Labels`](../../../app
 | `x-ui.help-tip`        | `title`, `steps`, `hint`                                                                       | Guía rápida colapsable con pasos numerados para usuarios nuevos. |
 | `x-ui.badge`           | `group` + `value` **o** `variant` (`ok` `warn` `ember` `bad` `info` `neutral`) + `icon`        | Etiqueta/color desde `Labels` cuando hay `group`.                            |
 | `x-ui.field`           | `name`, `label`, `value`, `type`, `options`, `help`, `required`                                | Etiqueta, control, ayuda y error. Compatible con `wire:model`.               |
+| `x-ui.searchable-select` | `name`, `label`, `options`, `value`, `wireModel`, `placeholder`, `emptyText`, `required`     | Selector con búsqueda instantánea en cliente por nombre y códigos (`code`, `secondaryCode`). |
 | `x-ui.kpi`             | `label`, `value`, `icon`, `hint`, `trend`                                                      | `value` ya formateado con `Format`.                                          |
 | `x-ui.empty`           | `title`, `icon`, `hint` · slot = acción                                                        | Úsalo cuando una lista no tiene registros.                                   |
 | `x-ui.progress`        | `value` (0–100), `label`                                                                       | Accesible. `@style` solo para ancho dinámico.                                |

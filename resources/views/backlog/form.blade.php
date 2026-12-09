@@ -20,17 +20,11 @@
     </x-ui.page-header>
 
     @php
-        $purchaseOptions = $purchases
-            ->mapWithKeys(fn ($p) => [
-                $p->id => $p->company->codigo
-                    . ' · ' . $p->client->nombre
-                    . ' · Interior: ' . ($p->numero_interno ?? '—')
-                    . ' / Exterior: ' . ($p->numero_externo ?? '—'),
-            ])
-            ->all();
-        $productOptions = $productos
-            ->mapWithKeys(fn ($p) => [$p->id => $p->codigo_interno . ' · ' . $p->nombre])
-            ->all();
+        use App\Support\Ui\SearchableOptions;
+
+        $purchaseOptions = SearchableOptions::purchaseOrders($purchases);
+        $productOptions = SearchableOptions::products($productos);
+        $materialOptions = SearchableOptions::materials($materiales, true);
     @endphp
 
     <form
@@ -52,25 +46,32 @@
                     :options="\App\Support\Labels::options('order_type')"
                     :required="true"
                 />
-                <x-ui.field
+                <x-ui.searchable-select
                     name="orden_compra_id"
                     label="Orden de compra"
                     :value="$order->orden_compra_id"
                     :options="$purchaseOptions"
+                    code-label="OCI"
+                    secondary-code-label="Ext"
+                    placeholder="Buscar por cliente, OC Interna o Externa…"
                     :required="true"
                 />
-                <x-ui.field
+                <x-ui.searchable-select
                     name="producto_id"
                     label="Producto / código interno"
                     :value="$order->producto_id"
                     :options="$productOptions"
+                    code-label="Interno"
+                    secondary-code-label="Cliente"
+                    placeholder="Buscar por nombre o código…"
                     :required="true"
                 />
-                <x-ui.field
+                <x-ui.searchable-select
                     name="material_id"
                     label="Material requerido"
                     :value="$order->material_id"
-                    :options="$materiales->pluck('nombre', 'id')->all()"
+                    :options="$materialOptions"
+                    placeholder="Buscar material o grupo…"
                     :required="true"
                 />
                 <x-ui.field

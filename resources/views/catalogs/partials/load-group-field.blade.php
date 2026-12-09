@@ -150,7 +150,7 @@
             x-on:click.self="closeModal()"
             x-on:keydown.escape.window="if (modalOpen) closeModal()"
         >
-            <div class="{{ Presets::get('modal.panel') }} max-w-md border-ember-500/35 shadow-glow" x-on:click.stop>
+            <div class="{{ \TailwindMerge\Laravel\Facades\TailwindMerge::merge(Presets::get('modal.panel'), 'max-w-lg border-ember-500/35 shadow-glow') }}" x-on:click.stop>
                 <header class="{{ Presets::get('modal.header') }}">
                     <div class="min-w-0">
                         <h2 id="catalog-load-group-modal-title" class="text-h2 flex min-w-0 items-center gap-2">

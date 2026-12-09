@@ -154,5 +154,93 @@ class PostalCodeLookupTest extends TestCase
             'origen' => PostalCode::ORIGIN_SEPOMEX,
         ]);
     }
+
+    public function test_layer_2_parses_sepomex_zip_codes_payload_and_stores_settlement_type(): void
+    {
+        config([
+            'services.postal_codes.url' => 'https://sepomex.kurenn.dev/api/v1/zip_codes?zip_code={cp}&per_page=100',
+            'services.postal_codes.fallback_url' => '',
+        ]);
+
+        Http::fake([
+            'sepomex.kurenn.dev/*' => Http::response([
+                'zip_codes' => [
+                    [
+                        'd_codigo' => '55754',
+                        'd_asenta' => 'Santo Domingo Ajoloapan',
+                        'd_tipo_asenta' => 'Pueblo',
+                        'd_mnpio' => 'Tecámac',
+                        'd_ciudad' => 'Tecámac de Felipe Villanueva',
+                        'd_estado' => 'México',
+                    ],
+                    [
+                        'd_codigo' => '55754',
+                        'd_asenta' => 'Paseos de Tecámac',
+                        'd_tipo_asenta' => 'Fraccionamiento',
+                        'd_mnpio' => 'Tecámac',
+                        'd_ciudad' => 'Tecámac de Felipe Villanueva',
+                        'd_estado' => 'México',
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $this->actingAs($this->activeUser())
+            ->getJson(route('postal-codes.show', '55754'))
+            ->assertOk()
+            ->assertJson([
+                'found' => true,
+                'source' => PostalCodeLookupService::SOURCE_REMOTE,
+                'codigo_postal' => '55754',
+                'estado' => 'México',
+                'municipio' => 'Tecámac',
+                'ciudad' => 'Tecámac de Felipe Villanueva',
+                'colonias' => ['Paseos de Tecámac', 'Santo Domingo Ajoloapan'],
+            ]);
+
+        $this->assertDatabaseHas('codigos_postales', [
+            'codigo_postal' => '55754',
+            'colonia' => 'Santo Domingo Ajoloapan',
+            'tipo_asentamiento' => 'Pueblo',
+            'municipio' => 'Tecámac',
+            'origen' => PostalCode::ORIGIN_REMOTE,
+        ]);
+    }
+
+    public function test_layer_2_uses_fallback_url_when_primary_api_fails(): void
+    {
+        config([
+            'services.postal_codes.url' => 'https://sepomex.kurenn.dev/api/v1/zip_codes?zip_code={cp}&per_page=100',
+            'services.postal_codes.fallback_url' => 'https://api.zippopotam.us/mx/{cp}',
+        ]);
+
+        Http::fake([
+            'sepomex.kurenn.dev/*' => Http::response([], 500),
+            'api.zippopotam.us/mx/55754' => Http::response([
+                'post code' => '55754',
+                'country' => 'Mexico',
+                'places' => [
+                    ['place name' => 'Santo Domingo Ajoloapan', 'state' => 'Mexico'],
+                ],
+            ], 200),
+        ]);
+
+        $this->actingAs($this->activeUser())
+            ->getJson(route('postal-codes.show', '55754'))
+            ->assertOk()
+            ->assertJson([
+                'found' => true,
+                'source' => PostalCodeLookupService::SOURCE_REMOTE,
+                'codigo_postal' => '55754',
+                'estado' => 'Mexico',
+                'colonias' => ['Santo Domingo Ajoloapan'],
+            ]);
+
+        $this->assertDatabaseHas('codigos_postales', [
+            'codigo_postal' => '55754',
+            'colonia' => 'Santo Domingo Ajoloapan',
+            'origen' => PostalCode::ORIGIN_REMOTE,
+        ]);
+    }
 }
 

@@ -182,7 +182,7 @@ class BacklogAndSalesIntakeTest extends TestCase
             ->assertSee('autocomplete="off"', false)
             ->assertSeeInOrder([
                 '1. Datos de la orden de compra',
-                '2. Producto, material y cantidad',
+                '2. Producto y cantidad',
                 '3. Condiciones y monto de pago',
                 '4. Tipo de pedido',
                 '5. Requisitos del modelo',
@@ -206,6 +206,10 @@ class BacklogAndSalesIntakeTest extends TestCase
 
         Livewire::test(SalesOrderIntake::class)
             ->assertSet('po_fecha_compra', '')
+            ->set('po_fecha_compra', '2026-12-09')
+            ->assertSee('Entrega recomendada (+3 semanas):')
+            ->assertSee('30/12/2026')
+            ->set('po_fecha_compra', '')
             ->assertSet('tipo_pedido', '')
             ->assertSet('flujo_entrada', '')
             ->assertSet('requiere_maquinado', null)
@@ -232,7 +236,7 @@ class BacklogAndSalesIntakeTest extends TestCase
             ->call('selectOrderType', 'modelo')
             ->assertSet('requiere_maquinado', null)
             ->assertDontSee('5. ¿Requiere maquinado posterior?')
-            ->assertSee('2. Producto, material y cantidad')
+            ->assertSee('2. Producto y cantidad')
             ->assertSee('Alcance del modelo (opcional)')
             ->assertSee('Cantidad de modelos');
     }
@@ -319,9 +323,9 @@ class BacklogAndSalesIntakeTest extends TestCase
             ->call('selectOrderType', 'modelo')
             ->assertSet('flujo_entrada', 'sin_modelo')
             ->assertSee('Ruta corta · Cierra en CAL')
-            ->assertSee('Madera')
             ->set('evidencia_archivo', $drawing)
             ->set('producto_id', (string) $product->id)
+            ->assertSet('material_id', (string) $castingMaterial->id)
             ->set('material_id', (string) $modelMaterial->id)
             ->set('cantidad', '1')
             ->set('peso_unitario_kg', '')

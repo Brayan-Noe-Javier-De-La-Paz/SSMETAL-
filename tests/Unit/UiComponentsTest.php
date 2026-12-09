@@ -3,6 +3,10 @@
 namespace Tests\Unit;
 
 use App\Models\CastingLevel;
+use App\Models\Client;
+use App\Models\Material;
+use App\Models\Product;
+use App\Support\Ui\SearchableOptions;
 use Illuminate\Support\Facades\Blade;
 use Tests\TestCase;
 
@@ -205,5 +209,70 @@ class UiComponentsTest extends TestCase
         $this->assertStringContainsString('España (+34)', $html);
         $this->assertStringContainsString('type="hidden" name="telefono"', $html);
         $this->assertStringContainsString('9561234567', $html);
+    }
+
+    public function test_searchable_select_component_renders_combobox_options_and_codes(): void
+    {
+        $options = [
+            [
+                'id' => '12',
+                'label' => 'Impulsor Acero 12"',
+                'code' => 'SS-59',
+                'secondaryCode' => 'CLI-1018',
+                'keywords' => 'bomba centrifuga',
+            ],
+        ];
+
+        $html = Blade::render(
+            '<x-ui.searchable-select name="producto_id" label="Producto" :options="$options" wire-model="producto_id" code-label="Interno" secondary-code-label="Cliente" placeholder="Buscar producto" required />',
+            ['options' => $options]
+        );
+
+        $this->assertStringContainsString('role="combobox"', $html);
+        $this->assertStringContainsString('role="listbox"', $html);
+        $this->assertStringContainsString('x-ref="optionsHost"', $html);
+        $this->assertStringContainsString('<select', $html);
+        $this->assertStringContainsString('name="producto_id"', $html);
+        $this->assertStringContainsString('wire:model.live="producto_id"', $html);
+        $this->assertStringContainsString('Lista', $html);
+        $this->assertStringContainsString('Buscar', $html);
+        $this->assertStringContainsString('<option value="12"', $html);
+        $this->assertStringContainsString('Impulsor Acero 12&quot; · SS-59 / CLI-1018</option>', $html);
+        $this->assertStringContainsString('Interno: ', $html);
+        $this->assertStringContainsString('Cliente: ', $html);
+        $this->assertStringContainsString('bomba centrifuga', $html);
+        $this->assertStringContainsString('ssmfSearchableSelect', $html);
+        $this->assertStringContainsString('SS-59', $html);
+        $this->assertStringContainsString('CLI-1018', $html);
+        $this->assertStringContainsString('Buscar producto', $html);
+        $this->assertStringNotContainsString('type="hidden" name="producto_id"', $html);
+    }
+
+    public function test_searchable_options_helper_formats_clients_products_and_materials(): void
+    {
+        $client = new Client(['nombre' => 'Aceros Norte', 'razon_social' => 'Aceros Norte SA de CV', 'rfc' => 'ANO010203XYZ', 'ciudad_estado' => 'Monterrey, NL']);
+        $client->id = 7;
+
+        $product = new Product(['nombre' => 'Carcasa 8"', 'codigo_interno' => 'SS-108', 'codigo_cliente' => 'PO-990']);
+        $product->id = 15;
+
+        $material = new Material(['nombre' => 'Acero 316', 'tipo' => 'fundicion', 'familia_carga' => 'inoxidable', 'descripcion' => 'Austenítico']);
+        $material->id = 4;
+
+        $clientOpts = SearchableOptions::clients([$client]);
+        $this->assertSame('7', $clientOpts[0]['id']);
+        $this->assertSame('ANO010203XYZ', $clientOpts[0]['code']);
+        $this->assertSame('Aceros Norte SA de CV', $clientOpts[0]['secondaryCode']);
+        $this->assertSame('Monterrey, NL', $clientOpts[0]['keywords']);
+
+        $productOpts = SearchableOptions::products([$product]);
+        $this->assertSame('SS-108', $productOpts[0]['code']);
+        $this->assertSame('PO-990', $productOpts[0]['secondaryCode']);
+
+        $materialOpts = SearchableOptions::materials([$material], true);
+        $this->assertSame('Acero 316', $materialOpts[0]['label']);
+        $this->assertNotSame('', $materialOpts[0]['code']);
+        $this->assertSame('Fundición', $materialOpts[0]['secondaryCode']);
+        $this->assertSame('Austenítico', $materialOpts[0]['keywords']);
     }
 }

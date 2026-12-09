@@ -1,12 +1,14 @@
 @php
     use App\Support\Ui\Presets;
+    use TailwindMerge\Laravel\Facades\TailwindMerge;
 
     $meta = match ($kind) {
         'client' => ['title' => 'Nuevo cliente', 'subtitle' => 'Elige formato simple para captura rápida o extenso para ficha completa', 'icon' => 'field.client'],
         'material' => ['title' => 'Nuevo material', 'subtitle' => 'Agrega una aleación de fundición o un material para fabricación de modelo', 'icon' => 'field.material'],
         default => ['title' => 'Nuevo producto', 'subtitle' => 'Registra la pieza en el catálogo con su material y peso por unidad', 'icon' => 'field.product'],
     };
-    $modalWidth = $kind === 'client' && $clientMode === 'extenso' ? 'max-w-2xl' : 'max-w-xl';
+    $modalWidth = $kind === 'client' && $clientMode === 'extenso' ? 'max-w-5xl' : 'max-w-3xl';
+    $panelClasses = TailwindMerge::merge(Presets::get('modal.panel'), $modalWidth);
 @endphp
 
 <div>
@@ -19,7 +21,7 @@
             wire:click.self="close"
             x-on:keydown.escape.window="$wire.handleEscape()"
         >
-            <div class="{{ Presets::get('modal.panel') }} {{ $modalWidth }}">
+            <div class="{{ $panelClasses }}">
                 <header class="{{ Presets::get('modal.header') }}">
                     <div class="min-w-0">
                         <h2 id="quick-catalog-modal-title" class="text-h2 flex min-w-0 items-center gap-2">
@@ -54,11 +56,14 @@
                             />
                             @if ($material_tipo === 'fundicion')
                                 <div class="min-w-0 space-y-2">
-                                    <x-ui.field
+                                    <x-ui.searchable-select
                                         name="material_familia_carga"
                                         label="Grupo de carga"
                                         :options="$materialLoadFamilyOptions"
-                                        wire:model.live="material_familia_carga"
+                                        :value="$material_familia_carga"
+                                        wire-model="material_familia_carga"
+                                        placeholder="Buscar grupo de carga…"
+                                        empty-text="Sin grupos coincidentes; puedes agregarlo abajo con + Nuevo grupo de carga."
                                         help="Define con qué otras aleaciones puede fundirse en una misma carga de horno."
                                     />
                                     @if ($selectedCustomLoadGroupLabel)
@@ -102,7 +107,7 @@
                                 </x-ui.alert>
                             @endif
 
-                            <div class="grid gap-3 sm:grid-cols-2">
+                            <div class="grid gap-4 sm:grid-cols-2">
                                 <x-ui.field
                                     name="product_codigo_interno"
                                     label="Código interno"
@@ -110,6 +115,7 @@
                                     data-input-mask="code"
                                     wire:model.live.debounce.150ms="product_codigo_interno"
                                     placeholder="Ej. SS-104"
+                                    help="Único en el sistema; no se puede repetir."
                                     autocomplete="off"
                                     required
                                 />
@@ -120,6 +126,7 @@
                                     data-input-mask="code"
                                     wire:model.blur="product_codigo_cliente"
                                     placeholder="Ej. PO-4410"
+                                    help="Puede repetirse si la pieza se fabrica en otro material."
                                     autocomplete="off"
                                 />
                             </div>
@@ -136,11 +143,14 @@
 
                             <div class="grid gap-3 sm:grid-cols-2 items-start">
                                 <div class="min-w-0 space-y-1.5">
-                                    <x-ui.field
+                                    <x-ui.searchable-select
                                         name="product_material_id"
                                         label="Material predeterminado"
-                                        :options="$materials"
-                                        wire:model.live="product_material_id"
+                                        :options="$materialOptions"
+                                        :value="$product_material_id"
+                                        wire-model="product_material_id"
+                                        placeholder="Buscar material o grupo…"
+                                        empty-text="Sin materiales coincidentes; créalo con + Nuevo material."
                                         required
                                     />
                                     <div class="flex justify-start pt-0.5">

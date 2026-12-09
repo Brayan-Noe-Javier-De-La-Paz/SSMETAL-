@@ -1,5 +1,6 @@
 @php
     use App\Support\Ui\Presets;
+    use TailwindMerge\Laravel\Facades\TailwindMerge;
 @endphp
 
 @if ($loadGroupModalOpen)
@@ -10,7 +11,7 @@
         class="{{ Presets::get('modal.backdrop') }} z-60"
         wire:click.self="closeLoadGroupModal"
     >
-        <div class="{{ Presets::get('modal.panel') }} max-w-md border-ember-500/35 shadow-glow">
+        <div class="{{ TailwindMerge::merge(Presets::get('modal.panel'), 'max-w-lg border-ember-500/35 shadow-glow') }}">
             <header class="{{ Presets::get('modal.header') }}">
                 <div class="min-w-0">
                     <h2 id="quick-load-group-modal-title" class="text-h2 flex min-w-0 items-center gap-2">

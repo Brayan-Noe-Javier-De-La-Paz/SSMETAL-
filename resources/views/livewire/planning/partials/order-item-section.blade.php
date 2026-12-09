@@ -1,10 +1,5 @@
 @php
     $isModelOnly = $tipo_pedido === 'modelo';
-    $materialLabel = match ($tipo_pedido) {
-        'modelo' => 'Material del modelo',
-        'fundicion' => 'Material de fundición',
-        default => 'Material',
-    };
 @endphp
 
 <div class="rounded-xl border border-white/10 bg-white/3 p-4 space-y-4">
@@ -13,19 +8,30 @@
             <x-ui.icon name="field.product" size="md" />
         </span>
         <div>
-            <div class="text-section text-ember-400">2. Producto, material y cantidad</div>
+            <div class="text-section text-ember-400">2. Producto y cantidad</div>
             <p class="text-meta">
                 {{ $isModelOnly
-                    ? 'Selecciona el producto, el material con el que se fabricará el modelo y la cantidad solicitada.'
-                    : 'Selecciona la pieza, el material o aleación, la cantidad solicitada y el peso unitario.' }}
+                    ? 'Selecciona el producto y la cantidad de modelos solicitados. El material se toma automáticamente de la ficha del producto.'
+                    : 'Selecciona el producto, la cantidad solicitada y el peso unitario. El material se asigna automáticamente desde la ficha del producto.' }}
             </p>
         </div>
     </div>
 
-    <div class="grid gap-3 md:grid-cols-2 items-start">
-        <div class="min-w-0 space-y-1.5">
-            <x-ui.field name="producto_id" label="Producto" :options="$products" wire:model.live="producto_id" autocomplete="off" required />
-            <div class="flex flex-col items-start gap-2 pt-0.5">
+    <div class="grid gap-4 lg:grid-cols-12 items-start">
+        <div class="min-w-0 lg:col-span-7 space-y-1.5">
+            <x-ui.searchable-select
+                name="producto_id"
+                label="Producto"
+                :options="$productOptions"
+                :value="$producto_id"
+                wire-model="producto_id"
+                code-label="Interno"
+                secondary-code-label="Cliente"
+                placeholder="Buscar por nombre, código interno, de cliente o material…"
+                empty-text="Sin productos coincidentes; puedes crearlo abajo con + Nuevo producto."
+                required
+            />
+            <div class="flex justify-start pt-0.5">
                 <x-ui.btn
                     size="sm"
                     variant="quick"
@@ -34,36 +40,25 @@
                 >
                     Nuevo producto
                 </x-ui.btn>
-                @if ($selectedProduct)
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <x-ui.badge variant="neutral" icon="field.code">Interno: {{ $selectedProduct->codigo_interno }}</x-ui.badge>
-                        @if ($selectedProduct->codigo_cliente)
-                            <x-ui.badge variant="info">Cliente: {{ $selectedProduct->codigo_cliente }}</x-ui.badge>
-                        @endif
-                    </div>
-                @endif
             </div>
         </div>
 
-        <div class="min-w-0 space-y-1.5">
-            <x-ui.field
-                name="material_id"
-                :label="$materialLabel"
-                :options="$materials"
-                wire:model.live="material_id"
-                autocomplete="off"
-                required
-            />
-            <div class="flex justify-start pt-0.5">
-                <x-ui.btn
-                    size="sm"
-                    variant="quick"
-                    icon="action.add"
-                    wire:click="$dispatch('open-quick-catalog', { kind: 'material', defaultMaterialKind: '{{ $isModelOnly ? 'modelo' : 'fundicion' }}' })"
-                >
-                    Nuevo material
-                </x-ui.btn>
-            </div>
+        <div class="min-w-0 lg:col-span-5 rounded-xl border border-white/10 bg-ink-950/50 p-3.5 space-y-2">
+            <div class="text-label">Ficha del producto</div>
+            @if ($selectedProduct)
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <x-ui.badge variant="neutral" icon="field.code">Interno: {{ $selectedProduct->codigo_interno }}</x-ui.badge>
+                    @if ($selectedProduct->codigo_cliente)
+                        <x-ui.badge variant="info">Cliente: {{ $selectedProduct->codigo_cliente }}</x-ui.badge>
+                    @endif
+                    @if ($selectedProduct->material)
+                        <x-ui.badge variant="ember" icon="field.material">Material: {{ $selectedProduct->material->nombre }}</x-ui.badge>
+                    @endif
+                </div>
+                <p class="text-meta">Si la pieza requiere otro material, regístrala con un código interno distinto desde <strong>+ Nuevo producto</strong>.</p>
+            @else
+                <p class="text-meta">Al seleccionar un producto se cargan automáticamente su material asignado y peso unitario de catálogo.</p>
+            @endif
         </div>
     </div>
 

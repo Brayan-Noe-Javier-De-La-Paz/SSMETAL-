@@ -2,7 +2,10 @@
 {{-- Modal glass-modal: escucha open-modal / close-modal por $name, cierra con Esc o clic fuera. Usa :close-button="false" cuando el footer ya tiene Cancelar/Cerrar. --}}
 @php
     $titleId = 'modal-title-' . $name;
-    $panelClass = \App\Support\Ui\Presets::get('modal.panel') . ($maxWidth ? ' ' . $maxWidth : '');
+    $panelClass = \TailwindMerge\Laravel\Facades\TailwindMerge::merge(
+        \App\Support\Ui\Presets::get('modal.panel'),
+        $maxWidth ?? '',
+    );
 @endphp
 <div x-data="{ open: false }"
     x-on:open-modal.window="if ($event.detail === '{{ $name }}' || $event.detail?.name === '{{ $name }}' || $event.detail?.[0] === '{{ $name }}') open = true"

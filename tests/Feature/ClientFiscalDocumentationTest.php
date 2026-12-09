@@ -204,7 +204,8 @@ class ClientFiscalDocumentationTest extends TestCase
             ->call('setClientMode', 'extenso')
             ->set('client_nombre', 'Cliente Sin Fecha Modal')
             ->set('client_constancia_archivo', $pdfModal)
-            ->assertSee('Fecha recomendada pendiente')
+            ->assertDontSee('Fecha de emisión de constancia (opcional)')
+            ->assertSee('Fecha de emisión pendiente')
             ->call('save')
             ->assertHasNoErrors();
 

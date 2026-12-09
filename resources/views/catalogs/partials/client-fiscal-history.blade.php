@@ -21,7 +21,7 @@
         </p>
     @elseif ($history->isNotEmpty())
         <p class="text-xs text-warn">
-            Archivo guardado sin fecha de emisión. Recomendado capturar la fecha arriba para activar alertas automáticas de vencimiento.
+            Archivo guardado sin fecha de emisión. Captura la fecha arriba para activar los avisos automáticos de vencimiento.
         </p>
     @endif
 

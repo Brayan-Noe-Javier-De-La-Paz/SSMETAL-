@@ -1,10 +1,22 @@
 @php
     use App\Support\Format;
     use App\Support\Ui\Presets;
+    use Carbon\CarbonImmutable;
 
     $selectedClientStatus = $selectedClient?->fiscalCertificateStatus();
     $showClientFiscalAlert = $selectedClient && in_array($selectedClientStatus, ['vencida', 'por_vencer'], true);
     $selectedClientExpiry = $selectedClient?->fiscalCertificateExpiresAt();
+
+    $suggestedCommitmentDate = null;
+    if (trim((string) $po_fecha_compra) !== '') {
+        try {
+            $suggestedCommitmentDate = CarbonImmutable::parse($po_fecha_compra)->addWeeks(3);
+        } catch (\Throwable) {
+            $suggestedCommitmentDate = null;
+        }
+    }
+    $suggestedCommitmentIso = $suggestedCommitmentDate?->toDateString();
+    $suggestedCommitmentDisplay = $suggestedCommitmentDate ? Format::date($suggestedCommitmentDate) : null;
 @endphp
 
 <div class="rounded-xl border border-white/10 bg-white/3 p-4 space-y-4">
@@ -43,7 +55,17 @@
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <x-ui.field name="po_empresa_id" label="Empresa" :options="$companies" wire:model.live="po_empresa_id" autocomplete="off" required />
             <div class="min-w-0 space-y-1.5">
-                <x-ui.field name="po_cliente_id" label="Cliente" :options="$clients" wire:model.live="po_cliente_id" autocomplete="off" required />
+                <x-ui.searchable-select
+                    name="po_cliente_id"
+                    label="Cliente"
+                    :options="$clientOptions"
+                    :value="$po_cliente_id"
+                    wire-model="po_cliente_id"
+                    code-label="RFC"
+                    placeholder="Buscar por nombre, razón social o RFC…"
+                    empty-text="Sin clientes coincidentes; puedes crearlo abajo con + Nuevo cliente."
+                    required
+                />
                 <div class="flex justify-start pt-0.5">
                     <x-ui.btn
                         size="sm"
@@ -84,15 +106,30 @@
                 help="Fecha en que se recibió la orden de compra"
                 autocomplete="off"
             />
-            <x-ui.field
-                name="po_fecha_compromiso"
-                label="Fecha compromiso"
-                type="date"
-                wire:model.live="po_fecha_compromiso"
-                help="Fecha acordada de entrega; define la prioridad en Backlog"
-                autocomplete="off"
-                required
-            />
+            <div class="min-w-0">
+                <x-ui.field
+                    name="po_fecha_compromiso"
+                    label="Fecha compromiso"
+                    type="date"
+                    wire:model.live="po_fecha_compromiso"
+                    autocomplete="off"
+                    required
+                />
+                <p class="{{ Presets::get('field.help') }} flex flex-wrap items-center gap-1.5">
+                    @if ($suggestedCommitmentIso && $suggestedCommitmentDisplay)
+                        <span>Entrega recomendada (+3 semanas): <strong class="font-semibold text-ok num">{{ $suggestedCommitmentDisplay }}</strong></span>
+                        @if ($po_fecha_compromiso !== $suggestedCommitmentIso)
+                            <button
+                                type="button"
+                                wire:click="$set('po_fecha_compromiso', '{{ $suggestedCommitmentIso }}')"
+                                class="inline-flex items-center rounded-lg border border-ember-400/60 bg-ember-500/20 px-2.5 py-1 text-xs font-semibold text-ember-400 transition hover:border-ember-400 hover:bg-ember-500/30 hover:text-slate-50 cursor-pointer"
+                            >Usar fecha</button>
+                        @endif
+                    @else
+                        Fecha acordada de entrega; define la prioridad en Backlog.
+                    @endif
+                </p>
+            </div>
         </div>
         <p class="text-meta flex items-center gap-2">
             <x-ui.icon name="field.date" size="md" class="text-ember-400 shrink-0" />
@@ -101,7 +138,18 @@
     @else
         <div class="grid gap-3 sm:grid-cols-2">
             <div class="sm:col-span-2">
-                <x-ui.field name="orden_compra_id" label="Orden de compra registrada" :options="$purchases" wire:model.live="orden_compra_id" autocomplete="off" required />
+                <x-ui.searchable-select
+                    name="orden_compra_id"
+                    label="Orden de compra registrada"
+                    :options="$purchaseSearchOptions"
+                    :value="$orden_compra_id"
+                    wire-model="orden_compra_id"
+                    code-label="OCI"
+                    secondary-code-label="Ext"
+                    placeholder="Buscar por cliente, empresa, OC Interna o Externa…"
+                    empty-text="Sin órdenes de compra coincidentes."
+                    required
+                />
             </div>
         </div>
     @endif

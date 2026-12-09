@@ -97,13 +97,14 @@
                 help="12 caracteres para empresa o 13 para persona física (sin espacios)."
                 autocomplete="off"
             />
-            <x-ui.field
+            <x-ui.searchable-select
                 name="uso_cfdi"
                 label="Uso de CFDI"
                 :options="$cfdiUseOptions"
                 :value="$editing->uso_cfdi"
+                placeholder="Buscar clave (ej. G03) o concepto…"
+                empty-text="Sin usos de CFDI coincidentes."
                 help="Clave SAT para facturación (CFDI 4.0)."
-                autocomplete="off"
             />
         </div>
 
@@ -148,12 +149,12 @@
 
             <x-ui.field
                 name="fecha_constancia_fiscal"
-                label="Fecha de emisión de la constancia (opcional)"
+                label="Fecha de emisión de la constancia"
                 type="date"
                 max="{{ today()->toDateString() }}"
                 :value="$editing->fecha_constancia_fiscal?->format('Y-m-d')"
                 x-bind:disabled="!canEditDate"
-                help="Recomendada para alertas automáticas a los 3 meses, pero opcional si aún no la tienes al guardar."
+                help="Necesaria para calcular la vigencia (3 meses) y enviar avisos automáticos de vencimiento."
                 autocomplete="off"
             />
             <p x-show="!canEditDate" x-cloak class="text-xs text-slate-400">

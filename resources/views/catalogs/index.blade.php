@@ -13,6 +13,7 @@
     @php
         use App\Support\Format;
         use App\Support\Ui\Presets;
+        use App\Support\Ui\SearchableOptions;
 
         $tabs = [
             'clientes' => 'Clientes',
@@ -46,7 +47,7 @@
             </div>
         @endif
 
-        <div class="lg:col-span-4 min-w-0">
+        <div class="lg:col-span-5 min-w-0">
             <x-ui.card
                 variant="raised"
                 :title="$editing->exists ? 'Editar registro' : 'Nuevo registro'"
@@ -113,6 +114,27 @@
                                     'value' => $value,
                                     'options' => $options,
                                 ])
+                            @elseif ($nombre === 'cliente_id')
+                                <x-ui.searchable-select
+                                    :name="$nombre"
+                                    :label="$label"
+                                    :value="$value"
+                                    :options="SearchableOptions::clients($clientes)"
+                                    code-label="RFC"
+                                    placeholder="Buscar por nombre, razón social o RFC…"
+                                    empty-text="Sin clientes coincidentes."
+                                    :required="$isRequired"
+                                />
+                            @elseif ($nombre === 'material_id')
+                                <x-ui.searchable-select
+                                    :name="$nombre"
+                                    :label="$label"
+                                    :value="$value"
+                                    :options="SearchableOptions::materials($materiales, true)"
+                                    placeholder="Buscar material o grupo…"
+                                    empty-text="Sin materiales coincidentes."
+                                    :required="$isRequired"
+                                />
                             @else
                                 <x-ui.field
                                     :name="$nombre"
@@ -148,7 +170,7 @@
             </x-ui.card>
         </div>
 
-        <div class="lg:col-span-8 min-w-0 space-y-4">
+        <div class="lg:col-span-7 min-w-0 space-y-4">
             <x-ui.card variant="flat">
                 <form method="get" action="{{ route('catalogs.index', $catalog) }}" class="flex flex-wrap items-end gap-2.5">
                     <div class="flex-1 min-w-52">

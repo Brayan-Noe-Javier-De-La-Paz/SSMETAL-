@@ -18,7 +18,10 @@ use App\Support\InputRules;
 use App\Support\Labels;
 use App\Support\Ui\FiscalAlerts;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -150,11 +153,29 @@ class CatalogController extends Controller
         );
     }
 
-    public function save(Request $r, string $catalog, ?int $id = null)
+    public function save(Request $r, string $catalog, ?int $id = null): RedirectResponse
     {
         abort_unless($r->user()->canManage(), 403);
         [$class] = $this->definition($catalog);
+        /** @var Model $record */
         $record = $id ? $class::findOrFail($id) : new $class;
+
+        $this->normalizeCatalogInput($r, $catalog);
+        $data = $r->validate($this->catalogRules($r, $catalog, $id), $this->catalogMessages($catalog));
+
+        $fiscalCertificateFile = $catalog === 'clientes' && $r->hasFile('constancia_fiscal')
+            ? $r->file('constancia_fiscal')
+            : null;
+        unset($data['constancia_fiscal']);
+
+        $data = $this->transformCatalogData($r, $catalog, $record, $data, $fiscalCertificateFile !== null, $id);
+        $this->persistCatalogSave($r, $catalog, $record, $data, $fiscalCertificateFile);
+
+        return redirect()->route('catalogs.index', $catalog)->with('success', 'Registro guardado.');
+    }
+
+    private function normalizeCatalogInput(Request $r, string $catalog): void
+    {
         if ($catalog === 'clientes') {
             $rawCfdi = trim((string) $r->input('uso_cfdi', ''));
             $trimOrNull = static function (mixed $v): ?string {
@@ -174,7 +195,18 @@ class CatalogController extends Controller
                 'contacto_apellido_materno' => $trimOrNull($r->input('contacto_apellido_materno')),
             ]);
         }
-        $rules = match ($catalog) {
+
+        if ($catalog === 'productos') {
+            $r->merge([
+                'codigo_interno' => mb_strtoupper(trim((string) $r->input('codigo_interno', ''))),
+            ]);
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function catalogRules(Request $r, string $catalog, ?int $id): array
+    {
+        return match ($catalog) {
             'clientes' => InputRules::clientRules($id, $r->hasFile('constancia_fiscal')) + [
                 'constancia_fiscal' => InputRules::fiscalCertificateFileRules(),
             ],
@@ -185,22 +217,7 @@ class CatalogController extends Controller
                 'nuevo_grupo_carga' => ['nullable', 'string', 'max:60'],
                 'descripcion' => 'nullable|string|max:3000',
             ],
-            'productos' => [
-                'codigo_interno' => [
-                    'required',
-                    'string',
-                    'max:255',
-                    Rule::unique('productos')
-                        ->where('nombre', $r->nombre)
-                        ->where('material_id', $r->material_id)
-                        ->ignore($id),
-                ],
-                'codigo_cliente' => 'nullable|string|max:120',
-                'nombre' => 'required|string|max:500',
-                'material_id' => 'required|exists:materiales,id',
-                'peso_unitario_kg' => 'required|numeric|min:0|max:999999999',
-                'requiere_maquinado' => 'nullable|boolean',
-            ],
+            'productos' => $this->productCatalogRules($id),
             'hornos' => [
                 'nombre' => ['required', 'string', 'max:120', Rule::unique('hornos')->ignore($id)],
                 'capacidad_kg' => 'required|numeric|min:1|max:999999',
@@ -229,22 +246,68 @@ class CatalogController extends Controller
             ],
             default => abort(404),
         };
-        $data = $r->validate($rules, $catalog === 'clientes' ? InputRules::clientMessages() : []);
-        $fiscalCertificateFile = $catalog === 'clientes' && $r->hasFile('constancia_fiscal')
-            ? $r->file('constancia_fiscal')
-            : null;
-        unset($data['constancia_fiscal']);
-        if ($catalog === 'clientes' && $r->hasAny(['contacto_titulo', 'contacto_nombres', 'contacto_apellido_paterno', 'contacto_apellido_materno'])) {
-            $composedContact = Client::composeContactFullName(
-                $data['contacto_titulo'] ?? null,
-                $data['contacto_nombres'] ?? null,
-                $data['contacto_apellido_paterno'] ?? null,
-                $data['contacto_apellido_materno'] ?? null,
-            );
-            $data['contacto_nombre'] = $composedContact ?? ($data['contacto_nombre'] ?? null);
-        }
+    }
+
+    /** @return array<string, mixed> */
+    private function productCatalogRules(?int $id): array
+    {
+        return [
+            'codigo_interno' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('productos', 'codigo_interno')->ignore($id),
+                static function (string $attribute, mixed $value, \Closure $fail) use ($id): void {
+                    $code = mb_strtoupper(trim((string) $value));
+                    if ($code === '') {
+                        return;
+                    }
+                    $exists = Product::query()
+                        ->whereRaw('UPPER(codigo_interno) = ?', [$code])
+                        ->when($id, fn (Builder $q) => $q->where('id', '!=', $id))
+                        ->exists();
+                    if ($exists) {
+                        $fail('Ese código interno ya está registrado en el sistema. Cada variante o material debe tener un código interno único.');
+                    }
+                },
+            ],
+            'codigo_cliente' => 'nullable|string|max:120',
+            'nombre' => 'required|string|max:500',
+            'material_id' => 'required|exists:materiales,id',
+            'peso_unitario_kg' => 'required|numeric|min:0|max:999999999',
+            'requiere_maquinado' => 'nullable|boolean',
+        ];
+    }
+
+    /** @return array<string, string> */
+    private function catalogMessages(string $catalog): array
+    {
+        return match ($catalog) {
+            'clientes' => InputRules::clientMessages(),
+            'productos' => [
+                'codigo_interno.unique' => 'Ese código interno ya está registrado en el sistema. Cada variante o material debe tener un código interno único.',
+            ],
+            default => [],
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function transformCatalogData(Request $r, string $catalog, Model $record, array $data, bool $hasNewCsf, ?int $id): array
+    {
         if ($catalog === 'clientes') {
-            if ($fiscalCertificateFile === null && ! ($record->exists && $record->fiscalCertificates()->exists())) {
+            if ($r->hasAny(['contacto_titulo', 'contacto_nombres', 'contacto_apellido_paterno', 'contacto_apellido_materno'])) {
+                $composedContact = Client::composeContactFullName(
+                    $data['contacto_titulo'] ?? null,
+                    $data['contacto_nombres'] ?? null,
+                    $data['contacto_apellido_paterno'] ?? null,
+                    $data['contacto_apellido_materno'] ?? null,
+                );
+                $data['contacto_nombre'] = $composedContact ?? ($data['contacto_nombre'] ?? null);
+            }
+            if (! $hasNewCsf && ! ($record instanceof Client && $record->exists && $record->fiscalCertificates()->exists())) {
                 $data['fecha_constancia_fiscal'] = null;
             }
             $addresses = Client::resolveAddressesForSave(
@@ -252,12 +315,13 @@ class CatalogController extends Controller
                 $r->hasAny(['direccion_fiscal_datos', 'direccion_entrega_datos', 'misma_direccion_entrega']),
             );
             unset($data['misma_direccion_entrega']);
-            $data = array_merge($data, $addresses);
+
+            return array_merge($data, $addresses);
         }
+
         if ($catalog === 'productos') {
             $data['requiere_maquinado'] = $r->boolean('requiere_maquinado');
-        }
-        if ($catalog === 'materiales') {
+        } elseif ($catalog === 'materiales') {
             $data['tipo'] = $data['tipo'] ?: 'fundicion';
             $rawGroup = $r->filled('nuevo_grupo_carga')
                 ? $r->string('nuevo_grupo_carga')->toString()
@@ -266,8 +330,7 @@ class CatalogController extends Controller
             $data['familia_carga'] = $data['tipo'] === 'modelo'
                 ? null
                 : Material::normalizeLoadGroup($rawGroup);
-        }
-        if ($catalog === 'levels') {
+        } elseif ($catalog === 'levels') {
             $nivelNum = (int) $data['nivel'];
             $trimmedName = trim((string) ($data['nombre'] ?? ''));
             $data['nombre'] = $trimmedName !== '' ? $trimmedName : "Nivel {$nivelNum}";
@@ -283,38 +346,28 @@ class CatalogController extends Controller
                 ]);
             }
         }
-        DB::transaction(function () use ($record, $data, $catalog, $r, $fiscalCertificateFile) {
+
+        return $data;
+    }
+
+    /** @param array<string, mixed> $data */
+    private function persistCatalogSave(Request $r, string $catalog, Model $record, array $data, ?UploadedFile $fiscalCertificateFile): void
+    {
+        DB::transaction(function () use ($record, $data, $catalog, $r, $fiscalCertificateFile): void {
             if ($catalog === 'levels' && ! empty($data['es_predeterminado'])) {
                 CastingLevel::query()
-                    ->when($record->exists, fn (Builder $q) => $q->where('id', '!=', $record->id))
+                    ->when($record->exists, fn (Builder $q) => $q->where('id', '!=', $record->getKey()))
                     ->update(['es_predeterminado' => false]);
             }
+
             if ($catalog === 'purchases' && $record->exists) {
-                $record = PurchaseOrder::lockForUpdate()->findOrFail($record->id);
-                $companyChanged = (int) $record->empresa_id !== (int) $data['empresa_id'];
-                $identityChanged = $companyChanged || (int) $record->cliente_id !== (int) $data['cliente_id'];
-                if ($identityChanged) {
-                    $pedidos = $record->orders()->with('workOrders')->lockForUpdate()->get();
-                    if ($pedidos->contains(fn ($o) => $o->workOrders->isNotEmpty())) {
-                        throw ValidationException::withMessages([
-                            'purchase' => 'Una compra con OTs conserva su empresa y cliente para mantener la trazabilidad.',
-                        ]);
-                    }
-                    if ($companyChanged) {
-                        foreach ($pedidos as $order) {
-                            $order->update([
-                                'codigo' => DocumentCode::next(
-                                    (int) $data['empresa_id'],
-                                    $order->tipo_pedido === 'modelo' ? 'PM' : 'PF',
-                                ),
-                            ]);
-                        }
-                    }
-                }
+                $record = $this->syncUpdatedPurchaseOrder((int) $record->getKey(), $data);
             }
+
             $wasNew = ! $record->exists;
             $record->fill($data)->save();
-            if ($catalog === 'clientes' && $fiscalCertificateFile !== null) {
+
+            if ($catalog === 'clientes' && $fiscalCertificateFile !== null && $record instanceof Client) {
                 $note = $record->fecha_constancia_fiscal
                     ? 'Constancia emitida el '.Format::date($record->fecha_constancia_fiscal)
                     : 'Constancia de Situación Fiscal';
@@ -328,16 +381,48 @@ class CatalogController extends Controller
                     $note,
                 );
             }
+
             AuditLog::create([
                 'usuario_id' => $r->user()->id,
                 'accion' => 'catalogo.guardado',
                 'entidad' => $catalog,
-                'entidad_id' => $record->id,
+                'entidad_id' => $record->getKey(),
                 'detalles' => AuditLogPresenter::catalogDetails($catalog, $record, $wasNew, 'Catálogos'),
             ]);
         });
+    }
 
-        return redirect()->route('catalogs.index', $catalog)->with('success', 'Registro guardado.');
+    /** @param array<string, mixed> $data */
+    private function syncUpdatedPurchaseOrder(int $purchaseId, array $data): PurchaseOrder
+    {
+        /** @var PurchaseOrder $po */
+        $po = PurchaseOrder::lockForUpdate()->findOrFail($purchaseId);
+        $companyChanged = (int) $po->empresa_id !== (int) $data['empresa_id'];
+        $identityChanged = $companyChanged || (int) $po->cliente_id !== (int) $data['cliente_id'];
+
+        if (! $identityChanged) {
+            return $po;
+        }
+
+        $pedidos = $po->orders()->with('workOrders')->lockForUpdate()->get();
+        if ($pedidos->contains(fn ($o) => $o->workOrders->isNotEmpty())) {
+            throw ValidationException::withMessages([
+                'purchase' => 'Una compra con OTs conserva su empresa y cliente para mantener la trazabilidad.',
+            ]);
+        }
+
+        if ($companyChanged) {
+            foreach ($pedidos as $order) {
+                $order->update([
+                    'codigo' => DocumentCode::next(
+                        (int) $data['empresa_id'],
+                        $order->tipo_pedido === 'modelo' ? 'PM' : 'PF',
+                    ),
+                ]);
+            }
+        }
+
+        return $po;
     }
 
     private function applySearch(Builder $query, string $catalog, string $term): void

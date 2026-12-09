@@ -13,8 +13,10 @@ use App\Services\Engineering\AttachmentService;
 use App\Services\Planning\OrderIntakeService;
 use App\Services\Planning\OrderIntakeValidator;
 use App\Support\Labels;
+use App\Support\Ui\SearchableOptions;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -129,12 +131,9 @@ class SalesOrderIntake extends Component
             $this->nivel_fundicion_id = $this->defaultCastingLevelId();
         }
 
-        if ($this->material_id !== '' && is_numeric($this->material_id)) {
-            $expectedType = $type === 'modelo' ? 'modelo' : 'fundicion';
-            $matType = Material::query()->whereKey((int) $this->material_id)->value('tipo');
-            if ($matType !== null && $matType !== $expectedType) {
-                $this->material_id = '';
-            }
+        if ($this->material_id === '' && is_numeric($this->producto_id)) {
+            $productMaterialId = Product::query()->whereKey((int) $this->producto_id)->value('material_id');
+            $this->material_id = $productMaterialId ? (string) $productMaterialId : '';
         }
 
         $this->resetErrorBag(['tipo_pedido', 'flujo_entrada', 'requiere_maquinado', 'peso_unitario_kg']);
@@ -200,9 +199,7 @@ class SalesOrderIntake extends Component
     {
         if (! is_numeric($value)) {
             $this->peso_unitario_kg = '';
-            if ($this->tipo_pedido !== 'modelo') {
-                $this->material_id = '';
-            }
+            $this->material_id = '';
 
             return;
         }
@@ -212,8 +209,8 @@ class SalesOrderIntake extends Component
             return;
         }
 
+        $this->material_id = $product->material_id ? (string) $product->material_id : '';
         if ($this->tipo_pedido !== 'modelo') {
-            $this->material_id = $product->material_id ? (string) $product->material_id : '';
             $this->peso_unitario_kg = $product->peso_unitario_kg !== null ? (string) $product->peso_unitario_kg : '';
         }
     }
@@ -252,6 +249,11 @@ class SalesOrderIntake extends Component
 
         $evidenceFile = $this->evidencia_archivo instanceof UploadedFile ? $this->evidencia_archivo : null;
         $clientDrawingFile = $this->dibujo_cliente_archivo instanceof UploadedFile ? $this->dibujo_cliente_archivo : null;
+
+        if ($this->material_id === '' && is_numeric($this->producto_id)) {
+            $productMaterialId = Product::query()->whereKey((int) $this->producto_id)->value('material_id');
+            $this->material_id = $productMaterialId ? (string) $productMaterialId : '';
+        }
 
         try {
             $order = $service->createOrderWithFlow([
@@ -319,6 +321,54 @@ class SalesOrderIntake extends Component
     {
         abort_unless($this->currentUser()?->canManage(), 403);
 
+        $purchaseContext = $this->purchaseContext();
+        /** @var EloquentCollection<int, Product> $productRecords */
+        $productRecords = Product::query()
+            ->with('material:id,nombre')
+            ->orderBy('nombre')
+            ->get(['id', 'codigo_interno', 'codigo_cliente', 'nombre', 'material_id']);
+        /** @var EloquentCollection<int, Client> $clientRecords */
+        $clientRecords = Client::query()
+            ->orderBy('nombre')
+            ->get(['id', 'nombre', 'razon_social', 'rfc', 'uso_cfdi', 'ciudad_estado', 'fecha_constancia_fiscal']);
+
+        $selectedProduct = is_numeric($this->producto_id)
+            ? $productRecords->firstWhere('id', (int) $this->producto_id)
+            : null;
+        $selectedClientId = $purchaseContext['selectedClientId'];
+        $selectedClient = $selectedClientId !== null
+            ? $clientRecords->firstWhere('id', $selectedClientId)
+            : null;
+        $selectedLevel = is_numeric($this->nivel_fundicion_id)
+            ? CastingLevel::query()->find((int) $this->nivel_fundicion_id)
+            : null;
+        $missingFields = app(OrderIntakeValidator::class)->missingRequiredFields($this->intakeValidationState());
+
+        return view('livewire.planning.sales-order-intake', [
+            'companies' => Company::query()->orderBy('codigo')->pluck('nombre', 'id')->all(),
+            'clients' => $clientRecords->pluck('nombre', 'id')->all(),
+            'clientOptions' => SearchableOptions::clients($clientRecords),
+            'selectedClient' => $selectedClient,
+            'purchases' => $purchaseContext['options'],
+            'purchaseSearchOptions' => $purchaseContext['searchOptions'],
+            'products' => $productRecords->pluck('nombre', 'id')->all(),
+            'productOptions' => SearchableOptions::products($productRecords),
+            'selectedProduct' => $selectedProduct,
+            'levels' => CastingLevel::dropdownOptions(),
+            'selectedLevel' => $selectedLevel,
+            'totalLevelCharacteristics' => count(CastingLevel::availableCharacteristics()),
+            'paymentTermsOptions' => Labels::options('payment_terms'),
+            'missingFields' => $missingFields,
+            'canSubmit' => $missingFields === [],
+        ]);
+    }
+
+    /**
+     * @return array{options: array<int, string>, searchOptions: array<int, array<string, string>>, selectedClientId: int|null}
+     */
+    private function purchaseContext(): array
+    {
+        /** @var EloquentCollection<int, PurchaseOrder> $purchases */
         $purchases = PurchaseOrder::query()
             ->with(['company:id,codigo', 'client:id,nombre'])
             ->whereNotNull('numero_interno')
@@ -327,28 +377,30 @@ class SalesOrderIntake extends Component
             ->limit(60)
             ->get();
 
-        $purchaseOptions = [];
+        $options = [];
         foreach ($purchases as $po) {
-            /** @var PurchaseOrder $po */
             $ext = $po->numero_externo ? " (Ext: {$po->numero_externo})" : '';
-            $purchaseOptions[$po->id] = ($po->company?->codigo ?? '')." · {$po->numero_interno}{$ext} — ".($po->client?->nombre ?? '');
+            $options[$po->id] = ($po->company?->codigo ?? '')." · {$po->numero_interno}{$ext} — ".($po->client?->nombre ?? '');
         }
 
-        $materialsQuery = match ($this->tipo_pedido) {
-            'modelo' => Material::query()->forKind('modelo'),
-            'fundicion' => Material::query()->forKind('fundicion'),
-            default => Material::query(),
-        };
-        $materials = $materialsQuery->orderBy('nombre')->pluck('nombre', 'id')->all();
-        if ($materials === []) {
-            $materials = Material::query()->orderBy('nombre')->pluck('nombre', 'id')->all();
+        $selectedClientId = null;
+        if ($this->poMode === 'nueva' && is_numeric($this->po_cliente_id)) {
+            $selectedClientId = (int) $this->po_cliente_id;
+        } elseif ($this->poMode === 'existente' && is_numeric($this->orden_compra_id)) {
+            $selectedClientId = $purchases->firstWhere('id', (int) $this->orden_compra_id)?->cliente_id;
         }
 
-        $selectedProduct = is_numeric($this->producto_id)
-            ? Product::query()->find((int) $this->producto_id, ['id', 'codigo_interno', 'codigo_cliente', 'nombre'])
-            : null;
+        return [
+            'options' => $options,
+            'searchOptions' => SearchableOptions::purchaseOrders($purchases),
+            'selectedClientId' => $selectedClientId,
+        ];
+    }
 
-        $missingFields = app(OrderIntakeValidator::class)->missingRequiredFields([
+    /** @return array<string, mixed> */
+    private function intakeValidationState(): array
+    {
+        return [
             'modo_compra' => $this->poMode,
             'po_empresa_id' => $this->po_empresa_id,
             'po_cliente_id' => $this->po_cliente_id,
@@ -368,38 +420,7 @@ class SalesOrderIntake extends Component
             'monto_total' => $this->monto_total,
             'monto_anticipo' => $this->monto_anticipo,
             'fecha_proximo_pago' => $this->fecha_proximo_pago,
-        ]);
-
-        $selectedLevel = is_numeric($this->nivel_fundicion_id)
-            ? CastingLevel::query()->find((int) $this->nivel_fundicion_id)
-            : null;
-
-        $selectedClientId = null;
-        if ($this->poMode === 'nueva' && is_numeric($this->po_cliente_id)) {
-            $selectedClientId = (int) $this->po_cliente_id;
-        } elseif ($this->poMode === 'existente' && is_numeric($this->orden_compra_id)) {
-            $selectedClientId = $purchases->firstWhere('id', (int) $this->orden_compra_id)?->cliente_id;
-        }
-
-        $selectedClient = $selectedClientId !== null
-            ? Client::query()->find($selectedClientId, ['id', 'nombre', 'rfc', 'uso_cfdi', 'fecha_constancia_fiscal'])
-            : null;
-
-        return view('livewire.planning.sales-order-intake', [
-            'companies' => Company::query()->orderBy('codigo')->pluck('nombre', 'id')->all(),
-            'clients' => Client::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
-            'selectedClient' => $selectedClient,
-            'purchases' => $purchaseOptions,
-            'products' => Product::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
-            'selectedProduct' => $selectedProduct,
-            'materials' => $materials,
-            'levels' => CastingLevel::dropdownOptions(),
-            'selectedLevel' => $selectedLevel,
-            'totalLevelCharacteristics' => count(CastingLevel::availableCharacteristics()),
-            'paymentTermsOptions' => Labels::options('payment_terms'),
-            'missingFields' => $missingFields,
-            'canSubmit' => $missingFields === [],
-        ]);
+        ];
     }
 
     private function suggestCreditDueDate(string $paymentType): string

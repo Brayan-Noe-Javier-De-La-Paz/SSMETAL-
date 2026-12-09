@@ -95,13 +95,15 @@
                         help="12 caracteres para empresa o 13 para persona física (sin espacios)."
                         autocomplete="off"
                     />
-                    <x-ui.field
+                    <x-ui.searchable-select
                         name="client_uso_cfdi"
                         label="Uso de CFDI"
                         :options="$cfdiUseOptions"
-                        wire:model.live="client_uso_cfdi"
+                        :value="$client_uso_cfdi"
+                        wire-model="client_uso_cfdi"
+                        placeholder="Buscar clave (ej. G03) o concepto…"
+                        empty-text="Sin usos de CFDI coincidentes."
                         help="Clave SAT para facturación electrónica (CFDI 4.0)."
-                        autocomplete="off"
                     />
                     <div class="sm:col-span-2">
                         <x-ui.field
@@ -141,12 +143,12 @@
                 <div class="grid gap-3 sm:grid-cols-2 items-start">
                     <x-ui.field
                         name="client_fecha_constancia_fiscal"
-                        label="Fecha de emisión de constancia (opcional)"
+                        label="Fecha de emisión de constancia"
                         type="date"
                         max="{{ today()->toDateString() }}"
                         wire:model.live="client_fecha_constancia_fiscal"
                         :disabled="! $hasCsfFile"
-                        help="{{ $hasCsfFile ? 'Recomendada para alertas de vencimiento (3 meses); puedes guardarla después.' : 'Sube primero el archivo de la constancia para habilitar esta fecha.' }}"
+                        help="{{ $hasCsfFile ? 'Necesaria para calcular la vigencia (3 meses) y enviar avisos de vencimiento.' : 'Sube primero el archivo de la constancia para habilitar esta fecha.' }}"
                         autocomplete="off"
                     />
                     <div class="rounded-xl border border-white/10 bg-ink-900/50 px-3 py-2.5 text-xs space-y-1">
@@ -167,8 +169,8 @@
                                 @endif
                             </div>
                         @else
-                            <div class="text-warn font-medium">Fecha recomendada pendiente</div>
-                            <div class="text-meta">Recomendado capturar la fecha de emisión para activar alertas de vencimiento. Puedes guardar sin ella y agregarla después.</div>
+                            <div class="text-warn font-medium">Fecha de emisión pendiente</div>
+                            <div class="text-meta">Captura la fecha de emisión para activar los avisos automáticos de vencimiento.</div>
                         @endif
                     </div>
                 </div>

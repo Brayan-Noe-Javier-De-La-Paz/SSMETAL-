@@ -1,8 +1,10 @@
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import { registerPostalLookup } from './postal-lookup';
+import { registerSearchableSelect } from './searchable-select';
 
 registerPostalLookup();
+registerSearchableSelect();
 
 // Axios configurado con CSRF y cabecera AJAX estándar para Laravel.
 window.axios = axios;
