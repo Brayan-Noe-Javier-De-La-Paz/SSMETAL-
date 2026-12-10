@@ -46,7 +46,7 @@ final class Presets
             'icon' => 'size-11 p-0 floor:size-12',
         ],
         'badge' => [
-            'base' => 'inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-0.5 text-meta font-semibold whitespace-nowrap',
+            'base' => 'inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs leading-[1.2] font-semibold whitespace-nowrap',
             'ok' => 'badge-ok',
             'warn' => 'badge-warn',
             'ember' => 'badge-ember',

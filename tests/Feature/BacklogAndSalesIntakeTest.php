@@ -206,6 +206,8 @@ class BacklogAndSalesIntakeTest extends TestCase
 
         Livewire::test(SalesOrderIntake::class)
             ->assertSet('po_fecha_compra', '')
+            ->assertSee('Ficha del producto')
+            ->assertSee('Sin seleccionar')
             ->set('po_fecha_compra', '2026-12-09')
             ->assertSee('Entrega recomendada (+3 semanas):')
             ->assertSee('30/12/2026')

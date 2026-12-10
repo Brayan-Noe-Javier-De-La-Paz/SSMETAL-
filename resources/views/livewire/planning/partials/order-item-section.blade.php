@@ -17,7 +17,7 @@
         </div>
     </div>
 
-    <div class="grid gap-4 lg:grid-cols-12 items-start">
+    <div class="grid gap-4 lg:grid-cols-12 items-stretch">
         <div class="min-w-0 lg:col-span-7 space-y-1.5">
             <x-ui.searchable-select
                 name="producto_id"
@@ -43,22 +43,46 @@
             </div>
         </div>
 
-        <div class="min-w-0 lg:col-span-5 rounded-xl border border-white/10 bg-ink-950/50 p-3.5 space-y-2">
-            <div class="text-label">Ficha del producto</div>
-            @if ($selectedProduct)
-                <div class="flex flex-wrap items-center gap-1.5">
-                    <x-ui.badge variant="neutral" icon="field.code">Interno: {{ $selectedProduct->codigo_interno }}</x-ui.badge>
-                    @if ($selectedProduct->codigo_cliente)
-                        <x-ui.badge variant="info">Cliente: {{ $selectedProduct->codigo_cliente }}</x-ui.badge>
-                    @endif
-                    @if ($selectedProduct->material)
-                        <x-ui.badge variant="ember" icon="field.material">Material: {{ $selectedProduct->material->nombre }}</x-ui.badge>
+        <div class="min-w-0 lg:col-span-5">
+            <div class="flex h-full flex-col justify-between gap-2.5 rounded-xl border border-white/10 bg-ink-950/60 p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex min-w-0 items-center gap-1.5">
+                        <x-ui.icon name="field.product" size="sm" class="{{ $selectedProduct ? 'text-ember-400' : 'text-slate-500' }} shrink-0" />
+                        <span class="text-label">Ficha del producto</span>
+                    </div>
+                    @if (! $selectedProduct)
+                        <x-ui.badge variant="neutral">Sin seleccionar</x-ui.badge>
                     @endif
                 </div>
-                <p class="text-meta">Si la pieza requiere otro material, regístrala con un código interno distinto desde <strong>+ Nuevo producto</strong>.</p>
-            @else
-                <p class="text-meta">Al seleccionar un producto se cargan automáticamente su material asignado y peso unitario de catálogo.</p>
-            @endif
+
+                @if ($selectedProduct)
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <x-ui.badge variant="neutral" icon="field.code">Interno: {{ $selectedProduct->codigo_interno }}</x-ui.badge>
+                        @if ($selectedProduct->codigo_cliente)
+                            <x-ui.badge variant="info">Cliente: {{ $selectedProduct->codigo_cliente }}</x-ui.badge>
+                        @endif
+                        @if ($selectedProduct->material)
+                            <x-ui.badge variant="ember" icon="field.material">Material: {{ $selectedProduct->material->nombre }}</x-ui.badge>
+                        @endif
+                    </div>
+                    <p class="text-meta">Si la pieza requiere otro material, regístrala con un código interno distinto desde <strong>+ Nuevo producto</strong>.</p>
+                @else
+                    <div class="flex flex-wrap items-center gap-1.5" aria-hidden="true">
+                        <span class="inline-flex h-6 w-28 items-center gap-1.5 rounded-full border border-dashed border-white/15 bg-white/6 px-2.5">
+                            <span class="size-2.5 shrink-0 rounded-full bg-white/15"></span>
+                            <span class="h-2 flex-1 rounded-full bg-white/10"></span>
+                        </span>
+                        <span class="inline-flex h-6 w-24 items-center gap-1.5 rounded-full border border-dashed border-info/25 bg-info/8 px-2.5">
+                            <span class="h-2 flex-1 rounded-full bg-info/20"></span>
+                        </span>
+                        <span class="inline-flex h-6 w-36 items-center gap-1.5 rounded-full border border-dashed border-ember-400/25 bg-ember-500/8 px-2.5">
+                            <span class="size-2.5 shrink-0 rounded-full bg-ember-400/25"></span>
+                            <span class="h-2 flex-1 rounded-full bg-ember-400/20"></span>
+                        </span>
+                    </div>
+                    <p class="text-meta">Al seleccionar un producto se cargan automáticamente su material asignado y peso unitario de catálogo.</p>
+                @endif
+            </div>
         </div>
     </div>
 
