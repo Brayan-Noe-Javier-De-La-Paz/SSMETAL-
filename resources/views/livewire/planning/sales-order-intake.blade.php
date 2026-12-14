@@ -38,6 +38,7 @@
                     draftKey: 'ssmf_order_intake_draft_{{ auth()->id() }}',
                     isDirty: false,
                     restored: false,
+                    pendingHref: null,
                     init() {
                         try {
                             const raw = localStorage.getItem(this.draftKey);
@@ -56,11 +57,16 @@
                             }
                         } catch (e) {}
 
-                        window.addEventListener('beforeunload', (e) => {
+                        document.addEventListener('click', (e) => {
                             if (! this.isDirty) return;
+                            const link = e.target.closest('a[href]');
+                            if (! link) return;
+                            const href = link.getAttribute('href');
+                            if (! href || href.startsWith('#') || link.target === '_blank') return;
                             e.preventDefault();
-                            e.returnValue = '';
-                        });
+                            window.__ssmfPendingHref = href;
+                            $dispatch('open-modal', 'confirm-leave-intake');
+                        }, true);
                     },
                     saveDraft() {
                         this.isDirty = true;
@@ -99,6 +105,24 @@
                         Descartar borrador
                     </button>
                 </div>
+
+                @teleport('body')
+                    <x-ui.modal name="confirm-leave-intake" title="Borrador sin guardar" size="sm" :closeable="false">
+                        <div class="space-y-4">
+                            <p class="text-sm text-slate-200">
+                                Tienes datos capturados en este pedido que aún no se han enviado. Tu borrador se conservará localmente si decides salir, pero el pedido todavía no ha sido creado.
+                            </p>
+                            <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-white/10">
+                                <x-ui.btn type="button" variant="ghost" x-on:click="window.__ssmfPendingHref = null; $dispatch('close-modal', 'confirm-leave-intake')">
+                                    Seguir editando
+                                </x-ui.btn>
+                                <x-ui.btn type="button" variant="primary" x-on:click="if (window.__ssmfPendingHref) window.location.href = window.__ssmfPendingHref">
+                                    Salir de todos modos
+                                </x-ui.btn>
+                            </div>
+                        </div>
+                    </x-ui.modal>
+                @endteleport
                 @include('livewire.planning.partials.purchase-section')
 
                 @include('livewire.planning.partials.order-item-section')

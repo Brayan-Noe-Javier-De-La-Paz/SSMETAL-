@@ -1,7 +1,7 @@
 @php
     $step1Done = $poMode === 'existente'
         ? ! empty($orden_compra_id)
-        : (! empty($po_empresa_id) && ! empty($po_cliente_id) && trim((string) $po_codigo_oc) !== '' && ! empty($po_fecha_compromiso));
+        : (! empty($po_empresa_id) && ! empty($po_cliente_id) && trim((string) ($po_numero_interno ?? '')) !== '' && ! empty($po_fecha_compromiso));
 
     $isModelOnly = $tipo_pedido === 'modelo';
     $step2Done = ! empty($producto_id)
