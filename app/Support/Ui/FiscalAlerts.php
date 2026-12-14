@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Cache;
 
 final class FiscalAlerts
 {
-    private const CACHE_KEY = 'ssmf_fiscal_alerts_v1';
+    private const CACHE_KEY = 'ssmf_fiscal_alerts_v2';
 
     /**
      * Resumen de clientes cuya Constancia de Situación Fiscal ya caducó o está próxima a vencer.
@@ -21,13 +21,25 @@ final class FiscalAlerts
             return self::compute($limit);
         }
 
-        $cached = Cache::remember(self::CACHE_KEY, now()->addSeconds(60), fn (): array => self::compute(50));
+        // Laravel 13 usa cache.serializable_classes = false: solo guardar arrays planos en caché.
+        $cached = Cache::remember(self::CACHE_KEY, now()->addSeconds(60), static function (): array {
+            $data = self::compute(50);
+
+            return [
+                'expired_count' => $data['expired_count'],
+                'soon_count' => $data['soon_count'],
+                'total_count' => $data['total_count'],
+                'items' => $data['items']->map(static fn (Client $client): array => $client->getAttributes())->all(),
+            ];
+        });
+
+        $rawItems = is_array($cached['items'] ?? null) ? array_slice($cached['items'], 0, $limit) : [];
 
         return [
-            'expired_count' => $cached['expired_count'],
-            'soon_count' => $cached['soon_count'],
-            'total_count' => $cached['total_count'],
-            'items' => $cached['items']->take($limit)->values(),
+            'expired_count' => (int) ($cached['expired_count'] ?? 0),
+            'soon_count' => (int) ($cached['soon_count'] ?? 0),
+            'total_count' => (int) ($cached['total_count'] ?? 0),
+            'items' => Client::hydrate($rawItems),
         ];
     }
 

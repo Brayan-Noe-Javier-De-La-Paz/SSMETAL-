@@ -8,7 +8,6 @@ use App\Models\WorkOrder;
 use App\Support\Format;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cache;
 
 class ExecutiveMetrics
 {
@@ -19,18 +18,6 @@ class ExecutiveMetrics
 
     /** @return array<string, mixed> */
     public function snapshot(?int $companyId = null, int $daysWindow = 30): array
-    {
-        if (app()->runningUnitTests()) {
-            return $this->computeSnapshot($companyId, $daysWindow);
-        }
-
-        $key = 'ssmf_exec_metrics_v1_'.($companyId ?? 'all').'_'.$daysWindow;
-
-        return Cache::remember($key, now()->addSeconds(20), fn (): array => $this->computeSnapshot($companyId, $daysWindow));
-    }
-
-    /** @return array<string, mixed> */
-    private function computeSnapshot(?int $companyId, int $daysWindow): array
     {
         $furnaceData = FurnaceSnapshot::collect();
         $attention = $this->overview->blocksAndCars($companyId);
