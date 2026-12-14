@@ -314,6 +314,7 @@ class SalesOrderIntake extends Component
         $this->requiere_maquinado = null;
         $this->nivel_fundicion_id = $this->defaultCastingLevelId();
 
+        $this->dispatch('intake-draft-clear');
         $this->dispatch('toast', type: 'success', message: "Pedido {$order->codigo} creado con PDF de OC Interna.");
     }
 

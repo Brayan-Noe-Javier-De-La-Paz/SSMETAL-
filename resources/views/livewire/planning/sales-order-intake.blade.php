@@ -30,7 +30,75 @@
         @endif
 
         <x-ui.card title="Registro unificado de compra y pedido" icon="view.order_new" variant="raised">
-            <form wire:submit.prevent="createOrder" autocomplete="off" class="space-y-6">
+            <form
+                wire:submit.prevent="createOrder"
+                autocomplete="off"
+                class="space-y-6"
+                x-data="{
+                    draftKey: 'ssmf_order_intake_draft_{{ auth()->id() }}',
+                    isDirty: false,
+                    restored: false,
+                    init() {
+                        try {
+                            const raw = localStorage.getItem(this.draftKey);
+                            if (raw) {
+                                const data = JSON.parse(raw);
+                                const entries = Object.entries(data || {});
+                                if (entries.length > 0) {
+                                    entries.forEach(([k, v]) => {
+                                        if (v !== null && v !== undefined && v !== '') {
+                                            $wire.set(k, v, false);
+                                        }
+                                    });
+                                    this.isDirty = true;
+                                    this.restored = true;
+                                }
+                            }
+                        } catch (e) {}
+
+                        window.addEventListener('beforeunload', (e) => {
+                            if (! this.isDirty) return;
+                            e.preventDefault();
+                            e.returnValue = '';
+                        });
+                    },
+                    saveDraft() {
+                        this.isDirty = true;
+                        try {
+                            const payload = {};
+                            this.$el.querySelectorAll('input[name], select[name], textarea[name]').forEach((el) => {
+                                if (el.type === 'file' || el.name === '_token') return;
+                                if (el.type === 'checkbox') {
+                                    payload[el.name] = el.checked;
+                                } else if (el.type === 'radio') {
+                                    if (el.checked) payload[el.name] = el.value;
+                                } else {
+                                    payload[el.name] = el.value;
+                                }
+                            });
+                            localStorage.setItem(this.draftKey, JSON.stringify(payload));
+                        } catch (e) {}
+                    },
+                    clearDraft() {
+                        this.isDirty = false;
+                        this.restored = false;
+                        try { localStorage.removeItem(this.draftKey); } catch (e) {}
+                    }
+                }"
+                x-on:input.debounce.400ms="saveDraft()"
+                x-on:change="saveDraft()"
+                x-on:intake-draft-clear.window="clearDraft()"
+            >
+                <div
+                    x-show="restored"
+                    x-cloak
+                    class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-info/35 bg-info/10 px-3.5 py-2 text-xs text-slate-200"
+                >
+                    <span>Se recuperó automáticamente tu borrador anterior tras recargar o perder conexión.</span>
+                    <button type="button" x-on:click="clearDraft()" class="text-ember-400 hover:underline font-semibold">
+                        Descartar borrador
+                    </button>
+                </div>
                 @include('livewire.planning.partials.purchase-section')
 
                 @include('livewire.planning.partials.order-item-section')

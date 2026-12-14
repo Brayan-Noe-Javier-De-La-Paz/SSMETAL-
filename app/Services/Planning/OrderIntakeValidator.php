@@ -78,10 +78,8 @@ class OrderIntakeValidator
                 ? ['required', 'boolean']
                 : ['nullable', 'boolean'],
             'observaciones' => ['nullable', 'string', 'max:5000'],
-            'tipo_pago' => ['nullable', 'string', Rule::in(array_keys(Labels::options('payment_terms')))],
-            'monto_total' => $paymentType !== null
-                ? ['required', 'numeric', 'min:0.01', 'max:999999999.99']
-                : ['nullable', 'numeric', 'min:0', 'max:999999999.99'],
+            'tipo_pago' => ['required', 'string', Rule::in(array_keys(Labels::options('payment_terms')))],
+            'monto_total' => ['required', 'numeric', 'min:0.01', 'max:999999999.99'],
             'monto_anticipo' => match (true) {
                 $paymentType === 'anticipo' => ['required', 'numeric', 'min:0.01', 'lte:monto_total'],
                 $isCreditPayment => ['nullable', 'numeric', 'min:0', 'lte:monto_total'],
@@ -99,6 +97,7 @@ class OrderIntakeValidator
             'requiere_maquinado.required' => 'Indica si las piezas requerirán maquinado posterior.',
             'peso_unitario_kg.required' => 'Captura el peso unitario (kg) para pedidos de fundición.',
             'peso_unitario_kg.min' => 'El peso unitario debe ser mayor a 0 kg en pedidos de fundición.',
+            'tipo_pago.required' => 'Selecciona una modalidad de pago.',
             'tipo_pago.in' => 'Selecciona una modalidad de pago válida.',
             'monto_total.required' => 'Captura el monto total acordado del pedido.',
             'monto_total.min' => 'El monto total del pedido debe ser mayor a $0.00.',
@@ -285,7 +284,9 @@ class OrderIntakeValidator
         }
 
         $paymentType = $this->nullableTrim(is_string($state['tipo_pago'] ?? null) ? $state['tipo_pago'] : null);
-        if ($paymentType !== null) {
+        if ($paymentType === null) {
+            $missing[] = 'Modalidad de pago';
+        } else {
             $totalAmount = $state['monto_total'] ?? null;
             $depositAmount = $state['monto_anticipo'] ?? null;
             $nextDate = $this->nullableTrim(is_string($state['fecha_proximo_pago'] ?? null) ? $state['fecha_proximo_pago'] : null);

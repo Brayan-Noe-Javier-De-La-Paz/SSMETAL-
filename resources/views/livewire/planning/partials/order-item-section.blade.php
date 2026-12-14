@@ -167,6 +167,50 @@
         </div>
     @endif
 
+    @php
+        $qtyInt = (int) ($cantidad ?: 0);
+        $unitKgFloat = (float) ($peso_unitario_kg ?: 0);
+        $totalCalculatedKg = $qtyInt * $unitKgFloat;
+        $grossEstimatedKg = round($totalCalculatedKg * 1.38, 1);
+        $feedingAllowanceKg = max(0, round($grossEstimatedKg - $totalCalculatedKg, 1));
+    @endphp
+    <div class="grid gap-3 {{ $isModelOnly ? 'sm:grid-cols-2' : 'sm:grid-cols-3' }}">
+        <div class="rounded-xl border border-white/10 bg-ink-950/50 p-3.5 flex items-center gap-3 min-w-0">
+            <span class="h-10 w-10 rounded-xl border border-white/15 bg-white/5 text-slate-300 flex items-center justify-center shrink-0">
+                <x-ui.icon name="field.quantity" size="md" />
+            </span>
+            <div class="min-w-0">
+                <div class="text-label text-slate-400">Cantidad de piezas</div>
+                <div class="text-xl sm:text-2xl font-bold text-slate-100 num">{{ $qtyInt }} pzas</div>
+                <div class="text-xs text-slate-400 num truncate">Peso unitario: {{ \App\Support\Format::kg($unitKgFloat, 1) }}</div>
+            </div>
+        </div>
+
+        <div class="rounded-xl border border-ember-500/35 bg-ember-500/10 p-3.5 flex items-center gap-3 min-w-0">
+            <span class="h-10 w-10 rounded-xl border border-ember-500/40 bg-ember-500/15 text-ember-400 flex items-center justify-center shrink-0">
+                <x-ui.icon name="field.weight" size="md" />
+            </span>
+            <div class="min-w-0">
+                <div class="text-label text-slate-300">Peso neto total</div>
+                <div class="text-xl sm:text-2xl font-bold text-ember-400 num">{{ \App\Support\Format::kg($totalCalculatedKg, 1) }}</div>
+                <div class="text-xs text-slate-300 num truncate">{{ $qtyInt }} pzas × {{ \App\Support\Format::kg($unitKgFloat, 1) }}</div>
+            </div>
+        </div>
+
+        @if (! $isModelOnly)
+            <div class="rounded-xl border border-info/30 bg-info/10 p-3.5 flex items-center gap-3 min-w-0">
+                <span class="h-10 w-10 rounded-xl border border-info/40 bg-info/15 text-info flex items-center justify-center shrink-0">
+                    <x-ui.icon name="phase.melting" size="md" />
+                </span>
+                <div class="min-w-0">
+                    <div class="text-label text-slate-300">Peso bruto est. (+38%)</div>
+                    <div class="text-xl sm:text-2xl font-bold text-slate-100 num">{{ \App\Support\Format::kg($grossEstimatedKg, 1) }}</div>
+                    <div class="text-xs text-slate-300 num truncate">Alimentación: +{{ \App\Support\Format::kg($feedingAllowanceKg, 1) }}</div>
+                </div>
+            </div>
+        @endif
+    </div>
+
     <x-ui.field
         name="observaciones"
         label="Observaciones del pedido"
