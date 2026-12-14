@@ -132,6 +132,8 @@ class SequentialModelWorkflowTest extends TestCase
             ->assertSee('Paso requerido: Fabricación de modelo')
             ->set('fabricationOrigin', 'proveedor_externo')
             ->set('fabricationNotes', 'Modelo recibido de Taller Externo Norte')
+            ->set('fabricationPhotoFile', UploadedFile::fake()->image('modelo-fab.jpg'))
+            ->set('fabricationConfirmed', true)
             ->call('sendFabricationToQuality', $order->id)
             ->assertHasNoErrors();
 
@@ -152,6 +154,7 @@ class SequentialModelWorkflowTest extends TestCase
             ->assertSee($order->codigo)
             ->set("carTypeByOrder.{$order->id}", 'SCAR')
             ->set("notesByOrder.{$order->id}", 'Desfase en caja de corazones de 4mm')
+            ->set("carActionByOrder.{$order->id}", 'Ajustar caja de corazones a medida de plano')
             ->call('releaseModel', $order->id, false)
             ->assertHasErrors('proveedor_externo')
             ->set("carSupplierByOrder.{$order->id}", 'Modelos Industriales del Norte SA')
@@ -175,6 +178,8 @@ class SequentialModelWorkflowTest extends TestCase
             ->assertSee($scar->codigo)
             ->set('fabricationOrigin', 'proveedor_externo')
             ->set('carSolution', 'Proveedor corrigió caja de corazones a medida exacta')
+            ->set('fabricationPhotoFile', UploadedFile::fake()->image('scar-fix.jpg'))
+            ->set('fabricationConfirmed', true)
             ->call('sendFabricationToQuality', $order->id)
             ->assertHasNoErrors();
 
@@ -183,6 +188,7 @@ class SequentialModelWorkflowTest extends TestCase
         $this->actingAs($quality);
         Livewire::test(QualityCenter::class, ['gate1Filter' => 'ready'])
             ->set("notesByOrder.{$order->id}", 'Dimensiones conformes tras SCAR')
+            ->set("modelChecksByOrder.{$order->id}", ['dimensional' => true, 'angulos_contraccion' => true, 'acabado_cajas' => true])
             ->call('releaseModel', $order->id, true)
             ->assertHasNoErrors();
 
@@ -255,6 +261,7 @@ class SequentialModelWorkflowTest extends TestCase
             ->set("carTypeByOrder.{$order->id}", 'CAR')
             ->set("carOriginByOrder.{$order->id}", 'dano_cliente')
             ->set("notesByOrder.{$order->id}", 'Grieta en guía del modelo del cliente')
+            ->set("carActionByOrder.{$order->id}", 'Resanar guía con masilla epóxica')
             ->call('releaseModel', $order->id, false)
             ->assertHasNoErrors();
 
@@ -268,6 +275,8 @@ class SequentialModelWorkflowTest extends TestCase
         Livewire::test(ModelWorkflowBoard::class, ['selectedOrderId' => $order->id])
             ->set('fabricationOrigin', 'cliente')
             ->set('carSolution', 'Se resanó guía con masilla epóxica')
+            ->set('fabricationPhotoFile', UploadedFile::fake()->image('car1-fix.jpg'))
+            ->set('fabricationConfirmed', true)
             ->call('sendFabricationToQuality', $order->id)
             ->assertHasNoErrors();
 
@@ -276,6 +285,7 @@ class SequentialModelWorkflowTest extends TestCase
             ->set("carTypeByOrder.{$order->id}", 'CAR')
             ->set("carOriginByOrder.{$order->id}", 'dano_almacen')
             ->set("notesByOrder.{$order->id}", 'Daño menor en caja durante resguardo en almacén')
+            ->set("carActionByOrder.{$order->id}", 'Reparar caja de corazones en taller')
             ->call('releaseModel', $order->id, false)
             ->assertHasNoErrors();
 
@@ -288,12 +298,15 @@ class SequentialModelWorkflowTest extends TestCase
         Livewire::test(ModelWorkflowBoard::class, ['selectedOrderId' => $order->id])
             ->set('fabricationOrigin', 'fabricacion_interna')
             ->set('carSolution', 'Se reparó la caja de corazones en taller')
+            ->set('fabricationPhotoFile', UploadedFile::fake()->image('car2-fix.jpg'))
+            ->set('fabricationConfirmed', true)
             ->call('sendFabricationToQuality', $order->id)
             ->assertHasNoErrors();
 
         $this->actingAs($quality);
         Livewire::test(QualityCenter::class, ['gate1Filter' => 'ready'])
             ->set("notesByOrder.{$order->id}", 'Reparación aprobada')
+            ->set("modelChecksByOrder.{$order->id}", ['dimensional' => true, 'angulos_contraccion' => true, 'acabado_cajas' => true])
             ->call('releaseModel', $order->id, true)
             ->assertHasNoErrors();
 

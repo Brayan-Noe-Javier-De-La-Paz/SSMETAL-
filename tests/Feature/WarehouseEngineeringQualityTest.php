@@ -207,6 +207,8 @@ class WarehouseEngineeringQualityTest extends TestCase
         Livewire::test(ModelWorkflowBoard::class, ['selectedOrderId' => $order->id])
             ->assertSee($order->codigo)
             ->set('fabricationNotes', 'Modelo terminado en madera')
+            ->set('fabricationPhotoFile', UploadedFile::fake()->image('modelo-terminado.jpg'))
+            ->set('fabricationConfirmed', true)
             ->call('sendFabricationToQuality', $order->id)
             ->assertHasNoErrors();
 
@@ -243,6 +245,8 @@ class WarehouseEngineeringQualityTest extends TestCase
         // 5) Fabricación atiende el CAR (exige describir corrección) y reenvía a Calidad
         $this->actingAs($warehouse);
         Livewire::test(ModelWorkflowBoard::class, ['selectedOrderId' => $order->id])
+            ->set('fabricationPhotoFile', UploadedFile::fake()->image('car-fix.jpg'))
+            ->set('fabricationConfirmed', true)
             ->call('sendFabricationToQuality', $order->id)
             ->assertHasErrors('solucion_car')
             ->set('carSolution', 'Se rectificó nervadura con 3 grados')
@@ -252,10 +256,13 @@ class WarehouseEngineeringQualityTest extends TestCase
         $this->assertSame('atendido', $car->fresh()->estado);
         $this->assertSame('en_curso', $order->checklistSteps()->where('numero', 4)->value('estado'));
 
-        // 6) Calidad libera -> cierra CAR y habilita Hoja de Proceso (etapa 5)
+        // 6) Calidad no puede liberar sin confirmar los 3 puntos de verificación técnica
         $this->actingAs($quality);
         Livewire::test(QualityCenter::class)
             ->set("notesByOrder.{$order->id}", 'Corregido y liberado')
+            ->call('releaseModel', $order->id, true)
+            ->assertHasErrors('quality_checks')
+            ->set("modelChecksByOrder.{$order->id}", ['dimensional' => true, 'angulos_contraccion' => true, 'acabado_cajas' => true])
             ->call('releaseModel', $order->id, true)
             ->assertHasNoErrors();
 
@@ -334,6 +341,7 @@ class WarehouseEngineeringQualityTest extends TestCase
         // Calidad inspecciona acreditación visual y libera directo a Hoja de Proceso
         Livewire::test(QualityCenter::class)
             ->set("notesByOrder.{$order->id}", 'Acreditación visual aceptada')
+            ->set("modelChecksByOrder.{$order->id}", ['dimensional' => true, 'angulos_contraccion' => true, 'acabado_cajas' => true])
             ->call('releaseModel', $order->id, true)
             ->assertHasNoErrors();
 
@@ -425,6 +433,9 @@ class WarehouseEngineeringQualityTest extends TestCase
         $this->actingAs($warehouse);
         Livewire::test(ModelWorkflowBoard::class, ['selectedOrderId' => $order->id])
             ->assertSee($order->codigo)
+            ->set('fabricationNotes', 'Modelo en aluminio terminado')
+            ->set('fabricationPhotoFile', UploadedFile::fake()->image('modelo-aluminio.jpg'))
+            ->set('fabricationConfirmed', true)
             ->call('sendFabricationToQuality', $order->id)
             ->assertHasNoErrors();
 
@@ -432,6 +443,7 @@ class WarehouseEngineeringQualityTest extends TestCase
         Livewire::test(QualityCenter::class)
             ->assertSee('Liberar y finalizar pedido')
             ->set("notesByOrder.{$order->id}", 'Modelo en aluminio aprobado')
+            ->set("modelChecksByOrder.{$order->id}", ['dimensional' => true, 'angulos_contraccion' => true, 'acabado_cajas' => true])
             ->call('releaseModel', $order->id, true)
             ->assertHasNoErrors();
 

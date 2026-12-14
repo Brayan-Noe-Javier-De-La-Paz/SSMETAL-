@@ -215,6 +215,7 @@ class ModelWorkflowService
         User $user,
         ?string $notes = null,
         ?UploadedFile $photo = null,
+        bool $confirmed = false,
     ): Order {
         abort_unless($user->canFabricateModel(), 403);
 
@@ -224,9 +225,22 @@ class ModelWorkflowService
             ]);
         }
 
-        return DB::transaction(function () use ($orderId, $origin, $carSolution, $user, $notes, $photo): Order {
+        return DB::transaction(function () use ($orderId, $origin, $carSolution, $user, $notes, $photo, $confirmed): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($orderId);
-            $this->checklist->ensureForOrder($order);
+            $steps = $this->checklist->ensureForOrder($order);
+            $step4 = $steps->firstWhere('numero', 4);
+
+            if ($order->modelo_estado === 'liberado' || $step4?->estado === 'completado') {
+                throw ValidationException::withMessages([
+                    'dibujo' => 'Este modelo ya fue liberado por Calidad.',
+                ]);
+            }
+
+            if ($step4?->estado === 'en_curso' && ! $order->carRequests()->where('estado', 'abierto')->exists()) {
+                throw ValidationException::withMessages([
+                    'dibujo' => 'El modelo ya se encuentra en revisión de Calidad.',
+                ]);
+            }
 
             if ($order->flujo_entrada === 'sin_modelo' && ! $this->orderHasDrawing($order)) {
                 throw ValidationException::withMessages([
@@ -234,17 +248,34 @@ class ModelWorkflowService
                 ]);
             }
 
-            $attendedCar = $this->cars->markAttended($order, $carSolution, $user);
+            if (! $confirmed) {
+                throw ValidationException::withMessages([
+                    'confirmacion_fabricacion' => 'Debes confirmar que el modelo cumple con medidas, ángulos de salida y acabados antes de enviarlo a Calidad.',
+                ]);
+            }
 
-            if ($photo !== null) {
-                $category = $attendedCar ? 'evidencia_car' : 'acreditacion_visual';
-                $this->attachments->store($photo, Order::class, $order->id, $category, $user, $notes);
+            if (! $photo instanceof UploadedFile) {
+                throw ValidationException::withMessages([
+                    'fabricationPhotoFile' => 'Adjunta la fotografía o ficha PDF del modelo terminado o reparado para enviarlo a Calidad.',
+                ]);
             }
 
             $trimmedNotes = trim((string) $notes);
+            $hasOpenCar = $order->carRequests()->where('estado', 'abierto')->exists();
+            if (! $hasOpenCar && mb_strlen($trimmedNotes) < 5) {
+                throw ValidationException::withMessages([
+                    'fabricationNotes' => 'Registra las notas técnicas de fabricación (mínimo 5 caracteres) antes de enviar a Calidad.',
+                ]);
+            }
+
+            $attendedCar = $this->cars->markAttended($order, $carSolution, $user);
+
+            $category = $attendedCar ? 'evidencia_car' : 'acreditacion_visual';
+            $this->attachments->store($photo, Order::class, $order->id, $category, $user, $notes);
+
             $fabNote = $attendedCar
                 ? "{$attendedCar->tipo} {$attendedCar->codigo} corregido: {$attendedCar->solucion_aplicada}"
-                : ($trimmedNotes !== '' ? $trimmedNotes : 'Modelo fabricado y enviado a liberación de Calidad');
+                : $trimmedNotes;
 
             $order->update([
                 'modelo_origen' => $origin,

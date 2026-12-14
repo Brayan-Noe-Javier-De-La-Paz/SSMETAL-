@@ -18,6 +18,12 @@ use Illuminate\Validation\ValidationException;
 
 class QualityGateService
 {
+    public const REQUIRED_MODEL_CHECKS = [
+        'dimensional' => 'Medidas y tolerancias dimensionales verificadas contra plano',
+        'angulos_contraccion' => 'Ángulos de salida, contracción y partición correctos',
+        'acabado_cajas' => 'Acabado superficial, cajas de corazones y accesorios completos',
+    ];
+
     public function __construct(
         private readonly ChecklistService $checklist,
         private readonly CarService $cars,
@@ -25,6 +31,8 @@ class QualityGateService
 
     /**
      * Compuerta 1: liberación o rechazo del modelo. Si rechaza, genera un CAR o SCAR y regresa a Fabricación/Reparación (etapa 2).
+     *
+     * @param  array<string, bool>  $qualityChecks
      */
     public function releaseModel(
         int $orderId,
@@ -35,15 +43,24 @@ class QualityGateService
         string $carType = 'CAR',
         string $originCategory = 'fabricacion_interna',
         ?string $externalSupplier = null,
+        array $qualityChecks = [],
     ): Order {
         abort_unless($user->canInspect(), 403);
 
         $trimmedNotes = trim((string) $notes);
-        if (! $approved && $trimmedNotes === '') {
+        $trimmedAction = trim((string) $requiredAction);
+        if (! $approved) {
             $kind = strtoupper(trim($carType)) === 'SCAR' ? 'SCAR' : 'CAR';
-            throw ValidationException::withMessages([
-                'notas' => "Indica el motivo técnico del rechazo del modelo para generar el {$kind}.",
-            ]);
+            if (mb_strlen($trimmedNotes) < 5) {
+                throw ValidationException::withMessages([
+                    'notas' => "Indica el motivo técnico del rechazo (mínimo 5 caracteres) para generar el {$kind}.",
+                ]);
+            }
+            if (mb_strlen($trimmedAction) < 5) {
+                throw ValidationException::withMessages([
+                    'accion_requerida' => "Indica la acción correctiva requerida (mínimo 5 caracteres) para el {$kind}.",
+                ]);
+            }
         }
 
         return DB::transaction(function () use (
@@ -51,16 +68,37 @@ class QualityGateService
             $approved,
             $user,
             $trimmedNotes,
-            $requiredAction,
+            $trimmedAction,
             $carType,
             $originCategory,
             $externalSupplier,
+            $qualityChecks,
         ): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($orderId);
             $steps = $this->checklist->ensureForOrder($order);
+            $step4 = $steps->firstWhere('numero', 4);
+
+            if ($step4?->estado === 'completado' || $order->modelo_estado === 'liberado') {
+                throw ValidationException::withMessages([
+                    'notas' => 'Este modelo ya fue liberado por Calidad.',
+                ]);
+            }
+
+            if ($order->carRequests()->where('estado', 'abierto')->exists()) {
+                throw ValidationException::withMessages([
+                    'notas' => 'Existe una incidencia CAR/SCAR abierta pendiente de atención en Flujo de modelos.',
+                ]);
+            }
+
+            if ($step4?->estado !== 'en_curso') {
+                throw ValidationException::withMessages([
+                    'notas' => 'El modelo aún no ha sido turnado a Calidad (etapa 4 en curso requerida).',
+                ]);
+            }
 
             if ($approved) {
                 $this->guardSequentialModelRelease($order, $steps);
+                $this->guardModelQualityChecks($qualityChecks);
                 $this->cars->closePendingForOrder($order, $user);
 
                 $this->checklist->updateStep(
@@ -116,6 +154,7 @@ class QualityGateService
                     'detalles' => [
                         'codigo' => $order->codigo,
                         'notas' => $trimmedNotes,
+                        'verificaciones_calidad' => array_keys(self::REQUIRED_MODEL_CHECKS),
                         'cierre_ruta_corta' => $order->isModelOnlyRoute(),
                     ],
                 ]);
@@ -126,7 +165,7 @@ class QualityGateService
             $car = $this->cars->openForModelRejection(
                 $order,
                 $trimmedNotes,
-                $requiredAction,
+                $trimmedAction,
                 $user,
                 $carType,
                 $originCategory,
@@ -230,6 +269,20 @@ class QualityGateService
 
             return $inspection;
         }, 3);
+    }
+
+    /**
+     * @param  array<string, mixed>  $qualityChecks
+     */
+    private function guardModelQualityChecks(array $qualityChecks): void
+    {
+        foreach (array_keys(self::REQUIRED_MODEL_CHECKS) as $key) {
+            if (empty($qualityChecks[$key])) {
+                throw ValidationException::withMessages([
+                    'quality_checks' => 'Debes confirmar todos los puntos de verificación técnica de Calidad antes de liberar el modelo.',
+                ]);
+            }
+        }
     }
 
     /** @param \Illuminate\Support\Collection<int, ProcessChecklistStep> $steps */

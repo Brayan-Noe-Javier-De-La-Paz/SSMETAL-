@@ -58,6 +58,8 @@ class ModelWorkflowBoard extends Component
     /** @var UploadedFile|null */
     public mixed $fabricationPhotoFile = null;
 
+    public bool $fabricationConfirmed = false;
+
     public ?int $checklistOrderId = null;
 
     public function mount(): void
@@ -193,7 +195,7 @@ class ModelWorkflowBoard extends Component
     {
         $user = $this->currentUser();
         abort_unless($user && $user->canFabricateModel(), 403);
-        $this->resetErrorBag(['dibujo', 'solucion_car', 'modelo_origen']);
+        $this->resetErrorBag(['dibujo', 'solucion_car', 'modelo_origen', 'fabricationNotes', 'fabricationPhotoFile', 'confirmacion_fabricacion']);
 
         $photo = $this->fabricationPhotoFile instanceof UploadedFile ? $this->fabricationPhotoFile : null;
 
@@ -205,6 +207,7 @@ class ModelWorkflowBoard extends Component
                 $user,
                 $this->fabricationNotes ?: null,
                 $photo,
+                $this->fabricationConfirmed,
             );
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
@@ -212,7 +215,7 @@ class ModelWorkflowBoard extends Component
             return;
         }
 
-        $this->reset(['carSolution', 'fabricationNotes', 'fabricationPhotoFile']);
+        $this->reset(['carSolution', 'fabricationNotes', 'fabricationPhotoFile', 'fabricationConfirmed']);
         $this->selectedOrderId = $orderId;
         $this->dispatch('order-360-updated');
         $this->dispatch('toast', type: 'success', message: 'Modelo enviado a Liberación de Calidad.');

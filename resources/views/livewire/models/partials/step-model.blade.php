@@ -100,10 +100,11 @@
                 </div>
                 <x-ui.field
                     name="fabricationNotes"
-                    :label="$openCar ? 'Notas de la reparación (opcional)' : 'Notas de fabricación (opcional)'"
-                    wire:model.blur="fabricationNotes"
+                    :label="$openCar ? 'Notas de la reparación (opcional)' : 'Notas de fabricación (mín. 5 caracteres)'"
+                    wire:model.live.debounce.250ms="fabricationNotes"
                     placeholder="Ej. Modelo terminado con ángulos de salida verificados"
                     autocomplete="off"
+                    :required="! $openCar"
                 />
             </div>
 
@@ -120,13 +121,33 @@
 
             <x-ui.dropzone
                 name="fabricationPhotoFile"
-                :label="$openCar ? 'Evidencia fotográfica de la reparación (opcional)' : 'Foto del modelo terminado (opcional)'"
+                :label="$openCar ? 'Evidencia fotográfica de la reparación' : 'Foto del modelo terminado'"
                 wire-model="fabricationPhotoFile"
                 :file="$fabricationPhotoFile"
                 accept=".jpg,.jpeg,.png,.webp,.pdf"
-                hint="Adjunta foto del modelo terminado o reparado (JPG, PNG, WEBP o PDF)."
+                hint="Obligatorio: adjunta foto del modelo terminado o reparado (JPG, PNG, WEBP o PDF)."
                 clear-action="clearFabricationPhotoFile"
+                required
             />
+
+            <label class="flex items-start gap-2.5 rounded-xl border border-white/10 bg-ink-950/50 p-3 text-xs text-slate-200 cursor-pointer">
+                <input
+                    type="checkbox"
+                    wire:model.live="fabricationConfirmed"
+                    class="mt-0.5 rounded border-white/25 bg-ink-900 text-ember-500 focus:ring-ember-500/40"
+                />
+                <span>Confirmo que el modelo cumple con medidas, ángulos de salida y acabados para revisión de Calidad.</span>
+            </label>
+            @error('confirmacion_fabricacion')
+                <p class="text-xs text-bad">{{ $message }}</p>
+            @enderror
+
+            @php
+                $hasRequiredText = $openCar
+                    ? trim((string) $carSolution) !== ''
+                    : mb_strlen(trim((string) $fabricationNotes)) >= 5;
+                $canSendToQuality = $fabricationConfirmed && $fabricationPhotoFile && $hasRequiredText;
+            @endphp
 
             <div class="flex justify-end">
                 <x-ui.btn
@@ -135,6 +156,7 @@
                     icon="action.check_off"
                     wire:click="sendFabricationToQuality({{ $order->id }})"
                     wire:loading.attr="disabled"
+                    :disabled="! $canSendToQuality"
                 >
                     {{ $openCar ? "Atender {$openCar->tipo} y reenviar a Calidad" : 'Enviar modelo a Liberación de Calidad' }}
                 </x-ui.btn>

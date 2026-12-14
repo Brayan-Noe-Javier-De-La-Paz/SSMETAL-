@@ -47,6 +47,9 @@ class QualityCenter extends Component
     /** @var array<int, string> */
     public array $carSupplierByOrder = [];
 
+    /** @var array<int, array<string, bool>> */
+    public array $modelChecksByOrder = [];
+
     public ?int $inspectingWorkOrderId = null;
 
     public string $dictamen = 'aprobado';
@@ -92,7 +95,7 @@ class QualityCenter extends Component
     {
         $user = $this->currentUser();
         abort_unless($user && $user->canInspect(), 403);
-        $this->resetErrorBag(['notas', 'proveedor_externo', 'tipo_car']);
+        $this->resetErrorBag(['notas', 'accion_requerida', 'quality_checks', 'proveedor_externo', 'tipo_car']);
 
         try {
             $order = $service->releaseModel(
@@ -104,6 +107,7 @@ class QualityCenter extends Component
                 $this->carTypeByOrder[$orderId] ?? 'CAR',
                 $this->carOriginByOrder[$orderId] ?? 'fabricacion_interna',
                 $this->carSupplierByOrder[$orderId] ?? null,
+                $this->modelChecksByOrder[$orderId] ?? [],
             );
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
@@ -117,6 +121,7 @@ class QualityCenter extends Component
             $this->carTypeByOrder[$orderId],
             $this->carOriginByOrder[$orderId],
             $this->carSupplierByOrder[$orderId],
+            $this->modelChecksByOrder[$orderId],
         );
 
         $carCode = $order->activeCar?->codigo;
