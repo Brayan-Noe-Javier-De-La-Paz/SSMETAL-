@@ -207,6 +207,37 @@ function setupModalScrollControl() {
                 return za - zb;
             });
 
+    let wheelAttached = false;
+    const handleModalWheel = (event) => {
+        if (event.ctrlKey) return;
+        const dialogs = getVisibleModalDialogs();
+        if (dialogs.length === 0) return;
+
+        const topDialog = dialogs[dialogs.length - 1];
+        const deltaY =
+            event.deltaMode === 1
+                ? event.deltaY * 32
+                : event.deltaMode === 2
+                  ? event.deltaY * 320
+                  : event.deltaY;
+
+        if (Math.abs(deltaY) < 0.01) return;
+
+        let node = event.target instanceof Element ? event.target : event.target?.parentElement;
+        while (node && node !== topDialog && topDialog.contains(node)) {
+            if (isScrollableY(node) && canScrollInDirection(node, deltaY)) {
+                return;
+            }
+            node = node.parentElement;
+        }
+
+        event.preventDefault();
+        const primaryBody = findPrimaryScrollBody(topDialog);
+        if (primaryBody && !primaryBody.contains(event.target)) {
+            primaryBody.scrollTop += deltaY;
+        }
+    };
+
     const syncBodyScrollLock = () => {
         const hasOpenModal = getVisibleModalDialogs().length > 0;
         const wasOpen = document.documentElement.classList.contains('ssmf-modal-open');
@@ -216,8 +247,16 @@ function setupModalScrollControl() {
             if (gap > 0) {
                 document.body.style.paddingRight = `${gap}px`;
             }
+            if (!wheelAttached) {
+                document.addEventListener('wheel', handleModalWheel, { passive: false });
+                wheelAttached = true;
+            }
         } else if (!hasOpenModal && wasOpen) {
             document.body.style.paddingRight = '';
+            if (wheelAttached) {
+                document.removeEventListener('wheel', handleModalWheel);
+                wheelAttached = false;
+            }
         }
 
         document.documentElement.classList.toggle('ssmf-modal-open', hasOpenModal);
@@ -252,50 +291,41 @@ function setupModalScrollControl() {
         });
     };
 
+    const nodeTouchesDialog = (node) => {
+        if (!(node instanceof Element)) return false;
+        return node.matches('[role="dialog"][aria-modal="true"]') || node.querySelector('[role="dialog"][aria-modal="true"]') !== null;
+    };
+
     window.__ssmfSyncModalScroll = syncBodyScrollLock;
     syncBodyScrollLock();
 
-    const observer = new MutationObserver(scheduleSync);
+    const observer = new MutationObserver((mutations) => {
+        if (document.documentElement.classList.contains('ssmf-modal-open')) {
+            scheduleSync();
+            return;
+        }
+        for (const m of mutations) {
+            if (m.type === 'attributes') {
+                if (m.target instanceof Element && m.target.matches('[role="dialog"][aria-modal="true"]')) {
+                    scheduleSync();
+                    return;
+                }
+                continue;
+            }
+            for (const node of m.addedNodes) {
+                if (nodeTouchesDialog(node)) {
+                    scheduleSync();
+                    return;
+                }
+            }
+        }
+    });
     observer.observe(document.body, {
         childList: true,
         subtree: true,
         attributes: true,
         attributeFilter: ['style', 'class', 'hidden'],
     });
-
-    document.addEventListener(
-        'wheel',
-        (event) => {
-            if (event.ctrlKey) return;
-            const dialogs = getVisibleModalDialogs();
-            if (dialogs.length === 0) return;
-
-            const topDialog = dialogs[dialogs.length - 1];
-            const deltaY =
-                event.deltaMode === 1
-                    ? event.deltaY * 32
-                    : event.deltaMode === 2
-                      ? event.deltaY * 320
-                      : event.deltaY;
-
-            if (Math.abs(deltaY) < 0.01) return;
-
-            let node = event.target instanceof Element ? event.target : event.target?.parentElement;
-            while (node && node !== topDialog && topDialog.contains(node)) {
-                if (isScrollableY(node) && canScrollInDirection(node, deltaY)) {
-                    return;
-                }
-                node = node.parentElement;
-            }
-
-            event.preventDefault();
-            const primaryBody = findPrimaryScrollBody(topDialog);
-            if (primaryBody && !primaryBody.contains(event.target)) {
-                primaryBody.scrollTop += deltaY;
-            }
-        },
-        { passive: false },
-    );
 }
 
 /** Máscaras y restricciones en vivo para RFC, teléfono con LADA, correo, nombres, códigos y números. */

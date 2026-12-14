@@ -8,6 +8,7 @@ use App\Models\WorkOrder;
 use App\Support\Format;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class ExecutiveMetrics
 {
@@ -18,6 +19,18 @@ class ExecutiveMetrics
 
     /** @return array<string, mixed> */
     public function snapshot(?int $companyId = null, int $daysWindow = 30): array
+    {
+        if (app()->runningUnitTests()) {
+            return $this->computeSnapshot($companyId, $daysWindow);
+        }
+
+        $key = 'ssmf_exec_metrics_v1_'.($companyId ?? 'all').'_'.$daysWindow;
+
+        return Cache::remember($key, now()->addSeconds(20), fn (): array => $this->computeSnapshot($companyId, $daysWindow));
+    }
+
+    /** @return array<string, mixed> */
+    private function computeSnapshot(?int $companyId, int $daysWindow): array
     {
         $furnaceData = FurnaceSnapshot::collect();
         $attention = $this->overview->blocksAndCars($companyId);
@@ -53,28 +66,31 @@ class ExecutiveMetrics
      */
     private function kpis(?int $companyId, int $daysWindow, array $attention, array $weeklyMelts): array
     {
-        $pendingBase = $this->pendingOrdersJoinQuery($companyId);
-        $pendingKg = (float) (clone $pendingBase)
-            ->where('pedidos.tipo_pedido', 'fundicion')
-            ->sum('pedidos.peso_por_fundir_kg');
-        $pendingOrders = (clone $pendingBase)->count('pedidos.id');
-
-        $activeBase = $this->workOrdersJoinQuery($companyId)->where('ordenes_trabajo.estado', 'en_proceso');
-        $activeWorkOrders = (clone $activeBase)->count('ordenes_trabajo.id');
-        $activeKg = (float) (clone $activeBase)->sum('ordenes_trabajo.peso_kg');
-
-        $compliance = $this->complianceStats($companyId, $daysWindow);
-        $prodQuality = $this->overview->productionAndQualityStats($companyId, $daysWindow);
-
         $todayStr = today()->toDateString();
         $horizonStr = today()->addDays(7)->toDateString();
 
-        $atRiskCount = (clone $pendingBase)
-            ->whereDate('ordenes_compra.fecha_compromiso', '<=', $horizonStr)
-            ->count('pedidos.id');
-        $overdueCount = (clone $pendingBase)
-            ->whereDate('ordenes_compra.fecha_compromiso', '<', $todayStr)
-            ->count('pedidos.id');
+        $pendingRow = $this->pendingOrdersJoinQuery($companyId)
+            ->selectRaw("COALESCE(SUM(CASE WHEN pedidos.tipo_pedido = 'fundicion' THEN pedidos.peso_por_fundir_kg ELSE 0 END), 0) as pending_kg")
+            ->selectRaw('COUNT(pedidos.id) as pending_orders')
+            ->selectRaw('SUM(CASE WHEN ordenes_compra.fecha_compromiso IS NOT NULL AND DATE(ordenes_compra.fecha_compromiso) <= ? THEN 1 ELSE 0 END) as at_risk_count', [$horizonStr])
+            ->selectRaw('SUM(CASE WHEN ordenes_compra.fecha_compromiso IS NOT NULL AND DATE(ordenes_compra.fecha_compromiso) < ? THEN 1 ELSE 0 END) as overdue_count', [$todayStr])
+            ->first();
+
+        $pendingKg = (float) ($pendingRow->pending_kg ?? 0);
+        $pendingOrders = (int) ($pendingRow->pending_orders ?? 0);
+        $atRiskCount = (int) ($pendingRow->at_risk_count ?? 0);
+        $overdueCount = (int) ($pendingRow->overdue_count ?? 0);
+
+        $activeRow = $this->workOrdersJoinQuery($companyId)
+            ->where('ordenes_trabajo.estado', 'en_proceso')
+            ->selectRaw('COUNT(ordenes_trabajo.id) as active_work_orders, COALESCE(SUM(ordenes_trabajo.peso_kg), 0) as active_kg')
+            ->first();
+
+        $activeWorkOrders = (int) ($activeRow->active_work_orders ?? 0);
+        $activeKg = (float) ($activeRow->active_kg ?? 0);
+
+        $compliance = $this->complianceStats($companyId, $daysWindow);
+        $prodQuality = $this->overview->productionAndQualityStats($companyId, $daysWindow);
 
         return [
             'pending_kg' => $pendingKg,

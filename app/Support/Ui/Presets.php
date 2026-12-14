@@ -38,7 +38,7 @@ final class Presets
             'primary' => 'bg-linear-135 from-ember-600 to-fire-700 text-slate-50 font-semibold shadow-glow hover:from-ember-500 hover:to-fire-600 active:brightness-95',
             'secondary' => 'border border-ember-400/35 bg-ember-500/12 text-ember-400 font-semibold hover:bg-ember-500/20 hover:border-ember-400/55 active:brightness-95',
             'quick' => 'border border-ember-400/60 bg-ember-500/20 text-ember-400 font-semibold shadow-sm hover:border-ember-400 hover:bg-ember-500/30 hover:text-slate-50 active:brightness-95',
-            'ghost' => 'glass-1 text-slate-100 hover:bg-white/12 hover:border-white/20',
+            'ghost' => 'border border-white/12 bg-white/6 text-slate-100 hover:bg-white/12 hover:border-white/20',
             'danger' => 'border border-bad/30 bg-bad/15 text-bad hover:bg-bad/25',
             'sm' => 'px-3 text-sm',
             'md' => 'px-4 text-sm',

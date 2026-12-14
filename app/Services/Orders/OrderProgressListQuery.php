@@ -38,6 +38,7 @@ class OrderProgressListQuery
                 'product:id,codigo_interno,nombre',
                 'material:id,nombre',
                 'processStatus:id,codigo,nombre',
+                'checklistSteps',
                 'carRequests',
             ])
             ->orderByRaw('bloqueo_motivo IS NOT NULL DESC')
@@ -51,7 +52,9 @@ class OrderProgressListQuery
         $summariesByOrder = [];
         foreach ($orders->getCollection() as $order) {
             /** @var Order $order */
-            $steps = $this->checklist->ensureForOrder($order);
+            $steps = $order->checklistSteps->count() >= 13
+                ? $order->checklistSteps
+                : $this->checklist->ensureForOrder($order);
             $summary = $this->stageMap->build($order, $steps, $user);
             $summary['done_steps'] = $steps->whereIn('estado', ['completado', 'omitido'])->count();
             $summariesByOrder[$order->id] = $summary;
@@ -111,15 +114,22 @@ class OrderProgressListQuery
     /** @return array<string, int> */
     private function statusCounts(): array
     {
+        $row = Order::query()
+            ->selectRaw('COUNT(*) as total_all')
+            ->selectRaw('SUM(CASE WHEN cantidad_pendiente > 0 THEN 1 ELSE 0 END) as total_active')
+            ->selectRaw('SUM(CASE WHEN inicio_programacion IS NULL AND cantidad_pendiente > 0 THEN 1 ELSE 0 END) as total_unscheduled')
+            ->selectRaw('SUM(CASE WHEN cantidad_pendiente <= 0 THEN 1 ELSE 0 END) as total_completed')
+            ->first();
+
         return [
-            'all' => Order::query()->count(),
-            'active' => Order::query()->where('cantidad_pendiente', '>', 0)->count(),
+            'all' => (int) ($row->total_all ?? 0),
+            'active' => (int) ($row->total_active ?? 0),
             'blocked' => Order::query()->where(function (Builder $q): void {
                 $q->whereNotNull('bloqueo_motivo')
                     ->orWhereHas('carRequests', fn (Builder $c) => $c->where('estado', 'abierto'));
             })->count(),
-            'unscheduled' => Order::query()->whereNull('inicio_programacion')->where('cantidad_pendiente', '>', 0)->count(),
-            'completed' => Order::query()->where('cantidad_pendiente', '<=', 0)->count(),
+            'unscheduled' => (int) ($row->total_unscheduled ?? 0),
+            'completed' => (int) ($row->total_completed ?? 0),
         ];
     }
 }

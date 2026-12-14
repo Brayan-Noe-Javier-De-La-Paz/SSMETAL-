@@ -125,15 +125,19 @@ class CatalogController extends Controller
             if ($editing instanceof Client && $editing->exists) {
                 $editing->load(['fiscalCertificates.uploader:id,nombre']);
             }
+        } elseif ($catalog === 'productos') {
+            $orderedQuery->with('material:id,nombre');
+        } elseif ($catalog === 'purchases') {
+            $orderedQuery->with(['company:id,codigo,nombre', 'client:id,nombre']);
         }
 
         return view(
             'catalogs.index',
             compact('catalog', 'title', 'fields', 'editing', 'q') + [
                 'records' => $orderedQuery->paginate(30)->withQueryString(),
-                'empresas' => Company::all(),
-                'clientes' => Client::orderBy('nombre')->get(),
-                'materiales' => Material::orderBy('nombre')->get(),
+                'empresas' => $catalog === 'purchases' ? Company::query()->orderBy('codigo')->get(['id', 'codigo', 'nombre']) : collect(),
+                'clientes' => $catalog === 'purchases' ? Client::query()->orderBy('nombre')->get(['id', 'nombre']) : collect(),
+                'materiales' => $catalog === 'productos' ? Material::query()->orderBy('nombre')->get(['id', 'nombre']) : collect(),
                 'cfdiUseOptions' => Labels::options('cfdi_use'),
                 'contactTitleOptions' => Labels::options('contact_title'),
                 'fiscalAlerts' => $catalog === 'clientes' ? FiscalAlerts::summary() : ['expired_count' => 0, 'soon_count' => 0, 'total_count' => 0, 'items' => collect()],
@@ -170,6 +174,10 @@ class CatalogController extends Controller
 
         $data = $this->transformCatalogData($r, $catalog, $record, $data, $fiscalCertificateFile !== null, $id);
         $this->persistCatalogSave($r, $catalog, $record, $data, $fiscalCertificateFile);
+
+        if ($catalog === 'clientes') {
+            FiscalAlerts::forget();
+        }
 
         return redirect()->route('catalogs.index', $catalog)->with('success', 'Registro guardado.');
     }

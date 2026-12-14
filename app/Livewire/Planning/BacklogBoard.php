@@ -159,12 +159,18 @@ class BacklogBoard extends Component
 
         $built = $this->buildCompanyTables($query, $visibleCompanies);
 
+        $typeCounts = Order::query()
+            ->selectRaw('tipo_pedido, COUNT(*) as total')
+            ->whereIn('tipo_pedido', ['fundicion', 'modelo'])
+            ->groupBy('tipo_pedido')
+            ->pluck('total', 'tipo_pedido');
+
         return view('livewire.planning.backlog-board', [
             'companyTables' => $built['tables'],
             'attachmentsByOrder' => $this->loadAttachmentsByOrder($built['order_ids']),
             'kpis' => $kpis,
-            'castingCount' => Order::query()->where('tipo_pedido', 'fundicion')->count(),
-            'modelCount' => Order::query()->where('tipo_pedido', 'modelo')->count(),
+            'castingCount' => (int) ($typeCounts['fundicion'] ?? 0),
+            'modelCount' => (int) ($typeCounts['modelo'] ?? 0),
             'meltProgressByOrder' => $this->meltProgressForOrders($built['order_ids']),
             'companies' => $companiesAll->pluck('nombre', 'id')->all(),
             'materials' => Material::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
@@ -184,12 +190,20 @@ class BacklogBoard extends Component
      */
     private function backlogKpis(Builder $query): array
     {
+        $row = (clone $query)
+            ->selectRaw('COUNT(*) as total_count')
+            ->selectRaw('COALESCE(SUM(peso_por_fundir_kg), 0) as total_kg')
+            ->selectRaw('COALESCE(SUM(cantidad_pendiente), 0) as total_pieces')
+            ->selectRaw('SUM(CASE WHEN inicio_programacion IS NULL THEN 1 ELSE 0 END) as total_unassigned')
+            ->selectRaw('SUM(CASE WHEN modelo_recibido IS FALSE THEN 1 ELSE 0 END) as total_missing_models')
+            ->first();
+
         return [
-            'count' => (clone $query)->count(),
-            'pending_kg' => (float) (clone $query)->sum('peso_por_fundir_kg'),
-            'pending_pieces' => (int) (clone $query)->sum('cantidad_pendiente'),
-            'unassigned' => (clone $query)->whereNull('inicio_programacion')->count(),
-            'missing_models' => (clone $query)->where('modelo_recibido', false)->count(),
+            'count' => (int) ($row->total_count ?? 0),
+            'pending_kg' => (float) ($row->total_kg ?? 0),
+            'pending_pieces' => (int) ($row->total_pieces ?? 0),
+            'unassigned' => (int) ($row->total_unassigned ?? 0),
+            'missing_models' => (int) ($row->total_missing_models ?? 0),
         ];
     }
 
@@ -233,12 +247,16 @@ class BacklogBoard extends Component
                 $allOrderIds[] = $order->id;
             }
 
+            $totals = (clone $companyQuery)
+                ->selectRaw('COALESCE(SUM(peso_por_fundir_kg), 0) as total_kg, COALESCE(SUM(cantidad_pendiente), 0) as total_pieces')
+                ->first();
+
             $companyTables[] = [
                 'company' => $company,
                 'orders' => $paginator,
-                'count' => (clone $companyQuery)->count(),
-                'pending_kg' => (float) (clone $companyQuery)->sum('peso_por_fundir_kg'),
-                'pending_pieces' => (int) (clone $companyQuery)->sum('cantidad_pendiente'),
+                'count' => $paginator->total(),
+                'pending_kg' => (float) ($totals->total_kg ?? 0),
+                'pending_pieces' => (int) ($totals->total_pieces ?? 0),
             ];
         }
 
@@ -360,15 +378,21 @@ class BacklogBoard extends Component
         $limit = today()->addDays(7)->toDateString();
         $base = fn (): Builder => Order::query()->where('tipo_pedido', $this->backlogType);
 
+        $simple = $base()
+            ->selectRaw('COUNT(*) as total_all')
+            ->selectRaw('SUM(CASE WHEN inicio_programacion IS NULL THEN 1 ELSE 0 END) as total_unscheduled')
+            ->selectRaw('SUM(CASE WHEN modelo_recibido IS FALSE THEN 1 ELSE 0 END) as total_missing_model')
+            ->first();
+
         return [
-            'all' => $base()->count(),
+            'all' => (int) ($simple->total_all ?? 0),
             'ready_ot' => $base()
                 ->where('cantidad_pendiente', '>', 0)
                 ->where(fn (Builder $q) => $q->where('tipo_pedido', 'modelo')->orWhere('modelo_recibido', true))
                 ->whereDoesntHave('workOrders', fn (Builder $q) => $q->where('estado', 'en_proceso'))
                 ->count(),
-            'unscheduled' => $base()->whereNull('inicio_programacion')->count(),
-            'missing_model' => $base()->where('modelo_recibido', false)->count(),
+            'unscheduled' => (int) ($simple->total_unscheduled ?? 0),
+            'missing_model' => (int) ($simple->total_missing_model ?? 0),
             'urgent' => $base()
                 ->where('cantidad_pendiente', '>', 0)
                 ->whereHas('purchaseOrder', fn (Builder $q) => $q->whereDate('fecha_compromiso', '<=', $limit))

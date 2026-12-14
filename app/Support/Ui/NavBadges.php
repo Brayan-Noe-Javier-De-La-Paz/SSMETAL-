@@ -22,7 +22,7 @@ final class NavBadges
             return self::compute();
         }
 
-        return Cache::remember('ssmf_nav_badges_v2', now()->addSeconds(20), self::compute(...));
+        return Cache::remember('ssmf_nav_badges_v2', now()->addSeconds(30), self::compute(...));
     }
 
     /** @return array<string, int> */

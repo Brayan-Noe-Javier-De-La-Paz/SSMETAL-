@@ -203,8 +203,8 @@ class QualityCenter extends Component
         $like = trim($this->search) !== '' ? '%' . trim($this->search) . '%' : null;
 
         return view('livewire.quality.quality-center', [
-            'gate1Rows' => $this->buildGate1Rows($like, $checklist),
-            'workOrders' => $this->loadGate2WorkOrders($like),
+            'gate1Rows' => $this->tab === 'modelos' ? $this->buildGate1Rows($like, $checklist) : [],
+            'workOrders' => $this->tab === 'inspecciones' ? $this->loadGate2WorkOrders($like) : collect(),
             'canInspect' => $user->canInspect(),
         ]);
     }

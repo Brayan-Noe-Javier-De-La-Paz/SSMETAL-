@@ -47,8 +47,10 @@ DB::transaction(function () use ($otId, $piezasColadas): void {
 ```
 
 ## 3. Índices y consultas eficientes
-- Todo filtro combinado del Kanban, backlog o reportes debe estar respaldado por un índice compuesto (columna más selectiva / igualdad primero, rango/fecha al final).
-- Ejemplo típico: `index(['estado', 'franja', 'fecha_entrega_compromiso'])` y `index(['tipo', 'estado', 'created_at'])`.
+- Todo filtro combinado del Kanban, backlog, checklist o reportes debe estar respaldado por un índice compuesto (columna más selectiva / igualdad primero, rango/fecha al final).
+- Índices clave mantenidos: `checklist_procesos(numero, estado, pedido_id)`, `pedidos(pedido_padre_id, actualizado_en)`, `pedidos(cantidad_pendiente, inicio_programacion)`, `ordenes_compra(empresa_id, fecha_compromiso)` y `ordenes_trabajo(estado, terminado_en)`.
+- **Consolidar agregaciones:** múltiples `count()` / `sum()` sobre la misma tabla o filtro deben consolidarse en una sola consulta con `selectRaw('COUNT(*) ..., SUM(CASE WHEN ... THEN 1 ELSE 0 END) ...')` usando `IS TRUE`/`IS FALSE`. Reusar `$paginator->total()` en lugar de repetir `count()`.
+- **Cero N+1:** eager-load obligatorio con `with([...])` (incluyendo `checklistSteps` antes de evaluar `ensureForOrder`, y `material`/`company`/`client` en listados de catálogos). En controladores multi-catálogo, cargar solo los dropdowns que usa la pestaña activa.
 - Prohibido `SELECT *` en agregaciones o listados grandes; usar `select([...])`, `with([...])` con columnas explícitas y `withCount()`/`withSum()`.
 - Nunca ejecutar queries dentro de loops (`foreach`) ni dentro de accessors llamados en tablas.
 

@@ -7,11 +7,24 @@ use App\Models\Order;
 use App\Models\WorkOrder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class ProductionSummary
 {
     /** @return array<string, mixed> */
     public function snapshot(?int $companyId = null): array
+    {
+        if (app()->runningUnitTests()) {
+            return $this->computeSnapshot($companyId);
+        }
+
+        $key = 'ssmf_prod_summary_v1_'.($companyId ?? 'all');
+
+        return Cache::remember($key, now()->addSeconds(15), fn (): array => $this->computeSnapshot($companyId));
+    }
+
+    /** @return array<string, mixed> */
+    private function computeSnapshot(?int $companyId): array
     {
         $furnaceData = FurnaceSnapshot::collect();
         $todayMelts = $this->todayMelts();

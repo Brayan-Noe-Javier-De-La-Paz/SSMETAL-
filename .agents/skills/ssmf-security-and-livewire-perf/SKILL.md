@@ -45,11 +45,15 @@ public function cancelar(CancelarOtService $service): void
 
 | Área | Regla obligatoria |
 | :--- | :--- |
+| **Navegación SPA (`wire:navigate`)** | Usar `wire:navigate` en enlaces internos del sidebar y navegación principal para evitar recargas completas de página y mantener CSS/JS en memoria. |
 | **Polling en vivo (hornos / Kanban)** | Usar siempre `wire:poll.visible.15s` (o intervalo acordado). **Prohibido** `wire:poll` sin `.visible` o menor a `5s` salvo justificación medida. |
 | **Consultas y estado** | Usar `#[Computed]` para listas y catálogos; nunca guardar `Collection` de Eloquent en propiedades públicas. |
 | **Carga diferida** | Usar `#[Lazy]` en el drawer de ficha 360° de OT, gráficas del dashboard y modales pesados hasta que se abran. |
 | **Inputs de filtro** | Usar `wire:model.live.debounce.350ms` para búsqueda de texto y `.change` / sin `.live` en filtros combinados con botón "Aplicar". |
-| **Presupuesto de `backdrop-blur`** | Aplicar blur **solo** en capas estructurales fijas (sidebar, topbar, drawer, modal). **Prohibido** poner `backdrop-blur` dentro de `@foreach` (filas de tabla o 30+ tarjetas Kanban); usar superficie grafito semitransparente sin blur. |
+| **Presupuesto de `backdrop-blur`** | Aplicar blur **solo** en capas estructurales fijas (sidebar, topbar, drawer, modal). **Prohibido** poner `backdrop-blur` dentro de `@foreach` (filas de tabla, 30+ tarjetas Kanban o botones repetitivos como `btn.ghost`); usar superficie semitransparente sin blur (`bg-white/6 border-white/12`). |
+| **Scroll y observers JS** | **Prohibido** adjuntar listeners `wheel` con `{ passive: false }` globalmente cuando no hay un modal abierto, o `MutationObserver` sobre `document.body` que dispare `getComputedStyle` en cada mutación de hover/Livewire. |
+| **Caché de layout y tableros** | Todo View Composer global (`NavBadges`, `FiscalAlerts`) y snapshot de dashboard con polling (`ExecutiveMetrics`, `ProductionSummary`) debe usar `Cache::remember(...)` (15–60 s, omitido en `runningUnitTests()`) con invalidación al mutar. |
+| **Pestañas en Livewire** | En componentes con pestañas (`$tab`), consultar **solo** los datos de la pestaña activa; nunca cargar colecciones completas de pestañas ocultas. |
 | **Estabilidad DOM** | Todo elemento en `@foreach` lleva `wire:key="entidad-{{ $item->id }}"` único y estable (nunca `$loop->index`). |
 
 ## Anti-patrones prohibidos

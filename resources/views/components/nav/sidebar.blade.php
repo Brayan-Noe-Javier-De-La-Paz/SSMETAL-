@@ -256,7 +256,7 @@
     aria-label="Navegación principal móvil"
 >
     <div class="flex items-center justify-between gap-3 px-4 h-16 border-b border-white/10 shrink-0">
-        <a href="{{ route('backlog') }}" class="flex items-center gap-3 min-w-0" title="SS Metal Foundry / Steel Fused Solutions">
+        <a href="{{ route('backlog') }}" wire:navigate class="flex items-center gap-3 min-w-0" title="SS Metal Foundry / Steel Fused Solutions">
             <img src="{{ asset('Imagenes/Logo.png') }}" alt="SS Metal Foundry" class="h-8 w-auto object-contain shrink-0">
             <div class="min-w-0">
                 <div class="text-sm font-bold tracking-wide text-slate-50 whitespace-nowrap">SSMF <span class="text-fire-500">/</span> SFS</div>
@@ -286,6 +286,7 @@
                     @foreach ($section['items'] as $item)
                         <a
                             href="{{ $item['href'] }}"
+                            wire:navigate
                             x-on:click="mobileMenu = false"
                             class="flex items-center justify-between gap-2 px-3 min-h-11 floor:min-h-12 rounded-xl text-body font-medium transition-colors {{ $item['active'] ? 'bg-ember-500/15 text-ember-400 border border-ember-500/30' : 'text-slate-300 hover:text-slate-50 hover:bg-white/5 border border-transparent' }}"
                         >
@@ -314,7 +315,7 @@
         class="flex items-center gap-2 h-16 border-b border-white/10 shrink-0"
         :class="collapsed ? 'justify-center px-2' : 'justify-between px-4'"
     >
-        <a x-show="!collapsed" href="{{ route('backlog') }}" class="flex items-center gap-2.5 xl:gap-3 min-w-0" title="SS Metal Foundry / Steel Fused Solutions">
+        <a x-show="!collapsed" href="{{ route('backlog') }}" wire:navigate class="flex items-center gap-2.5 xl:gap-3 min-w-0" title="SS Metal Foundry / Steel Fused Solutions">
             <img src="{{ asset('Imagenes/Logo.png') }}" alt="SS Metal Foundry" class="h-7 xl:h-8 w-auto object-contain shrink-0">
             <div class="min-w-0">
                 <div class="text-sm font-bold tracking-wide text-slate-50 whitespace-nowrap">SSMF <span class="text-fire-500">/</span> SFS</div>
@@ -346,6 +347,7 @@
                     @foreach ($section['items'] as $item)
                         <a
                             href="{{ $item['href'] }}"
+                            wire:navigate
                             :title="collapsed ? '{{ $item['label'] }}' : ''"
                             class="flex items-center justify-between gap-2 px-3 min-h-11 floor:min-h-12 rounded-xl text-body font-medium transition-colors {{ $item['active'] ? 'bg-ember-500/15 text-ember-400 border border-ember-500/30' : 'text-slate-300 hover:text-slate-50 hover:bg-white/5 border border-transparent' }}"
                             :class="collapsed ? 'justify-center px-0' : ''"

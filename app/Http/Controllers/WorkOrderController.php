@@ -133,13 +133,17 @@ class WorkOrderController extends Controller
         if ($r->filled('tipo')) {
             $query->where('tipo', $r->tipo);
         }
-        $total = (clone $query)->count();
-        $eligible = (clone $query)->whereNotNull('terminado_a_tiempo')->count();
-        $onTime = (clone $query)->where('terminado_a_tiempo', true)->count();
+        $stats = (clone $query)
+            ->selectRaw('SUM(CASE WHEN terminado_a_tiempo IS NOT NULL THEN 1 ELSE 0 END) as eligible')
+            ->selectRaw('SUM(CASE WHEN terminado_a_tiempo IS TRUE THEN 1 ELSE 0 END) as on_time')
+            ->first();
+        $eligible = (int) ($stats->eligible ?? 0);
+        $onTime = (int) ($stats->on_time ?? 0);
+        $ots = $query->latest('terminado_en')->paginate(30)->withQueryString();
 
         return view('work-orders.completed', [
-            'ots' => $query->latest('terminado_en')->paginate(30)->withQueryString(),
-            'total' => $total,
+            'ots' => $ots,
+            'total' => $ots->total(),
             'rate' => $eligible ? round(($onTime * 100) / $eligible, 1) : null,
         ]);
     }
