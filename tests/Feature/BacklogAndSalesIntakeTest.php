@@ -209,7 +209,7 @@ class BacklogAndSalesIntakeTest extends TestCase
             ->assertSee('Ficha del producto')
             ->assertSee('Sin seleccionar')
             ->set('po_fecha_compra', '2026-12-09')
-            ->assertSee('Entrega recomendada (+3 semanas):')
+            ->assertSee('Entrega recomendada (3 semanas sin domingos):')
             ->assertSee('30/12/2026')
             ->set('po_fecha_compra', '')
             ->assertSet('tipo_pedido', '')

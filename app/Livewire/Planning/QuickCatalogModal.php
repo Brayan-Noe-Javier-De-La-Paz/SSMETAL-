@@ -33,8 +33,6 @@ class QuickCatalogModal extends Component
 
     public string $client_rfc = '';
 
-    public string $client_uso_cfdi = '';
-
     public string $client_correo_empresa = '';
 
     public string $client_fecha_constancia_fiscal = '';
@@ -286,7 +284,6 @@ class QuickCatalogModal extends Component
         return view('livewire.planning.quick-catalog-modal', [
             'materials' => $materialRecords->pluck('nombre', 'id')->all(),
             'materialOptions' => SearchableOptions::materials($materialRecords, true),
-            'cfdiUseOptions' => Labels::options('cfdi_use'),
             'contactTitleOptions' => Labels::options('contact_title'),
             'materialKindOptions' => Labels::options('material_kind'),
             'materialLoadFamilyOptions' => $loadGroupOptions,
@@ -322,7 +319,6 @@ class QuickCatalogModal extends Component
             'nombre' => $this->client_nombre,
             'razon_social' => $this->client_razon_social,
             'rfc' => $this->client_rfc,
-            'uso_cfdi' => $this->client_uso_cfdi,
             'correo_empresa' => $this->client_correo_empresa,
             'fecha_constancia_fiscal' => $this->client_fecha_constancia_fiscal,
             'correo' => $this->client_correo,
@@ -414,7 +410,7 @@ class QuickCatalogModal extends Component
     {
         $this->reset([
             'client_nombre', 'client_razon_social', 'client_rfc',
-            'client_uso_cfdi', 'client_correo_empresa', 'client_fecha_constancia_fiscal', 'client_constancia_archivo',
+            'client_correo_empresa', 'client_fecha_constancia_fiscal', 'client_constancia_archivo',
             'client_correo', 'client_telefono',
             'client_contacto_titulo', 'client_contacto_nombres', 'client_contacto_apellido_paterno', 'client_contacto_apellido_materno',
             'client_contacto_nombre', 'client_contacto_puesto',

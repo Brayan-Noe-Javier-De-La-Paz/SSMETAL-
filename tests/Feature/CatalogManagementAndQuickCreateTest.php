@@ -213,7 +213,7 @@ class CatalogManagementAndQuickCreateTest extends TestCase
             ->assertSet('client_telefono', '81 9988 7766')
             ->set('client_razon_social', 'Aceros del Golfo SA de CV')
             ->set('client_rfc', 'AGO010203XYZ')
-            ->set('client_uso_cfdi', 'G03')
+            ->assertDontSee('Uso de CFDI')
             ->set('client_contacto_nombre', 'Ing. Laura Méndez')
             ->set('client_contacto_puesto', 'Compras')
             ->set('client_ciudad_estado', 'Tampico, Tamaulipas')
@@ -224,7 +224,7 @@ class CatalogManagementAndQuickCreateTest extends TestCase
 
         $client = Client::where('nombre', 'Aceros del Golfo')->firstOrFail();
         $this->assertSame('Aceros del Golfo SA de CV', $client->razon_social);
-        $this->assertSame('G03', $client->uso_cfdi);
+        $this->assertSame('AGO010203XYZ', $client->rfc);
         $this->assertSame('Ing. Laura Méndez', $client->contacto_nombre);
         $this->assertSame('Parque Industrial Puerto Altamira Nave 3', $client->direccion_entrega);
         $modal->assertDispatched('quick-catalog-created', kind: 'client', id: $client->id);

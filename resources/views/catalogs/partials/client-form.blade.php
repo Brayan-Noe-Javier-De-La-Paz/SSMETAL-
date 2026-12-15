@@ -4,7 +4,6 @@
     $hasExtended = $editing->exists && (
         filled($editing->razon_social)
         || filled($editing->rfc)
-        || filled($editing->uso_cfdi)
         || filled($editing->correo_empresa)
         || filled($editing->fecha_constancia_fiscal)
         || $editing->fiscalCertificates->isNotEmpty()
@@ -97,29 +96,19 @@
                 help="12 caracteres para empresa o 13 para persona física (sin espacios)."
                 autocomplete="off"
             />
-            <x-ui.searchable-select
-                name="uso_cfdi"
-                label="Uso de CFDI"
-                :options="$cfdiUseOptions"
-                :value="$editing->uso_cfdi"
-                placeholder="Buscar clave (ej. G03) o concepto…"
-                empty-text="Sin usos de CFDI coincidentes."
-                help="Clave SAT para facturación (CFDI 4.0)."
+            <x-ui.field
+                name="correo_empresa"
+                label="Correo de la empresa"
+                type="email"
+                inputmode="email"
+                maxlength="255"
+                data-input-mask="email"
+                :value="$editing->correo_empresa"
+                placeholder="facturacion@empresa.com"
+                help="Correo corporativo o de facturación de la empresa."
+                autocomplete="off"
             />
         </div>
-
-        <x-ui.field
-            name="correo_empresa"
-            label="Correo de la empresa"
-            type="email"
-            inputmode="email"
-            maxlength="255"
-            data-input-mask="email"
-            :value="$editing->correo_empresa"
-            placeholder="facturacion@empresa.com"
-            help="Correo corporativo o de facturación de la empresa."
-            autocomplete="off"
-        />
 
         <div
             x-data="{

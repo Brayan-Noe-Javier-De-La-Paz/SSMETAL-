@@ -110,23 +110,23 @@
                             <div class="grid gap-4 sm:grid-cols-2">
                                 <x-ui.field
                                     name="product_codigo_interno"
-                                    label="Código interno"
+                                    label="Código interno del producto"
                                     maxlength="60"
                                     data-input-mask="code"
                                     wire:model.live.debounce.150ms="product_codigo_interno"
-                                    placeholder="Ej. SS-104"
-                                    help="Único en el sistema; no se puede repetir."
+                                    placeholder="Ej. B-104 o Q-210"
+                                    help="Identificador interno de pieza (inicia regularmente con B o Q). Único en el sistema y distinto de la OC Interna."
                                     autocomplete="off"
                                     required
                                 />
                                 <x-ui.field
                                     name="product_codigo_cliente"
-                                    label="Código del cliente (opcional)"
+                                    label="Código de pieza del cliente"
                                     maxlength="120"
                                     data-input-mask="code"
                                     wire:model.blur="product_codigo_cliente"
-                                    placeholder="Ej. PO-4410"
-                                    help="Puede repetirse si la pieza se fabrica en otro material."
+                                    placeholder="Ej. MOD-4410"
+                                    help="Código que el cliente asigna a su pieza o modelo (distinto del folio de su Orden de Compra)."
                                     autocomplete="off"
                                 />
                             </div>

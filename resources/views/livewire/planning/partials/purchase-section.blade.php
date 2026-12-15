@@ -10,7 +10,15 @@
     $suggestedCommitmentDate = null;
     if (trim((string) $po_fecha_compra) !== '') {
         try {
-            $suggestedCommitmentDate = CarbonImmutable::parse($po_fecha_compra)->addWeeks(3);
+            $cursor = CarbonImmutable::parse($po_fecha_compra);
+            $workDaysAdded = 0;
+            while ($workDaysAdded < 18) {
+                $cursor = $cursor->addDay();
+                if (! $cursor->isSunday()) {
+                    $workDaysAdded++;
+                }
+            }
+            $suggestedCommitmentDate = $cursor;
         } catch (\Throwable) {
             $suggestedCommitmentDate = null;
         }
@@ -83,8 +91,8 @@
                 maxlength="120"
                 data-input-mask="code"
                 wire:model.live.debounce.250ms="po_numero_interno"
-                placeholder="Ej. OCI-2026-100"
-                help="Obligatoria y única en todo el sistema; no se permiten duplicados."
+                placeholder="Ej. 10245"
+                help="Folio interno de compra (inicia regularmente con números). Único en el sistema y distinto del código de producto."
                 autocomplete="off"
                 required
             />
@@ -95,7 +103,7 @@
                 data-input-mask="code"
                 wire:model.live.debounce.250ms="po_numero_externo"
                 placeholder="Ej. PO-45009"
-                help="Opcional. Folio que envía el cliente; puede repetirse entre distintos clientes."
+                help="Folio del documento de compra enviado por el cliente. No confundir con el código de su pieza o modelo."
                 autocomplete="off"
             />
             <x-ui.field
@@ -117,7 +125,7 @@
                 />
                 <p class="{{ Presets::get('field.help') }} flex flex-wrap items-center gap-1.5">
                     @if ($suggestedCommitmentIso && $suggestedCommitmentDisplay)
-                        <span>Entrega recomendada (+3 semanas): <strong class="font-semibold text-ok num">{{ $suggestedCommitmentDisplay }}</strong></span>
+                        <span>Entrega recomendada (3 semanas sin domingos): <strong class="font-semibold text-ok num">{{ $suggestedCommitmentDisplay }}</strong></span>
                         @if ($po_fecha_compromiso !== $suggestedCommitmentIso)
                             <button
                                 type="button"
@@ -133,7 +141,7 @@
         </div>
         <p class="text-meta flex items-center gap-2">
             <x-ui.icon name="field.date" size="md" class="text-ember-400 shrink-0" />
-            <span>Orden de Compra Interna obligatoria y única en el sistema. La OC Externa del cliente es opcional y puede repetirse.</span>
+            <span>La OC Interna (numérica) y la OC Externa (documento del cliente) son independientes de los códigos del producto o modelo.</span>
         </p>
     @else
         <div class="grid gap-3 sm:grid-cols-2">

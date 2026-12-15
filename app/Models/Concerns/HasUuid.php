@@ -10,7 +10,9 @@ use Illuminate\Support\Str;
  * Asigna automáticamente un UUIDv7 ordenado por tiempo al crear y ofrece consultas indexadas por uuid.
  *
  * @mixin Model
- * @phpstan-require-extends Model
+ *
+ * @method static Builder<static> query()
+ * @method static void creating(\Closure $callback)
  */
 trait HasUuid
 {

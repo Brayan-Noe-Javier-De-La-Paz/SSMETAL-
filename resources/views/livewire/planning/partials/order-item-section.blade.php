@@ -27,8 +27,9 @@
                 wire-model="producto_id"
                 code-label="Interno"
                 secondary-code-label="Cliente"
-                placeholder="Buscar por nombre, código interno, de cliente o material…"
+                placeholder="Buscar por nombre, código interno (B/Q), código del cliente o material…"
                 empty-text="Sin productos coincidentes; puedes crearlo abajo con + Nuevo producto."
+                help="Código interno de pieza (inicia regularmente con B o Q) y código de modelo del cliente son independientes de las órdenes de compra."
                 required
             />
             <div class="flex justify-start pt-0.5">
@@ -203,7 +204,7 @@
                     <x-ui.icon name="phase.melting" size="md" />
                 </span>
                 <div class="min-w-0">
-                    <div class="text-label text-slate-300">Peso bruto est. (+38%)</div>
+                    <div class="text-label text-slate-300">Peso bruto est. c/ alimentación (+38%)</div>
                     <div class="text-xl sm:text-2xl font-bold text-slate-100 num">{{ \App\Support\Format::kg($grossEstimatedKg, 1) }}</div>
                     <div class="text-xs text-slate-300 num truncate">Alimentación: +{{ \App\Support\Format::kg($feedingAllowanceKg, 1) }}</div>
                 </div>

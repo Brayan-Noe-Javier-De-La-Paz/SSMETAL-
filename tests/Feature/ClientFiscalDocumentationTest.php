@@ -73,9 +73,9 @@ class ClientFiscalDocumentationTest extends TestCase
         Livewire::test(QuickCatalogModal::class)
             ->call('open', 'client')
             ->call('setClientMode', 'extenso')
+            ->assertDontSee('Uso de CFDI')
             ->set('client_nombre', 'Aceros del Norte SA')
             ->set('client_rfc', 'ADN010203XYZ')
-            ->set('client_uso_cfdi', 'G03')
             ->set('client_fecha_constancia_fiscal', $issueDate)
             ->set('client_constancia_archivo', $file)
             ->call('save')
@@ -84,7 +84,7 @@ class ClientFiscalDocumentationTest extends TestCase
 
         /** @var Client $client */
         $client = Client::query()->where('nombre', 'Aceros del Norte SA')->firstOrFail();
-        $this->assertSame('G03', $client->uso_cfdi);
+        $this->assertSame('ADN010203XYZ', $client->rfc);
         $this->assertSame($issueDate, $client->fecha_constancia_fiscal?->toDateString());
 
         /** @var Attachment|null $attachment */
