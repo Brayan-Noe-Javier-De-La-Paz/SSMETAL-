@@ -26,11 +26,18 @@
             </x-ui.alert>
         @enderror
 
+        @error('liberacion_ingenieria')
+            <x-ui.alert variant="bad" title="No se pudo registrar la 1ª liberación de Ingeniería" data-validation-alert>
+                {{ $message }}
+            </x-ui.alert>
+        @enderror
+
         <x-ui.card variant="flat">
             <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                 <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar hojas de proceso">
                     @foreach ([
                         'ready' => 'Listos para Hoja de Proceso',
+                        'model_release' => "1ª Liberación modelo ({$modelReleaseCount})",
                         'drawing' => "Levantamiento de dibujo ({$surveyCount})",
                         'waiting' => 'En espera de Calidad',
                         'done' => 'Aprobadas',

@@ -45,6 +45,13 @@ class OrderIntakeService
     ): Order {
         abort_unless($user->canManage(), 403);
 
+        if (! $user->canViewFinancials()) {
+            $payload['tipo_pago'] = null;
+            $payload['monto_total'] = null;
+            $payload['monto_anticipo'] = null;
+            $payload['fecha_proximo_pago'] = null;
+        }
+
         $poMode = (string) ($payload['modo_compra'] ?? (! empty($payload['orden_compra_id']) ? 'existente' : 'nueva'));
         $validated = $this->validator->validateOrderAndPurchase($payload, $poMode);
         $poData = $validated['po'];
@@ -103,6 +110,7 @@ class OrderIntakeService
                 'modelo_almacen_id' => null,
                 'flujo_entrada' => $flow,
                 'ruta_flujo' => $routeFlow,
+                'es_proyecto_nuevo' => (bool) ($data['es_proyecto_nuevo'] ?? false),
                 'tipo_pedido' => $kind,
                 'cantidad' => $qty,
                 'cantidad_pendiente' => $qty,

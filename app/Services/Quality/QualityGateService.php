@@ -30,6 +30,85 @@ class QualityGateService
     ) {}
 
     /**
+     * 1ª liberación de modelo por Ingeniería en proyectos nuevos o prototipos (previa a la confirmación de Calidad).
+     */
+    public function releaseModelByEngineering(int $orderId, User $user, ?string $notes = null): Order
+    {
+        abort_unless($user->canValidateEngineering(), 403);
+
+        $trimmedNotes = trim((string) $notes);
+
+        return DB::transaction(function () use ($orderId, $user, $trimmedNotes): Order {
+            $order = Order::query()->lockForUpdate()->findOrFail($orderId);
+            $steps = $this->checklist->ensureForOrder($order);
+            $step4 = $steps->firstWhere('numero', 4);
+
+            if (! $order->requiresDoubleModelRelease()) {
+                throw ValidationException::withMessages([
+                    'liberacion_ingenieria' => 'Las piezas repetitivas de línea no requieren liberación previa de Ingeniería; las libera directamente Calidad.',
+                ]);
+            }
+
+            if ($step4?->estado === 'completado' || $order->modelo_estado === 'liberado') {
+                throw ValidationException::withMessages([
+                    'liberacion_ingenieria' => 'Este modelo ya cuenta con liberación definitiva de Calidad.',
+                ]);
+            }
+
+            if ($order->hasEngineeringModelRelease()) {
+                throw ValidationException::withMessages([
+                    'liberacion_ingenieria' => 'Ingeniería ya registró la 1ª liberación de este modelo.',
+                ]);
+            }
+
+            if ($order->carRequests()->where('estado', 'abierto')->exists()) {
+                throw ValidationException::withMessages([
+                    'liberacion_ingenieria' => 'Existe una incidencia CAR/SCAR abierta pendiente de corrección en Flujo de modelos.',
+                ]);
+            }
+
+            if ($step4?->estado !== 'en_curso') {
+                throw ValidationException::withMessages([
+                    'liberacion_ingenieria' => 'El modelo aún no ha sido acreditado o fabricado para pasar a liberación.',
+                ]);
+            }
+
+            if (! $order->hasModelDrawing()) {
+                throw ValidationException::withMessages([
+                    'liberacion_ingenieria' => 'Adjunta primero el Dibujo de modelo (con contracción y sobrematerial) antes de registrar la 1ª liberación de Ingeniería.',
+                ]);
+            }
+
+            $note = $trimmedNotes !== '' ? $trimmedNotes : '1ª liberación técnica aprobada por Ingeniería';
+            $order->update([
+                'modelo_ingenieria_liberado_en' => now(),
+                'modelo_ingenieria_liberado_por' => $user->id,
+                'modelo_ingenieria_notas' => $note,
+            ]);
+
+            ProcessChecklistStep::query()
+                ->where('pedido_id', $order->id)
+                ->where('numero', 4)
+                ->update([
+                    'notas' => "1ª liberación Ingeniería ({$user->nombre}) · Pendiente confirmación de Calidad",
+                ]);
+
+            AuditLog::create([
+                'usuario_id' => $user->id,
+                'accion' => 'ingenieria.modelo_liberado',
+                'entidad' => 'pedidos',
+                'entidad_id' => $order->id,
+                'detalles' => [
+                    'codigo' => $order->codigo,
+                    'notas' => $note,
+                ],
+            ]);
+
+            return $order->refresh();
+        }, 3);
+    }
+
+    /**
      * Compuerta 1: liberación o rechazo del modelo. Si rechaza, genera un CAR o SCAR y regresa a Fabricación/Reparación (etapa 2).
      *
      * @param  array<string, bool>  $qualityChecks
@@ -98,6 +177,7 @@ class QualityGateService
 
             if ($approved) {
                 $this->guardSequentialModelRelease($order, $steps);
+                $this->guardDoubleReleaseRequirements($order);
                 $this->guardModelQualityChecks($qualityChecks);
                 $this->cars->closePendingForOrder($order, $user);
 
@@ -174,6 +254,9 @@ class QualityGateService
             $order->update([
                 'modelo_recibido' => false,
                 'modelo_estado' => 'en_fabricacion',
+                'modelo_ingenieria_liberado_en' => null,
+                'modelo_ingenieria_liberado_por' => null,
+                'modelo_ingenieria_notas' => null,
             ]);
 
             ProcessChecklistStep::query()
@@ -282,6 +365,25 @@ class QualityGateService
                     'quality_checks' => 'Debes confirmar todos los puntos de verificación técnica de Calidad antes de liberar el modelo.',
                 ]);
             }
+        }
+    }
+
+    private function guardDoubleReleaseRequirements(Order $order): void
+    {
+        if (! $order->requiresDoubleModelRelease()) {
+            return;
+        }
+
+        if (! $order->hasModelDrawing()) {
+            throw ValidationException::withMessages([
+                'notas' => 'Calidad requiere obligatoriamente el Dibujo de modelo (con contracción y sobrematerial) para liberar un proyecto nuevo o prototipo.',
+            ]);
+        }
+
+        if (! $order->hasEngineeringModelRelease()) {
+            throw ValidationException::withMessages([
+                'notas' => 'Este pedido es proyecto nuevo o prototipo: requiere primero la 1ª liberación de Ingeniería antes de la confirmación de Calidad.',
+            ]);
         }
     }
 

@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $modelo_almacen_id
  * @property string $flujo_entrada
  * @property string $ruta_flujo
+ * @property bool $es_proyecto_nuevo
  * @property int|null $pedido_padre_id
  * @property string $tipo_pedido
  * @property int $cantidad
@@ -35,6 +36,9 @@ use Illuminate\Support\Carbon;
  * @property string $modelo_estado
  * @property string|null $modelo_origen
  * @property DateTimeInterface|null $modelo_acreditado_en
+ * @property DateTimeInterface|null $modelo_ingenieria_liberado_en
+ * @property int|null $modelo_ingenieria_liberado_por
+ * @property string|null $modelo_ingenieria_notas
  * @property int|null $anio_programacion
  * @property int|null $semana_programacion
  * @property DateTimeInterface|null $inicio_programacion
@@ -160,6 +164,11 @@ class Order extends Model
         return $this->belongsTo(User::class, 'dibujo_acreditado_por');
     }
 
+    public function engineeringModelReleasedBy()
+    {
+        return $this->belongsTo(User::class, 'modelo_ingenieria_liberado_por');
+    }
+
     public function attachments()
     {
         return $this->hasMany(Attachment::class, 'entidad_id')
@@ -175,6 +184,29 @@ class Order extends Model
     public function hasAccreditedDrawing(): bool
     {
         return $this->dibujo_estado === 'acreditado';
+    }
+
+    public function requiresDoubleModelRelease(): bool
+    {
+        return (bool) $this->es_proyecto_nuevo;
+    }
+
+    public function hasEngineeringModelRelease(): bool
+    {
+        return $this->modelo_ingenieria_liberado_en !== null;
+    }
+
+    public function hasModelDrawing(): bool
+    {
+        if ($this->relationLoaded('attachments')) {
+            return $this->attachments->contains(static fn (Attachment $a): bool => $a->categoria === 'dibujo_modelo');
+        }
+
+        return Attachment::query()
+            ->where('entidad_tipo', self::class)
+            ->where('entidad_id', $this->id)
+            ->where('categoria', 'dibujo_modelo')
+            ->exists();
     }
 
     public function hasCompletedProcessSheet(): bool
@@ -208,8 +240,10 @@ class Order extends Model
             'excepcion_evidencia_en' => 'datetime',
             'dibujo_acreditado_en' => 'datetime',
             'modelo_acreditado_en' => 'datetime',
+            'modelo_ingenieria_liberado_en' => 'datetime',
             'hoja_proceso_generada_en' => 'datetime',
             'hoja_proceso_datos' => 'array',
+            'es_proyecto_nuevo' => 'boolean',
             'requiere_maquinado' => 'boolean',
             'maquinado_confirmado' => 'boolean',
             'modelo_recibido' => 'boolean',

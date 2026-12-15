@@ -10,6 +10,7 @@ use App\Services\Engineering\AttachmentService;
 use App\Services\Engineering\ProcessSheetService;
 use App\Services\Floor\ChecklistService;
 use App\Services\Models\ModelWorkflowService;
+use App\Services\Quality\QualityGateService;
 use App\Support\Labels;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
@@ -46,6 +47,9 @@ class TechnicalValidation extends Component
     /** @var array<int, string> */
     public array $notesByOrder = [];
 
+    /** @var array<int, string> */
+    public array $engReleaseNotesByOrder = [];
+
     /** @var array<int, array<string, string>> */
     public array $sheetByOrder = [];
 
@@ -54,19 +58,44 @@ class TechnicalValidation extends Component
     public function mount(): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        if (! in_array($this->statusFilter, ['ready', 'drawing', 'waiting', 'done', 'all'], true)) {
+        if (! in_array($this->statusFilter, ['ready', 'model_release', 'drawing', 'waiting', 'done', 'all'], true)) {
             $this->statusFilter = 'ready';
         }
     }
 
-    public function selectForUpload(int $orderId): void
+    public function selectForUpload(int $orderId, string $defaultCategory = 'plano'): void
     {
         abort_unless($this->currentUser()?->canValidateEngineering(), 403);
 
         $this->uploadOrderId = $this->uploadOrderId === $orderId ? null : $orderId;
         $this->reset(['archivo', 'archivoNotas']);
-        $this->categoria = 'plano';
+        $this->categoria = array_key_exists($defaultCategory, Labels::options('attachment_category'))
+            ? $defaultCategory
+            : 'plano';
         $this->resetErrorBag('archivo');
+    }
+
+    public function releaseEngineeringModel(int $orderId, QualityGateService $quality): void
+    {
+        $user = $this->currentUser();
+        abort_unless($user && $user->canValidateEngineering(), 403);
+        $this->resetErrorBag('liberacion_ingenieria');
+
+        try {
+            $quality->releaseModelByEngineering(
+                $orderId,
+                $user,
+                $this->engReleaseNotesByOrder[$orderId] ?? null,
+            );
+        } catch (ValidationException $e) {
+            $this->setErrorBag($e->validator->errors());
+
+            return;
+        }
+
+        unset($this->engReleaseNotesByOrder[$orderId]);
+        $this->dispatch('order-360-updated');
+        $this->dispatch('toast', type: 'success', message: '1ª liberación de modelo aprobada por Ingeniería. Turnado a confirmación de Calidad.');
     }
 
     public function uploadAttachment(AttachmentService $attachments): void
@@ -204,12 +233,14 @@ class TechnicalValidation extends Component
                 'product:id,nombre',
                 'material:id,nombre',
                 'warehouseModel:id,codigo_interno,zona,estante,repisa',
+                'engineeringModelReleasedBy:id,nombre',
                 'checklistSteps',
             ])
             ->whereNull('pedido_padre_id')
             ->where(function ($q): void {
                 $q->where('ruta_flujo', '!=', 'solo_modelo')
-                    ->orWhere('dibujo_estado', 'levantamiento_ingenieria');
+                    ->orWhere('dibujo_estado', 'levantamiento_ingenieria')
+                    ->orWhere('es_proyecto_nuevo', true);
             })
             ->when($like, function ($q) use ($like): void {
                 $q->where(function ($sub) use ($like): void {
@@ -235,6 +266,7 @@ class TechnicalValidation extends Component
                 ->groupBy('entidad_id');
 
         $rows = [];
+        $modelReleaseCount = 0;
         foreach ($orders as $order) {
             /** @var Order $order */
             $steps = $order->checklistSteps->count() >= 13
@@ -249,12 +281,23 @@ class TechnicalValidation extends Component
             $gateReleased = ($gateStep?->estado ?? 'pendiente') === 'completado';
             $sheetDone = ($sheetStep?->estado ?? 'pendiente') === 'completado';
             $needsSurvey = $order->dibujo_estado === 'levantamiento_ingenieria';
+            $needsEngRelease = $order->requiresDoubleModelRelease()
+                && ! $order->hasEngineeringModelRelease()
+                && ($gateStep?->estado ?? 'pendiente') === 'en_curso';
+
+            if ($needsEngRelease) {
+                $modelReleaseCount++;
+            }
 
             if ($this->statusFilter === 'drawing') {
                 if (! $needsSurvey) {
                     continue;
                 }
-            } elseif ($order->isModelOnlyRoute()) {
+            } elseif ($this->statusFilter === 'model_release') {
+                if (! $needsEngRelease) {
+                    continue;
+                }
+            } elseif ($order->isModelOnlyRoute() && $this->statusFilter !== 'all') {
                 continue;
             } elseif ($this->statusFilter === 'ready' && (! $gateReleased || $sheetDone)) {
                 continue;
@@ -274,19 +317,23 @@ class TechnicalValidation extends Component
                 'notas_proceso' => (string) ($stored['notas_proceso'] ?? ''),
             ];
 
+            $orderAttachments = $attachmentsByOrder[$order->id] ?? collect();
             $rows[] = [
                 'order' => $order,
                 'gateStep' => $gateStep,
                 'sheetStep' => $sheetStep,
                 'gateReleased' => $gateReleased,
                 'sheetDone' => $sheetDone,
-                'attachments' => $attachmentsByOrder[$order->id] ?? collect(),
+                'needsEngRelease' => $needsEngRelease,
+                'hasModelDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => $a->categoria === 'dibujo_modelo'),
+                'attachments' => $orderAttachments,
             ];
         }
 
         return view('livewire.engineering.technical-validation', [
             'rows' => $rows,
             'surveyCount' => $surveyCount,
+            'modelReleaseCount' => $modelReleaseCount,
             'categoryOptions' => Labels::options('attachment_category'),
             'canValidate' => $user->canValidateEngineering(),
         ]);

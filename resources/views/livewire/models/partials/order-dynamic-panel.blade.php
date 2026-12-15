@@ -101,7 +101,7 @@
             @include('livewire.models.partials.step-drawing')
         @elseif ($stage === 'modelo')
             @include('livewire.models.partials.step-model')
-        @elseif ($stage === 'calidad')
+        @elseif (in_array($stage, ['calidad', 'liberacion_ingenieria'], true))
             @include('livewire.models.partials.step-quality')
         @else
             @include('livewire.models.partials.step-process-gate')

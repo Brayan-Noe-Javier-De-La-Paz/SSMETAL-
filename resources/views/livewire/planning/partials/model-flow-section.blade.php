@@ -156,6 +156,34 @@
         @endif
 
         @if ($effectiveFlow !== '')
+            <div class="rounded-xl border border-white/10 bg-white/3 p-4 space-y-3">
+                <div class="text-label text-slate-200">Régimen de liberación del modelo</div>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <button
+                        type="button"
+                        wire:click="$set('es_proyecto_nuevo', false)"
+                        class="text-left rounded-xl border p-3.5 transition cursor-pointer {{ ! $es_proyecto_nuevo ? 'border-ember-500 bg-ember-500/15 shadow-glow' : 'border-white/10 bg-ink-950/50 hover:bg-white/5' }}"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-semibold text-sm text-slate-50">Pieza repetitiva de línea</span>
+                            <x-ui.badge variant="info">Solo Calidad</x-ui.badge>
+                        </div>
+                        <p class="text-meta mt-1">Pieza con antecedente: omite liberación de Ingeniería y pasa directo a Control de calidad.</p>
+                    </button>
+                    <button
+                        type="button"
+                        wire:click="$set('es_proyecto_nuevo', true)"
+                        class="text-left rounded-xl border p-3.5 transition cursor-pointer {{ $es_proyecto_nuevo ? 'border-ember-500 bg-ember-500/15 shadow-glow' : 'border-white/10 bg-ink-950/50 hover:bg-white/5' }}"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-semibold text-sm text-slate-50">Proyecto nuevo o prototipo</span>
+                            <x-ui.badge variant="ember">Doble liberación</x-ui.badge>
+                        </div>
+                        <p class="text-meta mt-1">Exige Dibujo de modelo (contracción y sobrematerial): 1º libera Ingeniería y 2º confirma Calidad.</p>
+                    </button>
+                </div>
+            </div>
+
             <div class="rounded-xl border border-info/30 bg-info/10 p-3.5 text-xs text-slate-200 flex items-start gap-2.5">
                 <x-ui.icon name="state.info" size="md" class="text-info shrink-0 mt-0.5" />
                 <span>

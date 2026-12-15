@@ -351,6 +351,9 @@ class ModelWorkflowService
         $isReleased = $step4 === 'completado' || $order->modelo_estado === 'liberado' || $order->modelo_recibido;
         $hasProcessSheet = $order->hoja_proceso_generada_en !== null || $step5 === 'completado';
         $isQualityPending = $step4 === 'en_curso' || $order->modelo_estado === 'acreditado';
+        $needsEngineeringFirstRelease = $isQualityPending
+            && $order->requiresDoubleModelRelease()
+            && ! $order->hasEngineeringModelRelease();
 
         $currentStage = match (true) {
             $needsDrawing && ! $hasDrawing && $order->dibujo_estado === 'levantamiento_ingenieria' => 'levantamiento_ingenieria',
@@ -359,6 +362,7 @@ class ModelWorkflowService
             $isReleased && $order->isModelOnlyRoute() => 'cerrado',
             $isReleased && $hasProcessSheet => 'listo_planeacion',
             $isReleased => 'hoja_proceso',
+            $needsEngineeringFirstRelease => 'liberacion_ingenieria',
             $isQualityPending => 'calidad',
             default => 'modelo',
         };
@@ -371,6 +375,7 @@ class ModelWorkflowService
                 : ($needsDrawing
                     ? ['Fabricación de modelo', 'ember', 'Completar fabricación de modelo']
                     : ['Falta foto de modelo', 'warn', 'Subir foto de acreditación del modelo']),
+            'liberacion_ingenieria' => ['1ª Liberación Ingeniería', 'ember', 'Ingeniería debe adjuntar dibujo de modelo y liberar antes de Calidad'],
             'calidad' => ['Liberación de modelo', 'info', 'Calidad debe liberar o rechazar el modelo'],
             'hoja_proceso' => ['Puerta: Hoja de Proceso', 'ok', 'Listo para Hoja de Proceso en Ingeniería'],
             'listo_planeacion' => ['Listo para Planeación', 'ok', 'Hoja de Proceso aprobada'],

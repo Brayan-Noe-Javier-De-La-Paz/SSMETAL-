@@ -63,6 +63,9 @@
                             <x-ui.badge :variant="$order->flujo_entrada === 'con_modelo' ? 'info' : 'warn'">
                                 {{ $order->flujo_entrada === 'con_modelo' ? 'Acreditación visual' : 'Modelo fabricado' }}
                             </x-ui.badge>
+                            @if ($order->requiresDoubleModelRelease())
+                                <x-ui.badge variant="ember">Proyecto nuevo · Doble liberación</x-ui.badge>
+                            @endif
                             @if ($order->isModelOnlyRoute())
                                 <x-ui.badge variant="warn">Ruta corta · Solo Modelo</x-ui.badge>
                             @endif
@@ -141,7 +144,32 @@
 
                     @php
                         $isReadyForQuality = $step?->estado === 'en_curso' && $openCar === null;
+                        $hasModelDrawing = $attachments->contains(static fn ($a): bool => $a->categoria === 'dibujo_modelo');
+                        $doubleReleaseBlocked = $order->requiresDoubleModelRelease()
+                            && (! $order->hasEngineeringModelRelease() || ! $hasModelDrawing);
                     @endphp
+                    @if ($order->requiresDoubleModelRelease())
+                        <div class="rounded-xl border {{ $doubleReleaseBlocked ? 'border-warn/40 bg-warn/10 text-warn' : 'border-ok/35 bg-ok/10 text-slate-100' }} px-3 py-2 text-xs space-y-1">
+                            @if (! $hasModelDrawing)
+                                <div><strong>Falta Dibujo de modelo:</strong> Calidad requiere el plano de modelo con contracción y sobrematerial para inspeccionar.</div>
+                            @endif
+                            @if (! $order->hasEngineeringModelRelease())
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span><strong>Pendiente 1ª liberación de Ingeniería</strong> (proyecto nuevo o prototipo).</span>
+                                    <a href="{{ route('engineering.index', ['estado' => 'model_release', 'q' => $order->codigo]) }}" class="font-semibold underline text-ember-400">Ir a Ingeniería</a>
+                                </div>
+                            @else
+                                <div>
+                                    <strong class="text-ok">1ª Liberación Ingeniería aprobada</strong>
+                                    por {{ $order->engineeringModelReleasedBy?->nombre ?? 'Ingeniería' }}
+                                    ({{ Format::dateTime($order->modelo_ingenieria_liberado_en) }})
+                                    @if ($order->modelo_ingenieria_notas)
+                                        · {{ $order->modelo_ingenieria_notas }}
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
+                    @endif
                     @if ($canInspect && $isReadyForQuality)
                         @php
                             $trimmedNotes = trim((string) ($notesByOrder[$order->id] ?? ''));
@@ -219,7 +247,7 @@
                                     <x-ui.btn size="sm" variant="danger" icon="state.car" wire:click="releaseModel({{ $order->id }}, false)" :disabled="! $canRejectCar">
                                         No liberar · Generar {{ $selectedCarType }}
                                     </x-ui.btn>
-                                    <x-ui.btn size="sm" variant="secondary" icon="state.approved" wire:click="releaseModel({{ $order->id }}, true)" :disabled="! $allChecksConfirmed">
+                                    <x-ui.btn size="sm" variant="secondary" icon="state.approved" wire:click="releaseModel({{ $order->id }}, true)" :disabled="! $allChecksConfirmed || $doubleReleaseBlocked">
                                         {{ $order->isModelOnlyRoute() ? 'Liberar y finalizar pedido' : 'Liberar → Hoja de proceso' }}
                                     </x-ui.btn>
                                 </div>

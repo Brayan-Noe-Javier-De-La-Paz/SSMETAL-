@@ -218,6 +218,7 @@ class QualityCenter extends Component
                 'purchaseOrder.client:id,nombre',
                 'product:id,nombre',
                 'warehouseModel:id,codigo_interno,zona,estante,repisa',
+                'engineeringModelReleasedBy:id,nombre',
                 'checklistSteps',
                 'carRequests.creator:id,nombre',
                 'carRequests.handler:id,nombre',

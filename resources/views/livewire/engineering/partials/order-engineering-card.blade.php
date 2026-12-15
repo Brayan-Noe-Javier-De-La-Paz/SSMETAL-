@@ -9,6 +9,8 @@
     $sheetStep = $row['sheetStep'];
     $gateReleased = $row['gateReleased'];
     $sheetDone = $row['sheetDone'];
+    $needsEngRelease = $row['needsEngRelease'] ?? false;
+    $hasModelDrawing = $row['hasModelDrawing'] ?? false;
     $attachments = $row['attachments'];
     $isUploadingHere = $uploadOrderId === $order->id;
 @endphp
@@ -31,9 +33,14 @@
             </div>
         </div>
 
-        <x-ui.badge :variant="$order->flujo_entrada === 'con_modelo' ? 'info' : 'warn'">
-            {{ Labels::get('entry_flow', $order->flujo_entrada) }}
-        </x-ui.badge>
+        <div class="flex flex-col items-end gap-1 shrink-0">
+            <x-ui.badge :variant="$order->flujo_entrada === 'con_modelo' ? 'info' : 'warn'">
+                {{ Labels::get('entry_flow', $order->flujo_entrada) }}
+            </x-ui.badge>
+            @if ($order->requiresDoubleModelRelease())
+                <x-ui.badge variant="ember">Proyecto nuevo · Doble liberación</x-ui.badge>
+            @endif
+        </div>
     </div>
 
     {{-- Estado de liberación de Calidad y Hoja de Proceso --}}
@@ -63,6 +70,41 @@
                         </x-ui.btn>
                     </div>
                 </div>
+            @endif
+        </div>
+    @elseif ($needsEngRelease)
+        <div class="rounded-xl border border-ember-500/45 bg-ember-500/10 p-3 text-xs space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-semibold text-ember-400">1ª Liberación de modelo requerida (Proyecto nuevo / prototipo)</span>
+                <x-ui.badge :variant="$hasModelDrawing ? 'ok' : 'warn'">
+                    {{ $hasModelDrawing ? 'Dibujo de modelo adjunto' : 'Falta Dibujo de modelo' }}
+                </x-ui.badge>
+            </div>
+            <p class="text-slate-200">
+                Adjunta obligatoriamente el <strong>Dibujo de modelo</strong> (con contracción y sobrematerial) y registra la 1ª liberación de Ingeniería para habilitar la confirmación de Calidad.
+            </p>
+            @if ($canValidate)
+                @if (! $hasModelDrawing)
+                    <div class="flex justify-end">
+                        <x-ui.btn size="sm" variant="secondary" icon="action.upload_file" wire:click="selectForUpload({{ $order->id }}, 'dibujo_modelo')">
+                            Subir Dibujo de modelo
+                        </x-ui.btn>
+                    </div>
+                @else
+                    <div class="space-y-2 pt-1">
+                        <input
+                            type="text"
+                            wire:model.blur="engReleaseNotesByOrder.{{ $order->id }}"
+                            placeholder="Observaciones de liberación de Ingeniería (contracción, sobrematerial)…"
+                            class="{{ Presets::cls('field.control') }} text-sm"
+                        />
+                        <div class="flex justify-end">
+                            <x-ui.btn size="sm" variant="primary" icon="state.approved" wire:click="releaseEngineeringModel({{ $order->id }})" wire:loading.attr="disabled">
+                                Aprobar 1ª liberación Ingeniería → Calidad
+                            </x-ui.btn>
+                        </div>
+                    </div>
+                @endif
             @endif
         </div>
     @elseif (! $gateReleased)

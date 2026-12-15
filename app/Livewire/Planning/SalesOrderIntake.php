@@ -3,20 +3,15 @@
 namespace App\Livewire\Planning;
 
 use App\Models\CastingLevel;
-use App\Models\Client;
-use App\Models\Company;
 use App\Models\Material;
 use App\Models\Product;
-use App\Models\PurchaseOrder;
 use App\Models\User;
 use App\Services\Engineering\AttachmentService;
 use App\Services\Planning\OrderIntakeService;
 use App\Services\Planning\OrderIntakeValidator;
-use App\Support\Labels;
-use App\Support\Ui\SearchableOptions;
+use App\Services\Planning\SalesIntakeViewQuery;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -54,6 +49,8 @@ class SalesOrderIntake extends Component
 
     // 3. Requisitos del modelo ('sin_modelo' | 'con_modelo')
     public string $flujo_entrada = '';
+
+    public bool $es_proyecto_nuevo = false;
 
     /** @var UploadedFile|null */
     public mixed $evidencia_archivo = null;
@@ -164,7 +161,7 @@ class SalesOrderIntake extends Component
         } elseif ($value === 'sin_anticipo') {
             $this->monto_anticipo = '';
         } elseif (str_starts_with($value, 'credito_')) {
-            $this->fecha_proximo_pago = $this->suggestCreditDueDate($value);
+            $this->fecha_proximo_pago = app(OrderIntakeValidator::class)->suggestCreditDueDate($value, $this->po_fecha_compra);
         }
 
         $this->resetErrorBag(['tipo_pago', 'monto_total', 'monto_anticipo', 'fecha_proximo_pago']);
@@ -173,7 +170,7 @@ class SalesOrderIntake extends Component
     public function updatedPoFechaCompra(): void
     {
         if (str_starts_with($this->tipo_pago, 'credito_')) {
-            $this->fecha_proximo_pago = $this->suggestCreditDueDate($this->tipo_pago);
+            $this->fecha_proximo_pago = app(OrderIntakeValidator::class)->suggestCreditDueDate($this->tipo_pago, $this->po_fecha_compra);
         }
     }
 
@@ -269,6 +266,7 @@ class SalesOrderIntake extends Component
                 'material_id' => $this->material_id,
                 'nivel_fundicion_id' => is_numeric($this->nivel_fundicion_id) ? (int) $this->nivel_fundicion_id : null,
                 'flujo_entrada' => $this->tipo_pedido === 'modelo' ? 'sin_modelo' : $this->flujo_entrada,
+                'es_proyecto_nuevo' => $this->es_proyecto_nuevo,
                 'tipo_pedido' => $this->tipo_pedido,
                 'cantidad' => $this->cantidad !== '' ? (int) $this->cantidad : null,
                 'peso_unitario_kg' => $this->peso_unitario_kg !== '' ? $this->peso_unitario_kg : null,
@@ -305,7 +303,7 @@ class SalesOrderIntake extends Component
         }
 
         $this->reset([
-            'tipo_pedido', 'flujo_entrada', 'evidencia_archivo', 'dibujo_cliente_archivo',
+            'tipo_pedido', 'flujo_entrada', 'es_proyecto_nuevo', 'evidencia_archivo', 'dibujo_cliente_archivo',
             'medidas_bosquejo', 'acreditacion_visual_notas',
             'cantidad', 'producto_id', 'material_id', 'nivel_fundicion_id', 'peso_unitario_kg',
             'observaciones', 'cotizacion_modelo',
@@ -318,84 +316,16 @@ class SalesOrderIntake extends Component
         $this->dispatch('toast', type: 'success', message: "Pedido {$order->codigo} creado con PDF de OC Interna.");
     }
 
-    public function render(): View
+    public function render(SalesIntakeViewQuery $query): View
     {
-        abort_unless($this->currentUser()?->canManage(), 403);
+        $user = $this->currentUser();
+        abort_unless($user && $user->canManage(), 403);
 
-        $purchaseContext = $this->purchaseContext();
-        /** @var EloquentCollection<int, Product> $productRecords */
-        $productRecords = Product::query()
-            ->with('material:id,nombre')
-            ->orderBy('nombre')
-            ->get(['id', 'codigo_interno', 'codigo_cliente', 'nombre', 'material_id']);
-        /** @var EloquentCollection<int, Client> $clientRecords */
-        $clientRecords = Client::query()
-            ->orderBy('nombre')
-            ->get(['id', 'nombre', 'razon_social', 'rfc', 'uso_cfdi', 'ciudad_estado', 'fecha_constancia_fiscal']);
-
-        $selectedProduct = is_numeric($this->producto_id)
-            ? $productRecords->firstWhere('id', (int) $this->producto_id)
-            : null;
-        $selectedClientId = $purchaseContext['selectedClientId'];
-        $selectedClient = $selectedClientId !== null
-            ? $clientRecords->firstWhere('id', $selectedClientId)
-            : null;
-        $selectedLevel = is_numeric($this->nivel_fundicion_id)
-            ? CastingLevel::query()->find((int) $this->nivel_fundicion_id)
-            : null;
-        $missingFields = app(OrderIntakeValidator::class)->missingRequiredFields($this->intakeValidationState());
-
-        return view('livewire.planning.sales-order-intake', [
-            'companies' => Company::query()->orderBy('codigo')->pluck('nombre', 'id')->all(),
-            'clients' => $clientRecords->pluck('nombre', 'id')->all(),
-            'clientOptions' => SearchableOptions::clients($clientRecords),
-            'selectedClient' => $selectedClient,
-            'purchases' => $purchaseContext['options'],
-            'purchaseSearchOptions' => $purchaseContext['searchOptions'],
-            'products' => $productRecords->pluck('nombre', 'id')->all(),
-            'productOptions' => SearchableOptions::products($productRecords),
-            'selectedProduct' => $selectedProduct,
-            'levels' => CastingLevel::dropdownOptions(),
-            'selectedLevel' => $selectedLevel,
-            'totalLevelCharacteristics' => count(CastingLevel::availableCharacteristics()),
-            'paymentTermsOptions' => Labels::options('payment_terms'),
-            'missingFields' => $missingFields,
-            'canSubmit' => $missingFields === [],
-        ]);
-    }
-
-    /**
-     * @return array{options: array<int, string>, searchOptions: array<int, array<string, string>>, selectedClientId: int|null}
-     */
-    private function purchaseContext(): array
-    {
-        /** @var EloquentCollection<int, PurchaseOrder> $purchases */
-        $purchases = PurchaseOrder::query()
-            ->with(['company:id,codigo', 'client:id,nombre'])
-            ->whereNotNull('numero_interno')
-            ->where('numero_interno', '!=', '')
-            ->orderByDesc('id')
-            ->limit(60)
-            ->get();
-
-        $options = [];
-        foreach ($purchases as $po) {
-            $ext = $po->numero_externo ? " (Ext: {$po->numero_externo})" : '';
-            $options[$po->id] = ($po->company?->codigo ?? '')." · {$po->numero_interno}{$ext} — ".($po->client?->nombre ?? '');
-        }
-
-        $selectedClientId = null;
-        if ($this->poMode === 'nueva' && is_numeric($this->po_cliente_id)) {
-            $selectedClientId = (int) $this->po_cliente_id;
-        } elseif ($this->poMode === 'existente' && is_numeric($this->orden_compra_id)) {
-            $selectedClientId = $purchases->firstWhere('id', (int) $this->orden_compra_id)?->cliente_id;
-        }
-
-        return [
-            'options' => $options,
-            'searchOptions' => SearchableOptions::purchaseOrders($purchases),
-            'selectedClientId' => $selectedClientId,
-        ];
+        return view('livewire.planning.sales-order-intake', $query->build(
+            $user,
+            $this->intakeValidationState(),
+            $this->nivel_fundicion_id,
+        ));
     }
 
     /** @return array<string, mixed> */
@@ -422,28 +352,6 @@ class SalesOrderIntake extends Component
             'monto_anticipo' => $this->monto_anticipo,
             'fecha_proximo_pago' => $this->fecha_proximo_pago,
         ];
-    }
-
-    private function suggestCreditDueDate(string $paymentType): string
-    {
-        $days = match ($paymentType) {
-            'credito_15' => 15,
-            'credito_30' => 30,
-            'credito_45' => 45,
-            'credito_60' => 60,
-            default => 0,
-        };
-
-        $base = today();
-        if ($this->po_fecha_compra !== '') {
-            try {
-                $base = CarbonImmutable::parse($this->po_fecha_compra);
-            } catch (\Throwable) {
-                $base = today();
-            }
-        }
-
-        return $base->addDays($days)->toDateString();
     }
 
     private function defaultCastingLevelId(): string

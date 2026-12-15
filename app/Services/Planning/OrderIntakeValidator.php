@@ -69,6 +69,7 @@ class OrderIntakeValidator
             'material_id' => ['required', 'integer', 'exists:materiales,id'],
             'nivel_fundicion_id' => ['nullable', 'integer', 'exists:niveles_fundicion,id'],
             'flujo_entrada' => ['required', Rule::in(['con_modelo', 'sin_modelo'])],
+            'es_proyecto_nuevo' => ['nullable', 'boolean'],
             'tipo_pedido' => ['required', Rule::in(['fundicion', 'modelo'])],
             'cantidad' => ['required', 'integer', 'min:1', 'max:1000000'],
             'peso_unitario_kg' => $kind === 'modelo'
@@ -78,8 +79,10 @@ class OrderIntakeValidator
                 ? ['required', 'boolean']
                 : ['nullable', 'boolean'],
             'observaciones' => ['nullable', 'string', 'max:5000'],
-            'tipo_pago' => ['required', 'string', Rule::in(array_keys(Labels::options('payment_terms')))],
-            'monto_total' => ['required', 'numeric', 'min:0.01', 'max:999999999.99'],
+            'tipo_pago' => ['nullable', 'string', Rule::in(array_keys(Labels::options('payment_terms')))],
+            'monto_total' => $paymentType !== null
+                ? ['required', 'numeric', 'min:0.01', 'max:999999999.99']
+                : ['nullable', 'numeric', 'min:0.01', 'max:999999999.99'],
             'monto_anticipo' => match (true) {
                 $paymentType === 'anticipo' => ['required', 'numeric', 'min:0.01', 'lte:monto_total'],
                 $isCreditPayment => ['nullable', 'numeric', 'min:0', 'lte:monto_total'],
@@ -197,6 +200,28 @@ class OrderIntakeValidator
         return $trimmed !== '' ? $trimmed : null;
     }
 
+    public function suggestCreditDueDate(string $paymentType, ?string $purchaseDate = null): string
+    {
+        $days = match ($paymentType) {
+            'credito_15' => 15,
+            'credito_30' => 30,
+            'credito_45' => 45,
+            'credito_60' => 60,
+            default => 0,
+        };
+
+        $base = \Carbon\CarbonImmutable::today();
+        if ($purchaseDate !== null && trim($purchaseDate) !== '') {
+            try {
+                $base = \Carbon\CarbonImmutable::parse($purchaseDate);
+            } catch (\Throwable) {
+                $base = \Carbon\CarbonImmutable::today();
+            }
+        }
+
+        return $base->addDays($days)->toDateString();
+    }
+
     /**
      * Lista legible de requisitos obligatorios faltantes para habilitar el botón de alta.
      *
@@ -284,9 +309,7 @@ class OrderIntakeValidator
         }
 
         $paymentType = $this->nullableTrim(is_string($state['tipo_pago'] ?? null) ? $state['tipo_pago'] : null);
-        if ($paymentType === null) {
-            $missing[] = 'Modalidad de pago';
-        } else {
+        if ($paymentType !== null) {
             $totalAmount = $state['monto_total'] ?? null;
             $depositAmount = $state['monto_anticipo'] ?? null;
             $nextDate = $this->nullableTrim(is_string($state['fecha_proximo_pago'] ?? null) ? $state['fecha_proximo_pago'] : null);
