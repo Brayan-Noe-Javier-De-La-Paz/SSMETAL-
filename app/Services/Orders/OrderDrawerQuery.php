@@ -33,6 +33,15 @@ class OrderDrawerQuery
     public function build(int $orderId, array $loadedTabs, User $user): array
     {
         $order = $this->loadOrder($orderId);
+        if (! $user->canViewFinancials()) {
+            $order->setRawAttributes(array_merge($order->getAttributes(), [
+                'tipo_pago' => null,
+                'monto_total' => null,
+                'monto_anticipo' => null,
+                'saldo_pendiente' => null,
+                'fecha_proximo_pago' => null,
+            ]), true);
+        }
         $steps = $this->checklist->ensureForOrder($order);
         $ots = $this->loadOts($order, $loadedTabs);
 
@@ -182,6 +191,7 @@ class OrderDrawerQuery
         return [
             'canToggleBlock' => $this->blocks->canToggleBlock($user),
             'canManage' => $user->canManage(),
+            'canViewFinancials' => $user->canViewFinancials(),
             'canOperate' => $user->canOperate(),
             'canDecideMachining' => $user->canOperate() || $user->canMachine() || $user->canManage(),
         ];

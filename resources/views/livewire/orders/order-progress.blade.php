@@ -42,6 +42,9 @@
         <x-ui.btn variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.checklist', $order)">
             PDF Checklist
         </x-ui.btn>
+        <x-ui.btn variant="secondary" icon="action.download_pdf" :href="route('exports.pdf.dossier', $order)" target="_blank">
+            Expediente PDF
+        </x-ui.btn>
         @if ($canManage)
             <x-ui.btn variant="secondary" icon="action.edit" :href="route('orders.edit', $order)">
                 Edición completa

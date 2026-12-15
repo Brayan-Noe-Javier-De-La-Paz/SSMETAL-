@@ -158,13 +158,24 @@ class OrderProgress extends Component
             return;
         }
 
-        if ($action['type'] === 'release_model_g1') {
-            $quality->releaseModel($order->id, true, $user, 'Modelo liberado desde Progreso del pedido');
-        } elseif ($action['type'] === 'complete_shipping') {
-            $warehouse->completeShipping($order->id, $user);
-        } elseif ($action['type'] === 'complete_step' && $action['step_number'] !== null) {
-            $num = (int) $action['step_number'];
-            $checklist->updateStep($order->id, $num, 'completado', $user, $this->notesByStep[$num] ?? null);
+        try {
+            if ($action['type'] === 'release_model_g1') {
+                $step4 = $steps->firstWhere('numero', 4);
+                if ($step4 && $step4->estado === 'pendiente') {
+                    $checklist->updateStep($order->id, 4, 'en_curso', $user, 'Turnado a Calidad desde Progreso');
+                }
+                $defaultChecks = array_fill_keys(array_keys(QualityGateService::REQUIRED_MODEL_CHECKS), true);
+                $quality->releaseModel($order->id, true, $user, 'Modelo liberado desde Progreso del pedido', null, 'CAR', 'fabricacion_interna', null, $defaultChecks);
+            } elseif ($action['type'] === 'complete_shipping') {
+                $warehouse->completeShipping($order->id, $user);
+            } elseif ($action['type'] === 'complete_step' && $action['step_number'] !== null) {
+                $num = (int) $action['step_number'];
+                $checklist->updateStep($order->id, $num, 'completado', $user, $this->notesByStep[$num] ?? null);
+            }
+        } catch (ValidationException $e) {
+            $this->dispatch('toast', type: 'warn', message: $e->validator->errors()->first());
+
+            return;
         }
 
         $this->syncEditableFields($order->refresh());

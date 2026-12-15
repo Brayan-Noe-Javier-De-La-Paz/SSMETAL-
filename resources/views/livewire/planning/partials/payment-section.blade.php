@@ -34,7 +34,7 @@
         $tipo_pago === 'contado' => 'No aplica: el pedido se liquida de contado.',
         $isCredit => 'Calculada automáticamente según los días de crédito; puedes ajustarla.',
         $tipo_pago === 'anticipo' && $balanceVal !== null && $balanceVal <= 0 => 'No aplica: el anticipo cubre el 100 % del pedido.',
-        default => 'Se usará para recordatorios de cobro del saldo pendiente.',
+        default => 'Recordatorio interno exclusivo para Ventas (nunca se envía correo al cliente).',
     };
 
     $dueRelative = null;
@@ -54,16 +54,19 @@
 @endphp
 
 <div class="rounded-xl border border-white/10 bg-white/3 p-4 space-y-4">
-    <div class="flex items-start gap-3">
-        <span class="h-10 w-10 rounded-xl border border-ember-500/30 bg-ember-500/15 text-ember-400 flex items-center justify-center shrink-0">
-            <x-ui.icon name="nav.purchases" size="md" />
-        </span>
-        <div>
-            <div class="text-section text-ember-400">3. Condiciones y monto de pago</div>
-            <p class="text-meta">
-                Especifica si es de contado, con anticipo, sin anticipo o a crédito para calcular el saldo restante y registrar la fecha del próximo pago.
-            </p>
+    <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex items-start gap-3">
+            <span class="h-10 w-10 rounded-xl border border-ember-500/30 bg-ember-500/15 text-ember-400 flex items-center justify-center shrink-0">
+                <x-ui.icon name="nav.purchases" size="md" />
+            </span>
+            <div>
+                <div class="text-section text-ember-400">3. Condiciones y monto de pago</div>
+                <p class="text-meta">
+                    Sección confidencial de Ventas (genera PDF independiente para Finanzas). Los recordatorios de vencimiento son estrictamente internos y nunca se envían al cliente.
+                </p>
+            </div>
         </div>
+        <x-ui.badge variant="ember">Confidencial · Solo Ventas</x-ui.badge>
     </div>
 
     <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4 items-start">

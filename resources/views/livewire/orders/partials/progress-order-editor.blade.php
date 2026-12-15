@@ -31,10 +31,10 @@
         </div>
     </div>
 
-    @if ($order->tipo_pago)
-        <div class="rounded-xl border border-white/10 bg-ink-950/55 p-3 space-y-2 text-xs">
+    @if (($canViewFinancials ?? false) && $order->tipo_pago)
+        <div class="rounded-xl border border-ember-500/25 bg-ink-950/55 p-3 space-y-2 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-meta">Condición de pago</span>
+                <span class="text-meta">Condición de pago (Confidencial Ventas)</span>
                 <x-ui.badge group="payment_terms" :value="$order->tipo_pago" />
             </div>
             <dl class="grid grid-cols-3 gap-2 num">
@@ -53,11 +53,18 @@
                     </dd>
                 </div>
             </dl>
-            @if ($order->fecha_proximo_pago && (float) $order->saldo_pendiente > 0)
-                <div class="pt-1.5 border-t border-white/10 text-slate-300 num">
-                    Próximo pago: <strong class="text-ember-400">{{ Format::date($order->fecha_proximo_pago) }}</strong>
-                </div>
-            @endif
+            <div class="pt-1.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                @if ($order->fecha_proximo_pago && (float) $order->saldo_pendiente > 0)
+                    <span class="text-slate-300 num">
+                        Próximo pago: <strong class="text-ember-400">{{ Format::date($order->fecha_proximo_pago) }}</strong>
+                    </span>
+                @else
+                    <span class="text-meta">Respaldo para Finanzas</span>
+                @endif
+                <x-ui.btn size="sm" variant="secondary" icon="action.download_pdf" :href="route('exports.pdf.finance', $order)" target="_blank">
+                    PDF Finanzas
+                </x-ui.btn>
+            </div>
         </div>
     @endif
 </x-ui.card>

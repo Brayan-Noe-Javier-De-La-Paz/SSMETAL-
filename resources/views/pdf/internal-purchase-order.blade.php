@@ -196,20 +196,6 @@
                 @endif
             </td>
         </tr>
-        @if ($order->tipo_pago)
-            <tr>
-                <th>Condiciones de pago</th>
-                <td colspan="3">
-                    <strong>{{ Labels::get('payment_terms', $order->tipo_pago) }}</strong>
-                    &nbsp;|&nbsp; Total: <strong>{{ Format::money($order->monto_total) }}</strong>
-                    &nbsp;|&nbsp; Abonado: <strong>{{ Format::money($order->monto_anticipo) }}</strong>
-                    &nbsp;|&nbsp; Resta: <strong>{{ Format::money($order->saldo_pendiente) }}</strong>
-                    @if ($order->fecha_proximo_pago && (float) $order->saldo_pendiente > 0)
-                        &nbsp;|&nbsp; Próximo pago: <strong>{{ Format::date($order->fecha_proximo_pago) }}</strong>
-                    @endif
-                </td>
-            </tr>
-        @endif
         @if ($order->observaciones)
             <tr>
                 <th>Observaciones</th>

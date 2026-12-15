@@ -18,6 +18,30 @@
             </x-ui.btn>
         </x-ui.page-header>
 
+        @if ($canViewFinancials && ($paymentAlerts['total_count'] ?? 0) > 0)
+            <x-ui.alert
+                :variant="($paymentAlerts['overdue_count'] ?? 0) > 0 ? 'bad' : 'warn'"
+                title="Recordatorio interno de cobros (solo visible para Ventas)"
+                dismissible
+            >
+                <div class="space-y-1 text-xs">
+                    <p>
+                        Hay <strong class="num">{{ $paymentAlerts['total_count'] }}</strong> pedido(s) con saldo pendiente vencido o por vencer en los próximos 5 días. Ningún aviso se envía automáticamente al cliente.
+                    </p>
+                    <ul class="space-y-0.5">
+                        @foreach ($paymentAlerts['items'] as $alertOrder)
+                            <li wire:key="pay-alert-{{ $alertOrder->id }}">
+                                <a href="{{ route('orders.progress', $alertOrder) }}" class="font-semibold text-ember-400 hover:underline num">{{ $alertOrder->codigo }}</a>
+                                · {{ $alertOrder->purchaseOrder?->client?->nombre ?? \App\Support\Format::EMPTY }}
+                                — Resta: <strong class="num">{{ \App\Support\Format::money($alertOrder->saldo_pendiente) }}</strong>
+                                · Vence: <span class="num">{{ \App\Support\Format::date($alertOrder->fecha_proximo_pago) }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            </x-ui.alert>
+        @endif
+
         @if ($clients === [] || $products === [])
             <x-ui.alert
                 variant="info"
@@ -127,7 +151,9 @@
 
                 @include('livewire.planning.partials.order-item-section')
 
-                @include('livewire.planning.partials.payment-section')
+                @if ($canViewFinancials)
+                    @include('livewire.planning.partials.payment-section')
+                @endif
 
                 @include('livewire.planning.partials.order-type-section')
 
@@ -146,6 +172,11 @@
                             <x-ui.btn size="sm" variant="primary" icon="action.download_pdf" :href="route('exports.pdf.internal-po', $createdOrderId)" target="_blank">
                                 Imprimir PDF OC Interna
                             </x-ui.btn>
+                            @if ($canViewFinancials)
+                                <x-ui.btn size="sm" variant="secondary" icon="action.download_pdf" :href="route('exports.pdf.finance', $createdOrderId)" target="_blank">
+                                    PDF Finanzas
+                                </x-ui.btn>
+                            @endif
                             <x-ui.btn size="sm" variant="secondary" icon="nav.models_flow" :href="route('models.workflow', ['pedido' => $createdOrderId])">
                                 Continuar en Flujo de modelos
                             </x-ui.btn>

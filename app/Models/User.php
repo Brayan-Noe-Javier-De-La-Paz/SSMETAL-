@@ -50,6 +50,14 @@ class User extends Authenticatable
         return $this->activo && in_array($this->perfil, ['master', 'administrador', 'direccion', 'supervisor'], true);
     }
 
+    /**
+     * Acceso confidencial a montos, anticipos, saldos y PDF para Finanzas (exclusivo Ventas, Dirección y Master/Admin).
+     */
+    public function canViewFinancials(): bool
+    {
+        return $this->activo && in_array($this->perfil, ['master', 'administrador', 'direccion', 'ventas'], true);
+    }
+
     public function canManage(): bool
     {
         return $this->activo && in_array($this->perfil, ['master', 'administrador', 'supervisor', 'ventas', 'compras'], true);

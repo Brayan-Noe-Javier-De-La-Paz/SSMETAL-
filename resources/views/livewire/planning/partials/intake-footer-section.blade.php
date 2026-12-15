@@ -17,10 +17,12 @@
     $flowSteps = [
         ['num' => 1, 'label' => 'Compra / OC', 'done' => $step1Done],
         ['num' => 2, 'label' => 'Producto', 'done' => $step2Done],
-        ['num' => 3, 'label' => 'Pago', 'done' => $step3Done],
-        ['num' => 4, 'label' => 'Tipo', 'done' => $step4Done],
-        ['num' => 5, 'label' => 'Modelo', 'done' => $step5Done],
     ];
+    if ($canViewFinancials ?? false) {
+        $flowSteps[] = ['num' => 3, 'label' => 'Pago (opc.)', 'done' => $step3Done];
+    }
+    $flowSteps[] = ['num' => 4, 'label' => 'Tipo', 'done' => $step4Done];
+    $flowSteps[] = ['num' => 5, 'label' => 'Modelo', 'done' => $step5Done];
     if (! $isModelOnly) {
         $flowSteps[] = ['num' => 6, 'label' => 'Maquinado', 'done' => $step6Done];
     }
@@ -45,6 +47,12 @@
                 </div>
             @endforeach
         </div>
+
+        @if (! $canSubmit && ! empty($missingFields ?? []))
+            <p class="text-xs text-meta text-center">
+                Falta completar: <span class="text-slate-300">{{ implode(', ', $missingFields) }}</span>.
+            </p>
+        @endif
 
         <x-ui.btn
             variant="primary"
