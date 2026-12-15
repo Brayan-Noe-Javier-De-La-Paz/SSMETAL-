@@ -25,6 +25,18 @@ class Material extends Model
         return $this->hasMany(Product::class, 'material_id');
     }
 
+    public function specifications()
+    {
+        return $this->hasMany(MaterialSpecification::class, 'material_id')->orderByDesc('numero_version');
+    }
+
+    public function activeSpecification()
+    {
+        return $this->hasOne(MaterialSpecification::class, 'material_id')
+            ->where('estado', 'autorizada')
+            ->latestOfMany('numero_version');
+    }
+
     /**
      * @param  Builder<self>  $query
      * @return Builder<self>

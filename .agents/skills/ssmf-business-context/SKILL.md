@@ -6,7 +6,7 @@ description: >-
   avance, calidad, roles, reglas objetivo del Plan v3 (fusiones multi-horno/multi-OT, franjas Verde/Naranja/Roja,
   checklist de 13 etapas, almacén de modelos, PDF/DWG/Excel) y vocabulario. Usar antes de tocar reglas de
   pedidos, OTs, hornos, folios, calidad o al redactar textos de interfaz.
-version: 1.3.0
+version: 1.4.0
 ---
 
 # SSMF — Contexto de negocio
@@ -65,7 +65,10 @@ flowchart LR
      - **Sin modelo (`sin_modelo`):** **Acreditación de Dibujo** (si no existe, se turna a Ingeniería en `/ingenieria`; regla: sin dibujo no se fabrica modelo) → **Fabricación de modelo** → envío a **Control de calidad**.
      - **Con modelo del cliente (`con_modelo`):** **Foto física de acreditación** → envío a **Control de calidad**.
      - Cuando una orden está en turno de Ingeniería o Calidad, `/modelos/flujo` solo muestra el estado y enlaza a la vista correspondiente (nunca permite ejecutar acciones de otro departamento).
-   - **En `Control de calidad` (`/calidad`):** único lugar para dictaminar la **Liberación de modelo** cuando el pedido está en turno (`en_curso`). Si rechaza, abre **CAR** con origen atómico `fabricacion_interna`, `dano_almacen` o `dano_cliente`, o **SCAR** de proveedor externo obligatorio, y regresa a corrección en `/modelos/flujo` en ciclo hasta liberar.
+   - **Doble liberación de modelos según régimen (`es_proyecto_nuevo`):**
+     - **Proyecto nuevo o prototipo (`es_proyecto_nuevo = true`):** exige **Dibujo de modelo** (`dibujo_modelo`, con contracción y sobrematerial) y **doble liberación secuencial**: 1º libera **Ingeniería** en `/ingenieria` y 2º confirma **Calidad** en `/calidad`.
+     - **Pieza repetitiva de línea (`es_proyecto_nuevo = false`):** omite la liberación de Ingeniería y libera únicamente **Calidad**.
+   - **En `Control de calidad` (`/calidad`):** único lugar para dictaminar la **Liberación definitiva de modelo** cuando el pedido está en turno (`en_curso`). Si rechaza, abre **CAR** con origen atómico `fabricacion_interna`, `dano_almacen` o `dano_cliente`, o **SCAR** de proveedor externo obligatorio (reiniciando la 1ª liberación de Ingeniería si existía), y regresa a corrección en `/modelos/flujo` en ciclo hasta liberar.
    - **En `Hoja de proceso` (`/ingenieria`):** único lugar donde Ingeniería atiende levantamientos de dibujo (`estado=drawing`) y carga/aprueba la **Hoja de Proceso**.
    - **Almacén de Modelos** está desacoplado del flujo principal y opera únicamente como catálogo e inventario físico aparte (`/almacen/modelos`).
    - **Candado de Planeación:** Ningún pedido de fundición puede programarse (semana, fusión ni OT) hasta que Ingeniería apruebe su **Hoja de Proceso**.
@@ -83,10 +86,12 @@ flowchart LR
   - Subcarga de horno y **"no moldear hoy lo que se vacía hoy"** → **advertencia con confirmación obligatoria y motivo** (auditada en `bitacora_sistema`, solo para urgencias).
 - **Semáforo de franjas horarias en agenda semanal:** **Verde** (libre) · **Naranja** (proceso del día no tan tardado) · **Roja** (proceso muy tardado/pesado).
 
-### 5.3 Almacén, Documentación y Reportes
+### 5.3 Almacén, Documentación, Confidencialidad y Reportes
+- **Clientes y carga masiva:** alta sin `Uso de CFDI` (se conserva RFC y Constancia Fiscal trimestral); plantillas e importación masiva `.xlsx` para **Clientes**, **Materiales** y **Productos**.
+- **Confidencialidad financiera y notificaciones:** condiciones/montos de pago (`canViewFinancials()`) son exclusivos de **Ventas / Dirección / Master**, no aparecen en el PDF de OC Interna y generan un **PDF separado para Finanzas** (`/exportar/pdf/finanzas/{order}`). Los recordatorios de pago y de Constancia Fiscal (`foundry:internal-reminders`) son **100 % internos**; prohibido enviar notificaciones automáticas al cliente.
 - **Almacén de Modelos:** código interno, propietario, estado, **ubicación física detallada** (estante, repisa, zona y descripción libre) y logística/embarque.
-- **Archivos adjuntos:** carga de **PDF y DWG** (planos, programas, simulaciones) en almacenamiento privado autenticado.
-- **Exportación:** reportes en **PDF** (DomPDF) y **Excel `.xlsx`**.
+- **Archivos adjuntos:** carga de **PDF y DWG** (planos, dibujo de modelo, programas, simulaciones) en almacenamiento privado autenticado.
+- **Exportación y cierre:** reportes en **PDF** (DomPDF, incluyendo **Expediente Completo de Trazabilidad** en `/exportar/pdf/expediente/{order}`) y **Excel `.xlsx`**.
 
 ## 6. Perfiles y roles
 

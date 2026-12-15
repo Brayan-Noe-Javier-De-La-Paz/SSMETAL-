@@ -8,6 +8,7 @@ use App\Models\Client;
 use App\Models\Company;
 use App\Models\Furnace;
 use App\Models\Material;
+use App\Models\MaterialSpecification;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Services\DocumentCode;
@@ -39,7 +40,6 @@ class CatalogController extends Controller
                     'contacto_nombre' => 'Contacto',
                     'telefono' => 'Teléfono',
                     'rfc' => 'RFC',
-                    'uso_cfdi' => 'Uso de CFDI',
                     'fecha_constancia_fiscal' => 'Constancia fiscal',
                     'correo' => 'Correo',
                     'ciudad_estado' => 'Ciudad y estado',
@@ -125,6 +125,8 @@ class CatalogController extends Controller
             if ($editing instanceof Client && $editing->exists) {
                 $editing->load(['fiscalCertificates.uploader:id,nombre']);
             }
+        } elseif ($catalog === 'materiales') {
+            $orderedQuery->with(['activeSpecification:id,material_id,numero_version,norma', 'specifications:id,material_id,numero_version,estado']);
         } elseif ($catalog === 'productos') {
             $orderedQuery->with('material:id,nombre');
         } elseif ($catalog === 'purchases') {
@@ -138,11 +140,13 @@ class CatalogController extends Controller
                 'empresas' => $catalog === 'purchases' ? Company::query()->orderBy('codigo')->get(['id', 'codigo', 'nombre']) : collect(),
                 'clientes' => $catalog === 'purchases' ? Client::query()->orderBy('nombre')->get(['id', 'nombre']) : collect(),
                 'materiales' => $catalog === 'productos' ? Material::query()->orderBy('nombre')->get(['id', 'nombre']) : collect(),
-                'cfdiUseOptions' => Labels::options('cfdi_use'),
                 'contactTitleOptions' => Labels::options('contact_title'),
                 'fiscalAlerts' => $catalog === 'clientes' ? FiscalAlerts::summary() : ['expired_count' => 0, 'soon_count' => 0, 'total_count' => 0, 'items' => collect()],
                 'materialKindOptions' => Labels::options('material_kind'),
                 'materialLoadFamilyOptions' => Material::loadGroupOptions(),
+                'pendingMaterialSpecs' => $catalog === 'materiales'
+                    ? MaterialSpecification::query()->with('material:id,nombre')->where('estado', 'pendiente')->latest('id')->limit(20)->get()
+                    : collect(),
                 'levelCharacteristicOptions' => CastingLevel::availableCharacteristics(),
                 'furnaceStatusOptions' => Labels::options('furnace_status'),
                 'counts' => [

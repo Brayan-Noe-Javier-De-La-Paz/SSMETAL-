@@ -29,9 +29,9 @@ class EsquemaEspanolTest extends TestCase
                 }
             }
         }
-        $this->assertSame(12, count($this->app['migration.repository']->getRan()));
+        $this->assertSame(15, count($this->app['migration.repository']->getRan()));
 
-        foreach (['codigos_postales', 'modelos_almacen', 'fusiones', 'solicitudes_car', 'archivos_adjuntos', 'checklist_procesos'] as $tabla) {
+        foreach (['codigos_postales', 'especificaciones_material', 'modelos_almacen', 'fusiones', 'solicitudes_car', 'archivos_adjuntos', 'checklist_procesos'] as $tabla) {
             $this->assertTrue(Schema::hasTable($tabla), $tabla);
         }
 
@@ -42,8 +42,9 @@ class EsquemaEspanolTest extends TestCase
             'direccion_fiscal_datos', 'direccion_entrega_datos', 'condiciones_pago',
         ]));
         $this->assertTrue(Schema::hasColumns('pedidos', [
-            'bloqueo_motivo', 'ruta_flujo', 'hoja_proceso_datos',
+            'bloqueo_motivo', 'ruta_flujo', 'es_proyecto_nuevo', 'hoja_proceso_datos',
             'dibujo_estado', 'modelo_estado', 'modelo_origen',
+            'modelo_ingenieria_liberado_en', 'modelo_ingenieria_liberado_por', 'modelo_ingenieria_notas',
             'tipo_pago', 'monto_total', 'monto_anticipo', 'saldo_pendiente', 'fecha_proximo_pago',
         ]));
         $this->assertTrue(Schema::hasColumns('solicitudes_car', ['tipo', 'categoria_origen', 'proveedor_externo']));

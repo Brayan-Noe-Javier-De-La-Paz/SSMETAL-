@@ -86,6 +86,10 @@ final class Labels
             'completa' => 'Ruta completa · Fundición',
             'solo_modelo' => 'Ruta corta · Solo Modelo',
         ],
+        'model_release_regime' => [
+            'linea_repetitiva' => 'Pieza repetitiva de línea',
+            'proyecto_nuevo' => 'Proyecto nuevo o prototipo',
+        ],
         'car_status' => [
             'abierto' => 'CAR abierto',
             'atendido' => 'Corregido · Por re-inspeccionar',
@@ -121,6 +125,11 @@ final class Labels
             'hierro_gris' => 'Hierro gris',
             'acero' => 'Acero',
         ],
+        'material_spec_status' => [
+            'pendiente' => 'Pendiente de autorización',
+            'autorizada' => 'Autorizada',
+            'obsoleta' => 'Histórica',
+        ],
         'model_ownership' => [
             'cliente' => 'Propiedad del cliente',
             'interno' => 'Propiedad interna',
@@ -137,6 +146,7 @@ final class Labels
         'attachment_category' => [
             'orden_compra_interna' => 'Orden de compra interna',
             'dibujo_bosquejo' => 'Dibujo técnico',
+            'dibujo_modelo' => 'Dibujo de modelo',
             'acreditacion_visual' => 'Acreditación visual del modelo',
             'hoja_proceso' => 'Hoja de proceso',
             'evidencia_car' => 'Evidencia CAR',
@@ -251,6 +261,11 @@ final class Labels
         'material_load_family' => [
             'hierro_gris' => 'neutral',
             'acero' => 'info',
+        ],
+        'material_spec_status' => [
+            'pendiente' => 'warn',
+            'autorizada' => 'ok',
+            'obsoleta' => 'neutral',
         ],
         'route_flow' => [
             'completa' => 'info',

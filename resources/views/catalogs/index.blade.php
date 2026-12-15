@@ -41,6 +41,15 @@
     </nav>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
+        @if (in_array($catalog, ['clientes', 'materiales', 'productos'], true))
+            <div class="lg:col-span-12 min-w-0 space-y-4">
+                @include('catalogs.partials.excel-import-bar')
+                @if ($catalog === 'materiales')
+                    @include('catalogs.partials.material-spec-bar')
+                @endif
+            </div>
+        @endif
+
         @if ($catalog === 'clientes' && ($fiscalAlerts['total_count'] ?? 0) > 0)
             <div class="lg:col-span-12 min-w-0">
                 @include('catalogs.partials.client-fiscal-alerts-banner')
@@ -148,7 +157,14 @@
                                     :maxlength="in_array($nombre, ['codigo_interno', 'codigo_cliente', 'numero_interno', 'numero_externo'], true) ? 120 : ($nombre === 'nombre' ? 255 : null)"
                                     :inputmode="in_array($nombre, ['peso_unitario_kg', 'capacidad_kg'], true) ? 'decimal' : ($nombre === 'temperatura_actual' ? 'numeric' : null)"
                                     :data-input-mask="in_array($nombre, ['codigo_interno', 'codigo_cliente', 'numero_interno', 'numero_externo'], true) ? 'code' : (in_array($nombre, ['peso_unitario_kg', 'capacidad_kg'], true) ? 'decimal' : ($nombre === 'temperatura_actual' ? 'integer' : null))"
-                                    :help="$catalog === 'levels' && $nombre === 'nombre' ? 'Opcional: si lo dejas vacío se guarda como «Nivel N».' : null"
+                                    :help="match (true) {
+                                        $catalog === 'levels' && $nombre === 'nombre' => 'Opcional: si lo dejas vacío se guarda como «Nivel N».',
+                                        $catalog === 'productos' && $nombre === 'codigo_interno' => 'Identificador interno de pieza (inicia regularmente con B o Q). Único por variante y distinto de la OC Interna.',
+                                        $catalog === 'productos' && $nombre === 'codigo_cliente' => 'Código que el cliente asigna a su pieza o modelo (distinto de su Orden de Compra).',
+                                        $catalog === 'purchases' && $nombre === 'numero_interno' => 'Folio interno de compra (inicia regularmente con números). Único en todo el sistema.',
+                                        $catalog === 'purchases' && $nombre === 'numero_externo' => 'Folio del documento de compra enviado por el cliente (distinto del código de producto).',
+                                        default => null,
+                                    }"
                                     :step="in_array($nombre, ['peso_unitario_kg', 'capacidad_kg'], true) ? '0.001' : ($nombre === 'temperatura_actual' ? '1' : null)"
                                     autocomplete="off"
                                 />
@@ -253,12 +269,6 @@
                                                 {{ $clientes->firstWhere('id', $record->$nombre)?->nombre ?? Format::EMPTY }}
                                             @elseif ($nombre === 'material_id')
                                                 {{ $materiales->firstWhere('id', $record->$nombre)?->nombre ?? Format::EMPTY }}
-                                            @elseif ($nombre === 'uso_cfdi')
-                                                @if ($record->uso_cfdi)
-                                                    <x-ui.badge variant="neutral" :title="\App\Support\Labels::get('cfdi_use', $record->uso_cfdi)">{{ $record->uso_cfdi }}</x-ui.badge>
-                                                @else
-                                                    {{ Format::EMPTY }}
-                                                @endif
                                             @elseif ($nombre === 'fecha_constancia_fiscal')
                                                 @php($csfStatus = $record->fiscalCertificateStatus())
                                                 @php($csfExpires = $record->fiscalCertificateExpiresAt())
@@ -305,15 +315,28 @@
                                             @endif
                                         </td>
                                     @endforeach
-                                    <td>
-                                        <x-ui.btn
-                                            variant="ghost"
-                                            size="sm"
-                                            icon="action.edit"
-                                            :href="route('catalogs.index', array_filter([$catalog, 'edit' => $record->id, 'q' => $q ?: null]))"
-                                        >
-                                            Editar
-                                        </x-ui.btn>
+                                    <td class="whitespace-nowrap">
+                                        <div class="flex items-center gap-1.5">
+                                            @if ($catalog === 'materiales' && ($record->activeSpecification || $record->specifications->isNotEmpty()))
+                                                <x-ui.btn
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    icon="action.download_pdf"
+                                                    :href="route('exports.pdf.material-spec', $record)"
+                                                    target="_blank"
+                                                >
+                                                    PDF Ficha
+                                                </x-ui.btn>
+                                            @endif
+                                            <x-ui.btn
+                                                variant="ghost"
+                                                size="sm"
+                                                icon="action.edit"
+                                                :href="route('catalogs.index', array_filter([$catalog, 'edit' => $record->id, 'q' => $q ?: null]))"
+                                            >
+                                                Editar
+                                            </x-ui.btn>
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach
@@ -347,8 +370,6 @@
                                                     {{ $clientes->firstWhere('id', $record->$nombre)?->nombre ?? Format::EMPTY }}
                                                 @elseif ($nombre === 'material_id')
                                                     {{ $materiales->firstWhere('id', $record->$nombre)?->nombre ?? Format::EMPTY }}
-                                                @elseif ($nombre === 'uso_cfdi')
-                                                    {{ $record->uso_cfdi ? \App\Support\Labels::get('cfdi_use', $record->uso_cfdi) : Format::EMPTY }}
                                                 @elseif ($nombre === 'fecha_constancia_fiscal')
                                                     @php($csfStatus = $record->fiscalCertificateStatus())
                                                     @php($csfExpires = $record->fiscalCertificateExpiresAt())

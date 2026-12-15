@@ -4,7 +4,9 @@ use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BacklogController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\CatalogImportController;
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\MaterialSpecController;
 use App\Http\Controllers\PostalCodeController;
 use App\Http\Controllers\PreferenceController;
 use App\Http\Controllers\ReportController;
@@ -65,6 +67,15 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::put('/ots/{workOrder}/avance', [WorkOrderController::class, 'advance'])->name('work-orders.advance');
     Route::put('/hornos/{furnace}', [WorkOrderController::class, 'furnace'])->name('furnaces.update');
     Route::get('/terminadas', [WorkOrderController::class, 'completed'])->name('terminado');
+    Route::post('/catalogos/materiales/importar-ficha', [MaterialSpecController::class, 'importMarkdown'])
+        ->name('catalogs.materials.import-spec');
+    Route::post('/catalogos/materiales/especificaciones/{specification}/autorizar', [MaterialSpecController::class, 'authorizeSpec'])
+        ->whereNumber('specification')
+        ->name('catalogs.materials.authorize-spec');
+    Route::get('/catalogos/{catalog}/plantilla', [CatalogImportController::class, 'template'])
+        ->name('catalogs.template');
+    Route::post('/catalogos/{catalog}/importar', [CatalogImportController::class, 'import'])
+        ->name('catalogs.import');
     Route::get('/catalogos/{catalog}', [CatalogController::class, 'index'])->name('catalogs.index');
     Route::post('/catalogos/{catalog}/{id?}', [CatalogController::class, 'save'])
         ->whereNumber('id')
@@ -87,7 +98,10 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/exportar/excel/kilos-semanales', [ExportController::class, 'weeklyKilosExcel'])->name('exports.excel.weekly-kilos');
     Route::get('/exportar/pdf/checklist/{order}', [ExportController::class, 'orderChecklistPdf'])->name('exports.pdf.checklist');
     Route::get('/exportar/pdf/hoja-proceso/{order}', [ExportController::class, 'processSheetPdf'])->name('exports.pdf.process-sheet');
-    Route::get('/exportar/pdf/oc-interna/{order}', [ExportController::class, 'internalPurchaseOrderPdf'])->name('exports.pdf.internal-po');
+    Route::get('/exportar/pdf/oc-interna/{order}', [ExportController::class, 'internalPurchaseOrderPdf'])->whereNumber('order')->name('exports.pdf.internal-po');
+    Route::get('/exportar/pdf/finanzas/{order}', [ExportController::class, 'financialSummaryPdf'])->whereNumber('order')->name('exports.pdf.finance');
+    Route::get('/exportar/pdf/expediente/{order}', [ExportController::class, 'orderDossierPdf'])->whereNumber('order')->name('exports.pdf.dossier');
+    Route::get('/exportar/pdf/material/{material}', [ExportController::class, 'materialSpecificationPdf'])->whereNumber('material')->name('exports.pdf.material-spec');
     Route::get('/exportar/pdf/fusiones', [ExportController::class, 'weeklyMeltsPdf'])->name('exports.pdf.weekly-melts');
     Route::get('/exportar/pdf/modelo/{model}', [ExportController::class, 'modelReceiptPdf'])->name('exports.pdf.model-receipt');
     Route::get('/exportar/pdf/calidad/{workOrder}', [ExportController::class, 'qualityInspectionPdf'])->name('exports.pdf.quality');

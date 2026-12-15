@@ -3,7 +3,10 @@
 namespace App\Services\Reports;
 
 use App\Models\Attachment;
+use App\Models\MaterialSpecification;
+use App\Models\MeltItem;
 use App\Models\Order;
+use App\Models\QualityInspection;
 use App\Models\WarehouseModel;
 use App\Models\WorkOrder;
 use App\Services\Floor\ChecklistService;
@@ -113,6 +116,77 @@ class PdfExportService
 
         return Pdf::loadView('pdf.internal-purchase-order', [
             'order' => $order,
+        ])->setPaper('letter', 'portrait');
+    }
+
+    public function financialSummary(Order $order): DomPdfDocument
+    {
+        $order->loadMissing([
+            'purchaseOrder.company',
+            'purchaseOrder.client',
+            'product',
+            'material',
+        ]);
+
+        return Pdf::loadView('pdf.financial-summary', [
+            'order' => $order,
+        ])->setPaper('letter', 'portrait');
+    }
+
+    public function orderDossier(Order $order): DomPdfDocument
+    {
+        $order->loadMissing([
+            'purchaseOrder.company',
+            'purchaseOrder.client',
+            'product',
+            'material',
+            'castingLevel',
+            'warehouseModel',
+            'drawingAccreditedBy:id,nombre',
+            'engineeringModelReleasedBy:id,nombre',
+            'carRequests',
+        ]);
+
+        $steps = $this->checklist->ensureForOrder($order)->load('responsible:id,nombre');
+        $attachments = Attachment::query()
+            ->with('uploader:id,nombre')
+            ->where('entidad_tipo', Order::class)
+            ->where('entidad_id', $order->id)
+            ->orderBy('creado_en')
+            ->get();
+        $workOrders = WorkOrder::query()
+            ->with(['furnace:id,nombre', 'creator:id,nombre'])
+            ->where('pedido_id', $order->id)
+            ->orderBy('id')
+            ->get();
+        $meltItems = MeltItem::query()
+            ->with(['melt.furnaces:id,nombre'])
+            ->where('pedido_id', $order->id)
+            ->orderBy('id')
+            ->get();
+        $inspections = QualityInspection::query()
+            ->with(['workOrder:id,pedido_id,codigo', 'user:id,nombre'])
+            ->whereHas('workOrder', fn ($q) => $q->where('pedido_id', $order->id))
+            ->orderBy('id')
+            ->get();
+
+        return Pdf::loadView('pdf.order-dossier', [
+            'order' => $order,
+            'steps' => $steps,
+            'areaLabels' => ChecklistService::AREA_LABELS,
+            'attachments' => $attachments,
+            'workOrders' => $workOrders,
+            'meltItems' => $meltItems,
+            'inspections' => $inspections,
+        ])->setPaper('letter', 'portrait');
+    }
+
+    public function materialSpecification(MaterialSpecification $spec): DomPdfDocument
+    {
+        $spec->loadMissing(['material', 'authorizer:id,nombre']);
+
+        return Pdf::loadView('pdf.material-specification', [
+            'spec' => $spec,
         ])->setPaper('letter', 'portrait');
     }
 }

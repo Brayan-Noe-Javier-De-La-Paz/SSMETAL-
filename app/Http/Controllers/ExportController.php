@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Material;
 use App\Models\Order;
 use App\Models\WarehouseModel;
 use App\Models\WorkOrder;
@@ -99,6 +100,47 @@ class ExportController extends Controller
         $safePo = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $rawPo) ?: $order->codigo;
         $filename = "OC_Interna_{$safePo}_{$order->codigo}.pdf";
         $document = $pdf->internalPurchaseOrder($order);
+
+        return $request->boolean('descargar')
+            ? $document->download($filename)
+            : $document->stream($filename);
+    }
+
+    public function orderDossierPdf(Request $request, Order $order, PdfExportService $pdf): Response
+    {
+        abort_unless($request->user()?->activo, 403);
+
+        $filename = "Expediente_{$order->codigo}.pdf";
+        $document = $pdf->orderDossier($order);
+
+        return $request->boolean('descargar')
+            ? $document->download($filename)
+            : $document->stream($filename);
+    }
+
+    public function materialSpecificationPdf(Request $request, Material $material, PdfExportService $pdf): Response
+    {
+        abort_unless($request->user()?->activo, 403);
+
+        $spec = $material->activeSpecification()->first()
+            ?? $material->specifications()->first();
+        abort_unless($spec !== null, 404);
+
+        $safeName = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $material->nombre) ?: 'material';
+        $filename = "Especificacion_{$safeName}_v{$spec->numero_version}.pdf";
+        $document = $pdf->materialSpecification($spec);
+
+        return $request->boolean('descargar')
+            ? $document->download($filename)
+            : $document->stream($filename);
+    }
+
+    public function financialSummaryPdf(Request $request, Order $order, PdfExportService $pdf): Response
+    {
+        abort_unless($request->user()?->canViewFinancials(), 403);
+
+        $filename = "Finanzas_{$order->codigo}.pdf";
+        $document = $pdf->financialSummary($order);
 
         return $request->boolean('descargar')
             ? $document->download($filename)
