@@ -17,6 +17,7 @@ use App\Http\Middleware\ActiveUser;
 use App\Livewire\Admin\AuditLogViewer;
 use App\Livewire\Dashboard\ExecutiveDashboard;
 use App\Livewire\Dashboard\OperationsDashboard;
+use App\Livewire\Engineering\EngineeringModelValidation;
 use App\Livewire\Engineering\TechnicalValidation;
 use App\Livewire\Models\ModelWorkflowBoard;
 use App\Livewire\Orders\OrderProgress;
@@ -45,6 +46,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/maquinados', MachiningQueue::class)->name('machining.queue');
     Route::get('/almacen/modelos', ModelsCatalog::class)->name('warehouse.models');
     Route::get('/modelos/flujo', ModelWorkflowBoard::class)->name('models.workflow');
+    Route::get('/ingenieria/validacion', EngineeringModelValidation::class)->name('engineering.validation');
     Route::get('/ingenieria', TechnicalValidation::class)->name('engineering.index');
     Route::get('/calidad', QualityCenter::class)->name('quality.center');
     Route::get('/adjuntos/{attachment}/descargar', [AttachmentController::class, 'download'])

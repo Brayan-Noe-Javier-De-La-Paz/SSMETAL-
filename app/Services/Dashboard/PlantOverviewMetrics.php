@@ -183,7 +183,11 @@ class PlantOverviewMetrics
         $gate1Quality = ProcessChecklistStep::query()
             ->where('numero', 4)
             ->where('estado', 'en_curso')
-            ->whereHas('order', $filterOrder)
+            ->whereHas('order', function (Builder $q) use ($filterOrder): void {
+                $filterOrder($q);
+                $q->whereNotNull('modelo_ingenieria_liberado_en')
+                    ->whereDoesntHave('carRequests', fn (Builder $c) => $c->where('estado', 'abierto'));
+            })
             ->count();
 
         $engineeringPending = ProcessChecklistStep::query()

@@ -1,0 +1,288 @@
+<?php
+
+namespace App\Livewire\Engineering;
+
+use App\Models\Attachment;
+use App\Models\Order;
+use App\Models\ProcessChecklistStep;
+use App\Models\User;
+use App\Services\Engineering\AttachmentService;
+use App\Services\Floor\ChecklistService;
+use App\Services\Quality\QualityGateService;
+use App\Support\Labels;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
+use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+use Livewire\WithFileUploads;
+
+#[Layout('layouts.glass')]
+#[Title('Validación de Ingeniería')]
+class EngineeringModelValidation extends Component
+{
+    use WithFileUploads;
+
+    private const ALLOWED_FILTERS = ['pending', 'waiting_model', 'validated', 'all'];
+
+    #[Url(as: 'filtro', except: 'pending')]
+    public string $filter = 'pending';
+
+    #[Url(as: 'q', except: '')]
+    public string $search = '';
+
+    public ?int $uploadOrderId = null;
+
+    /** @var UploadedFile|null */
+    public mixed $archivo = null;
+
+    public string $categoria = 'dibujo_modelo';
+
+    public string $archivoNotas = '';
+
+    /** @var array<int, string> */
+    public array $notesByOrder = [];
+
+    /** @var array<int, array<string, bool>> */
+    public array $checksByOrder = [];
+
+    /** @var array<int, bool> */
+    public array $masterOverrideByOrder = [];
+
+    public ?int $checklistOrderId = null;
+
+    public function mount(): void
+    {
+        abort_unless($this->currentUser()?->activo, 403);
+        if (! in_array($this->filter, self::ALLOWED_FILTERS, true)) {
+            $this->filter = 'pending';
+        }
+    }
+
+    public function setFilter(string $filter): void
+    {
+        abort_unless($this->currentUser()?->activo, 403);
+        $this->filter = in_array($filter, self::ALLOWED_FILTERS, true) ? $filter : 'pending';
+    }
+
+    public function selectForUpload(int $orderId, string $defaultCategory = 'dibujo_modelo'): void
+    {
+        abort_unless($this->currentUser()?->canValidateEngineering(), 403);
+
+        $this->uploadOrderId = $this->uploadOrderId === $orderId ? null : $orderId;
+        $this->reset(['archivo', 'archivoNotas']);
+        $this->categoria = array_key_exists($defaultCategory, Labels::options('attachment_category'))
+            ? $defaultCategory
+            : 'dibujo_modelo';
+        $this->resetErrorBag('archivo');
+    }
+
+    public function uploadAttachment(AttachmentService $attachments): void
+    {
+        $user = $this->currentUser();
+        abort_unless($user && $user->canValidateEngineering(), 403);
+        $this->resetErrorBag('archivo');
+
+        if ($this->uploadOrderId === null || ! $this->archivo instanceof UploadedFile) {
+            $this->addError('archivo', 'Selecciona un archivo PDF, DWG o imagen válida antes de subir.');
+
+            return;
+        }
+
+        try {
+            $attachments->store(
+                $this->archivo,
+                Order::class,
+                $this->uploadOrderId,
+                $this->categoria,
+                $user,
+                $this->archivoNotas !== '' ? $this->archivoNotas : null,
+            );
+        } catch (ValidationException $e) {
+            $this->setErrorBag($e->validator->errors());
+
+            return;
+        }
+
+        $this->reset(['uploadOrderId', 'archivo', 'archivoNotas']);
+        $this->categoria = 'dibujo_modelo';
+        $this->dispatch('toast', type: 'success', message: 'Documento técnico adjuntado.');
+    }
+
+    public function deleteAttachment(int $attachmentId, AttachmentService $attachments): void
+    {
+        $user = $this->currentUser();
+        abort_unless($user && $user->canValidateEngineering(), 403);
+
+        $attachment = Attachment::query()->findOrFail($attachmentId);
+        $attachments->delete($attachment, $user);
+        $this->dispatch('toast', type: 'info', message: 'Archivo eliminado.');
+    }
+
+    public function validateAndSendToQuality(int $orderId, QualityGateService $quality): void
+    {
+        $user = $this->currentUser();
+        abort_unless($user && $user->canValidateEngineering(), 403);
+        $this->resetErrorBag(['liberacion_ingenieria', 'engineering_checks', 'master_override']);
+
+        try {
+            $quality->releaseModelByEngineering(
+                $orderId,
+                $user,
+                $this->notesByOrder[$orderId] ?? null,
+                $this->checksByOrder[$orderId] ?? [],
+                $user->isMaster() && ! empty($this->masterOverrideByOrder[$orderId]),
+            );
+        } catch (ValidationException $e) {
+            $this->setErrorBag($e->validator->errors());
+
+            return;
+        }
+
+        unset($this->notesByOrder[$orderId], $this->checksByOrder[$orderId], $this->masterOverrideByOrder[$orderId]);
+        $this->dispatch('order-360-updated');
+        $this->dispatch('toast', type: 'success', message: '1ª validación de Ingeniería aprobada. Pedido enviado a Control de calidad para 2ª validación.');
+    }
+
+    public function openChecklist(int $orderId): void
+    {
+        abort_unless($this->currentUser()?->activo, 403);
+        $this->checklistOrderId = $orderId;
+    }
+
+    #[On('close-checklist-drawer')]
+    public function closeChecklist(): void
+    {
+        $this->checklistOrderId = null;
+    }
+
+    #[On('checklist-updated')]
+    #[On('order-360-updated')]
+    public function refreshBoard(): void {}
+
+    public function render(ChecklistService $checklist): View
+    {
+        $user = $this->currentUser();
+        abort_unless($user && $user->activo, 403);
+
+        $like = trim($this->search) !== '' ? '%'.trim($this->search).'%' : null;
+
+        $orders = Order::query()
+            ->with([
+                'purchaseOrder.company:id,codigo',
+                'purchaseOrder.client:id,nombre',
+                'product:id,nombre',
+                'material:id,nombre',
+                'warehouseModel:id,codigo_interno,zona,estante,repisa',
+                'engineeringModelReleasedBy:id,nombre',
+                'checklistSteps',
+                'carRequests.creator:id,nombre',
+            ])
+            ->whereNull('pedido_padre_id')
+            ->when($like, function ($q) use ($like): void {
+                $q->where(function ($sub) use ($like): void {
+                    $sub->whereLike('codigo', $like)
+                        ->orWhereHas('product', fn ($p) => $p->whereLike('nombre', $like))
+                        ->orWhereHas('purchaseOrder', fn ($po) => $po->whereLike('numero_interno', $like))
+                        ->orWhereHas('purchaseOrder.client', fn ($c) => $c->whereLike('nombre', $like));
+                });
+            })
+            ->orderByDesc('actualizado_en')
+            ->limit(60)
+            ->get();
+
+        $orderIds = $orders->pluck('id')->all();
+        $attachmentsByOrder = $orderIds === []
+            ? collect()
+            : Attachment::query()
+                ->where('entidad_tipo', Order::class)
+                ->whereIn('entidad_id', $orderIds)
+                ->orderByDesc('creado_en')
+                ->get()
+                ->groupBy('entidad_id');
+
+        $counts = [
+            'pending' => 0,
+            'waiting_model' => 0,
+            'validated' => 0,
+            'all' => $orders->count(),
+        ];
+
+        $rows = [];
+        foreach ($orders as $order) {
+            /** @var Order $order */
+            $steps = $order->checklistSteps->count() >= 13
+                ? $order->checklistSteps
+                : $checklist->ensureForOrder($order);
+
+            /** @var ProcessChecklistStep|null $gateStep */
+            $gateStep = $steps->firstWhere('numero', 4);
+            $stepStatus = $gateStep?->estado ?? 'pendiente';
+            $hasOpenCar = $order->carRequests->contains(static fn ($c): bool => $c->estado === 'abierto');
+            $qualityReleased = $stepStatus === 'completado' || $order->modelo_estado === 'liberado';
+            $engValidated = $order->hasEngineeringModelRelease() || $qualityReleased;
+            $readyForEng = ! $engValidated && ! $hasOpenCar && $stepStatus === 'en_curso';
+
+            if ($readyForEng) {
+                $counts['pending']++;
+            } elseif ($engValidated) {
+                $counts['validated']++;
+            } else {
+                $counts['waiting_model']++;
+            }
+
+            if ($this->filter === 'pending' && ! $readyForEng) {
+                continue;
+            }
+            if ($this->filter === 'waiting_model' && ($readyForEng || $engValidated)) {
+                continue;
+            }
+            if ($this->filter === 'validated' && ! $engValidated) {
+                continue;
+            }
+
+            $orderAttachments = $attachmentsByOrder[$order->id] ?? collect();
+            $priority = match (true) {
+                $readyForEng => 1,
+                $hasOpenCar => 2,
+                ! $engValidated => 3,
+                default => 4,
+            };
+
+            $rows[] = [
+                'order' => $order,
+                'step' => $gateStep,
+                'readyForEng' => $readyForEng,
+                'engValidated' => $engValidated,
+                'qualityReleased' => $qualityReleased,
+                'hasOpenCar' => $hasOpenCar,
+                'hasModelDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => $a->categoria === 'dibujo_modelo'),
+                'attachments' => $orderAttachments,
+                'priority' => $priority,
+            ];
+        }
+
+        usort($rows, static fn (array $a, array $b): int => $a['priority'] <=> $b['priority']);
+
+        return view('livewire.engineering.engineering-model-validation', [
+            'rows' => $rows,
+            'counts' => $counts,
+            'categoryOptions' => Labels::options('attachment_category'),
+            'canValidate' => $user->canValidateEngineering(),
+            'isMaster' => $user->isMaster(),
+        ]);
+    }
+
+    private function currentUser(): ?User
+    {
+        /** @var User|null $user */
+        $user = Auth::user();
+
+        return $user;
+    }
+}
+

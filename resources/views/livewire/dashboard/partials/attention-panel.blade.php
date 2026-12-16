@@ -112,9 +112,9 @@
         <div class="pt-3 border-t border-white/10 space-y-3">
             <div class="flex items-center justify-between gap-2">
                 <span class="text-label">Inventario en almacén de modelos</span>
-                <a href="{{ route('warehouse.models') }}" class="text-meta text-ember-400 hover:underline whitespace-nowrap">
+                <x-ui.btn size="sm" variant="ghost" icon="nav.warehouse" :href="route('warehouse.models')" class="min-h-8 px-2.5 text-xs">
                     Ir al almacén
-                </a>
+                </x-ui.btn>
             </div>
             <div class="grid gap-3 grid-cols-3">
                 <div class="rounded-xl bg-white/3 border border-white/5 p-3 space-y-0.5 min-w-0">

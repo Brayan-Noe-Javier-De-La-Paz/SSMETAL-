@@ -2,11 +2,11 @@
 
 namespace App\Support\Ui;
 
-use App\Models\CarRequest;
 use App\Models\Melt;
 use App\Models\Order;
 use App\Models\ProcessChecklistStep;
 use App\Models\WorkOrder;
+use App\Support\Modules;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -22,7 +22,7 @@ final class NavBadges
             return self::compute();
         }
 
-        return Cache::remember('ssmf_nav_badges_v2', now()->addSeconds(30), self::compute(...));
+        return Cache::remember('ssmf_nav_badges_v3', now()->addSeconds(30), self::compute(...));
     }
 
     /** @return array<string, int> */
@@ -34,6 +34,14 @@ final class NavBadges
                 ->where('cantidad_pendiente', '>', 0)
                 ->where('modelo_estado', '!=', 'liberado')
                 ->whereDoesntHave('checklistSteps', fn ($s) => $s->where('numero', 4)->where('estado', 'completado'))
+                ->count();
+
+            $engineeringValidation = (int) Order::query()
+                ->whereNull('pedido_padre_id')
+                ->whereNull('modelo_ingenieria_liberado_en')
+                ->where('modelo_estado', '!=', 'liberado')
+                ->whereDoesntHave('carRequests', fn ($c) => $c->where('estado', 'abierto'))
+                ->whereHas('checklistSteps', fn ($s) => $s->where('numero', 4)->where('estado', 'en_curso'))
                 ->count();
 
             $surveyPending = (int) Order::query()
@@ -48,9 +56,27 @@ final class NavBadges
                 ->whereHas('order.checklistSteps', fn ($q) => $q->where('numero', 4)->where('estado', 'completado'))
                 ->count();
 
+            $qualityGate1 = (int) Order::query()
+                ->whereNull('pedido_padre_id')
+                ->whereNotNull('modelo_ingenieria_liberado_en')
+                ->where('modelo_estado', '!=', 'liberado')
+                ->whereDoesntHave('carRequests', fn ($c) => $c->where('estado', 'abierto'))
+                ->whereHas('checklistSteps', fn ($s) => $s->where('numero', 4)->where('estado', 'en_curso'))
+                ->count();
+
+            $qualityGate2 = Modules::enabled('quality_gate2')
+                ? (int) ProcessChecklistStep::query()
+                    ->where('numero', 12)
+                    ->whereIn('estado', ['pendiente', 'en_curso'])
+                    ->whereHas('order', fn ($q) => $q->whereNull('pedido_padre_id'))
+                    ->whereHas('order.workOrders', fn ($q) => $q->where('estado', 'terminado'))
+                    ->count()
+                : 0;
+
             return [
                 'backlog' => (int) Order::query()->where('cantidad_pendiente', '>', 0)->count(),
                 'models_flow' => $modelsFlow,
+                'engineering_validation' => $engineeringValidation,
                 'warehouse' => 0,
                 'engineering' => $surveyPending + $sheetPending,
                 'melts_today' => (int) Melt::query()
@@ -63,16 +89,10 @@ final class NavBadges
                     ->whereIn('estado', ['pendiente', 'en_curso'])
                     ->whereHas('order', fn ($q) => $q->where('maquinado_confirmado', true))
                     ->count(),
-                'quality' => (int) ProcessChecklistStep::query()
-                    ->where(function ($q): void {
-                        $q->where(fn ($sub) => $sub->where('numero', 4)->where('estado', 'en_curso'))
-                            ->orWhere(fn ($sub) => $sub->where('numero', 12)->whereIn('estado', ['pendiente', 'en_curso']));
-                    })
-                    ->count(),
+                'quality' => $qualityGate1 + $qualityGate2,
             ];
         } catch (Throwable) {
             return [];
         }
     }
 }
-

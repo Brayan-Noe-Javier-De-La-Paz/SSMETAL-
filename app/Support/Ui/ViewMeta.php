@@ -30,6 +30,7 @@ final class ViewMeta
         'terminado' => ['icon' => 'view.completed', 'title' => 'Órdenes terminadas'],
         'warehouse.models' => ['icon' => 'view.warehouse', 'title' => 'Almacén de modelos'],
         'models.workflow' => ['icon' => 'view.models_flow', 'title' => 'Flujo de modelos'],
+        'engineering.validation' => ['icon' => 'view.engineering_validation', 'title' => 'Validación de Ingeniería'],
         'engineering.index' => ['icon' => 'view.engineering', 'title' => 'Hoja de proceso'],
         'quality.center' => ['icon' => 'view.quality', 'title' => 'Control de calidad'],
         'reports.index' => ['icon' => 'view.reports', 'title' => 'Reportes'],
