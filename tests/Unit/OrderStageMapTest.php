@@ -79,13 +79,14 @@ class OrderStageMapTest extends TestCase
         $map = app(OrderStageMap::class);
 
         $sales = $this->user('ventas');
+        $engineer = $this->user('ingenieria');
         $quality = $this->user('calidad');
         $viewer = $this->user('consulta');
 
         $order = $this->makeOrder();
         $steps = $checklist->ensureForOrder($order);
 
-        // Completar etapas 1..3 para quedar en Calidad G1 (etapa 4)
+        // Completar etapas 1..3 para quedar en etapa 4 (1ª Validación Ingeniería -> 2ª Validación Calidad)
         $checklist->updateStep($order->id, 1, 'completado', $sales);
         $checklist->updateStep($order->id, 2, 'completado', $this->user('almacen'));
         $checklist->updateStep($order->id, 3, 'completado', $this->user('almacen'));
@@ -98,11 +99,16 @@ class OrderStageMapTest extends TestCase
         $this->assertSame('current', $summaryForViewer['blocks'][2]['status']);
         $this->assertSame('pending', $summaryForViewer['blocks'][3]['status']);
         $this->assertFalse($summaryForViewer['next_action']['can_execute']);
-        $this->assertSame('Solo el área de Calidad puede liberar esta etapa.', $summaryForViewer['next_action']['disabled_reason']);
+        $this->assertSame('Solo el área de Ingeniería puede realizar la 1ª validación del modelo.', $summaryForViewer['next_action']['disabled_reason']);
 
+        $summaryForEngineering = $map->build($order->fresh(), $steps, $engineer);
+        $this->assertTrue($summaryForEngineering['next_action']['can_execute']);
+        $this->assertSame('Validar y enviar a Calidad', $summaryForEngineering['next_action']['label']);
+
+        $order->update(['modelo_ingenieria_liberado_en' => now(), 'modelo_ingenieria_liberado_por' => $engineer->id]);
         $summaryForQuality = $map->build($order->fresh(), $steps, $quality);
         $this->assertTrue($summaryForQuality['next_action']['can_execute']);
-        $this->assertSame('Liberar modelo y pasar a Hoja de proceso', $summaryForQuality['next_action']['label']);
+        $this->assertSame('Liberar y enviar a Ingeniería', $summaryForQuality['next_action']['label']);
     }
 
     public function test_open_car_marks_current_block_blocked(): void

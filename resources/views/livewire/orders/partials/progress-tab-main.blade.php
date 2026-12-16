@@ -42,6 +42,9 @@
             @foreach ($filteredSteps as $step)
                 @php
                     $canEdit = $canUpdateByStep[$step->numero] ?? false;
+                    $blockedReason = $blockedReasonByStep[$step->numero] ?? null;
+                    $masterStepOverride = ($isMaster ?? false) && ! empty($masterOverrideByStep[$step->numero]);
+                    $canCompleteStep = $blockedReason === null || $masterStepOverride;
                     $isCurrent = ($stageSummary['current_step']?->numero ?? null) === $step->numero;
                     $cardBorder = match (true) {
                         $isCurrent => 'border-ember-400/50',
@@ -85,15 +88,32 @@
 
                     @if ($canEdit)
                         <div class="space-y-2.5 pt-2 border-t border-white/10">
+                            @if ($blockedReason !== null && $step->estado !== 'completado')
+                                @if ($isMaster ?? false)
+                                    <x-ui.master-override-check
+                                        wire-model="masterOverrideByStep.{{ $step->numero }}"
+                                        :pending-label="$blockedReason"
+                                    />
+                                @else
+                                    <div class="rounded-lg border border-warn/35 bg-warn/10 px-3 py-2 text-xs text-warn">
+                                        <strong>Bloqueado:</strong> completa primero {{ $blockedReason }} para poder validar esta etapa.
+                                    </div>
+                                @endif
+                            @endif
+
                             <div class="flex flex-wrap gap-1.5">
                                 @foreach ($statusActions as $statusKey => $meta)
+                                    @php
+                                        $disableStatusBtn = $step->estado === $statusKey
+                                            || ($statusKey === 'completado' && ! $canCompleteStep);
+                                    @endphp
                                     <x-ui.btn
                                         size="sm"
                                         :variant="$step->estado === $statusKey ? 'primary' : 'ghost'"
                                         wire:click="setStepStatus({{ $step->numero }}, '{{ $statusKey }}')"
                                         wire:loading.attr="disabled"
                                         wire:target="setStepStatus({{ $step->numero }}, '{{ $statusKey }}')"
-                                        :disabled="$step->estado === $statusKey"
+                                        :disabled="$disableStatusBtn"
                                     >
                                         {{ $meta['label'] }}
                                     </x-ui.btn>

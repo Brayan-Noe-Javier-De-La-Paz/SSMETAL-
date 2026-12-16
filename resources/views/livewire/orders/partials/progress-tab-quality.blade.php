@@ -17,7 +17,7 @@
                 <x-ui.badge group="checklist_status" :value="$g1Step->estado" />
             @endif
             <x-ui.btn size="sm" variant="secondary" icon="nav.quality" :href="route('quality.center', ['q' => $order->codigo])">
-                Ir a Calidad →
+                Ir a Calidad
             </x-ui.btn>
         </div>
     </x-ui.card>
@@ -52,7 +52,7 @@
     <x-ui.card variant="solid" title="Inspección final · {{ $inspections->count() }}" icon="view.quality" class="space-y-3">
         <div class="flex justify-end">
             <x-ui.btn size="sm" variant="ghost" icon="action.inspect" :href="route('quality.center', ['compuerta' => 'inspecciones', 'q' => $order->codigo])">
-                Ir a Inspección final →
+                Ir a Inspección final
             </x-ui.btn>
         </div>
 

@@ -23,7 +23,7 @@
                     PDF Hoja de proceso
                 </x-ui.btn>
                 <x-ui.btn size="sm" variant="secondary" icon="nav.engineering" :href="route('engineering.index', ['q' => $order->codigo])">
-                    Abrir en Ingeniería →
+                    Abrir en Ingeniería
                 </x-ui.btn>
             </div>
         </div>
@@ -66,7 +66,7 @@
                     <x-ui.btn size="sm" variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.model-receipt', $model)">PDF</x-ui.btn>
                 @endif
                 <x-ui.btn size="sm" variant="secondary" icon="nav.warehouse" :href="route('warehouse.models', ['vista' => $model ? 'modelos' : 'fabricacion'])">
-                    Ir a Almacén →
+                    Ir a Almacén
                 </x-ui.btn>
             </div>
         </div>
@@ -76,7 +76,7 @@
     <x-ui.card variant="solid" title="Dibujos, acreditación visual y planos ({{ $attachments->count() }})" icon="field.attachment" class="space-y-3 lg:col-span-2">
         <div class="flex justify-end">
             <x-ui.btn size="sm" variant="secondary" icon="nav.engineering" :href="route('engineering.index', ['q' => $order->codigo])">
-                Ir a Ingeniería →
+                Ir a Ingeniería
             </x-ui.btn>
         </div>
 
@@ -103,11 +103,11 @@
                         </div>
                         <div class="flex items-center gap-1.5">
                             @if (in_array(strtolower($att->extension), array_merge(AttachmentService::IMAGE_EXTENSIONS, ['pdf']), true))
-                                <x-ui.btn size="sm" variant="ghost" icon="action.view" :href="route('attachments.preview', $att)" target="_blank">
+                                <x-ui.btn size="sm" variant="secondary" icon="action.view" :href="route('attachments.preview', $att)" target="_blank" class="min-h-9 px-3 text-xs">
                                     Ver
                                 </x-ui.btn>
                             @endif
-                            <x-ui.btn size="sm" variant="ghost" icon="action.download_pdf" :href="route('attachments.download', $att)">
+                            <x-ui.btn size="sm" variant="ghost" icon="action.download" :href="route('attachments.download', $att)" class="min-h-9 px-3 text-xs border-white/20 bg-white/8 hover:bg-white/15">
                                 Descargar
                             </x-ui.btn>
                         </div>

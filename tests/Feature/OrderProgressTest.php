@@ -10,6 +10,7 @@ use App\Models\Company;
 use App\Models\Furnace;
 use App\Models\Material;
 use App\Models\Order;
+use App\Models\ProcessChecklistStep;
 use App\Models\ProcessStatus;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
@@ -197,30 +198,12 @@ class OrderProgressTest extends TestCase
         ]);
     }
 
-    public function test_progress_view_protects_quantity_when_work_order_exists_and_replaces_drawer_links(): void
+    public function test_progress_view_protects_quantity_when_work_order_exists(): void
     {
-        Storage::fake('local');
-        $eng = $this->user('ingenieria');
-        $quality = $this->user('calidad');
         $master = $this->user('master');
-
         $order = $this->makeOrder();
-        $furnace = Furnace::create(['nombre' => 'Horno Progreso', 'capacidad_kg' => 500, 'estado' => 'disponible']);
-        $wo = WorkOrder::create([
-            'pedido_id' => $order->id,
-            'creado_por' => $master->id,
-            'horno_id' => $furnace->id,
-            'tipo' => 'interna',
-            'codigo' => 'SSMF-OTI-2026-00966',
-            'peso_kg' => 400,
-            'minutos_estimados' => 120,
-            'avance' => 100,
-            'fase' => 'Terminado',
-            'estado' => 'terminado',
-            'terminado_en' => now(),
-        ]);
+        $this->makeFinishedWorkOrder($order, $master);
 
-        // Con OT existente no debe permitir cambiar cantidad/peso unitario
         $this->actingAs($master);
         Livewire::test(OrderProgress::class, ['order' => $order])
             ->set('editQuantity', '99')
@@ -229,15 +212,25 @@ class OrderProgressTest extends TestCase
 
         $this->assertSame(5, $order->fresh()->cantidad);
 
-        // Con OT existente sí permite actualizar observaciones y programación
         Livewire::test(OrderProgress::class, ['order' => $order])
             ->set('editQuantity', '5')
             ->set('editObservations', 'Nota permitida con OT')
             ->call('saveOrderDetails')
             ->assertHasNoErrors();
-        $this->assertSame('Nota permitida con OT', $order->fresh()->observaciones);
 
-        // Flujo de Calidad e Ingeniería en pestañas
+        $this->assertSame('Nota permitida con OT', $order->fresh()->observaciones);
+    }
+
+    public function test_progress_tabs_follow_sequential_engineering_and_quality_flow(): void
+    {
+        Storage::fake('local');
+        $eng = $this->user('ingenieria');
+        $quality = $this->user('calidad');
+        $master = $this->user('master');
+
+        $order = $this->makeOrder();
+        $wo = $this->makeFinishedWorkOrder($order, $master);
+
         $checklist = app(ChecklistService::class);
         $checklist->ensureForOrder($order);
         $checklist->updateStep($order->id, 1, 'completado', $master);
@@ -252,6 +245,24 @@ class OrderProgressTest extends TestCase
             $eng,
         );
 
+        $this->actingAs($eng);
+        Livewire::test(OrderProgress::class, ['order' => $order])
+            ->call('executeNextAction')
+            ->assertHasNoErrors();
+        $this->assertTrue($order->fresh()->hasEngineeringModelRelease());
+
+        $this->actingAs($quality);
+        Livewire::test(OrderProgress::class, ['order' => $order, 'activeTab' => 'planos'])
+            ->assertSee('plano_prog.pdf')
+            ->call('executeNextAction')
+            ->assertHasNoErrors();
+        $this->assertSame('completado', $order->checklistSteps()->where('numero', 4)->value('estado'));
+
+        ProcessChecklistStep::query()
+            ->where('pedido_id', $order->id)
+            ->whereBetween('numero', [5, 11])
+            ->update(['estado' => 'completado', 'completado_en' => now()]);
+
         app(QualityGateService::class)->inspectAndRelease(
             $wo->id,
             ['dictamen' => 'aprobado', 'observaciones' => 'Lote aprobado progreso'],
@@ -259,18 +270,17 @@ class OrderProgressTest extends TestCase
             true,
         );
 
-        $this->actingAs($quality);
-        Livewire::test(OrderProgress::class, ['order' => $order, 'activeTab' => 'planos'])
-            ->assertSee('plano_prog.pdf')
-            ->call('selectTab', 'calidad')
+        Livewire::test(OrderProgress::class, ['order' => $order, 'activeTab' => 'calidad'])
             ->assertSee('SSMF-OTI-2026-00966')
-            ->assertSee('Lote aprobado progreso')
-            ->call('executeNextAction')
-            ->assertHasNoErrors();
+            ->assertSee('Lote aprobado progreso');
+    }
 
-        $this->assertSame('completado', $order->checklistSteps()->where('numero', 4)->value('estado'));
+    public function test_sidebar_order_and_direct_progress_links_replace_drawer_events(): void
+    {
+        $master = $this->user('master');
+        $order = $this->makeOrder();
+        $this->makeFinishedWorkOrder($order, $master);
 
-        // Verificar enlaces directos sin open-order-360 y orden del sidebar activo
         $this->actingAs($master);
         $this->get(route('backlog'))
             ->assertOk()
@@ -281,6 +291,7 @@ class OrderProgressTest extends TestCase
                 'Backlog de pedidos',
                 'Nuevo pedido',
                 'Flujo de modelos',
+                'Validación de Ingeniería',
                 'Control de calidad',
                 'Hoja de proceso',
                 'Almacén de modelos',
@@ -295,6 +306,25 @@ class OrderProgressTest extends TestCase
                 ->assertSee($progressUrl)
                 ->assertDontSee('open-order-360', false);
         }
+    }
+
+    private function makeFinishedWorkOrder(Order $order, User $creator): WorkOrder
+    {
+        $furnace = Furnace::create(['nombre' => 'Horno Progreso '.uniqid(), 'capacidad_kg' => 500, 'estado' => 'disponible']);
+
+        return WorkOrder::create([
+            'pedido_id' => $order->id,
+            'creado_por' => $creator->id,
+            'horno_id' => $furnace->id,
+            'tipo' => 'interna',
+            'codigo' => 'SSMF-OTI-2026-00966',
+            'peso_kg' => 400,
+            'minutos_estimados' => 120,
+            'avance' => 100,
+            'fase' => 'Terminado',
+            'estado' => 'terminado',
+            'terminado_en' => now(),
+        ]);
     }
 }
 

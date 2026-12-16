@@ -107,21 +107,16 @@
                     <span class="text-slate-100"><strong class="text-warn">Atención:</strong> {{ $autoBlock }}</span>
                 </div>
                 @if ($canToggleBlock)
-                    <button type="button" wire:click="$toggle('showBlockForm')" class="text-xs text-slate-300 hover:text-ember-400 underline cursor-pointer">
+                    <x-ui.btn size="sm" variant="ghost" icon="action.block" wire:click="$toggle('showBlockForm')" class="min-h-8 px-2.5 text-xs">
                         Marcar detención manual
-                    </button>
+                    </x-ui.btn>
                 @endif
             </div>
         @elseif ($canToggleBlock)
             <div class="flex justify-end">
-                <button
-                    type="button"
-                    wire:click="$toggle('showBlockForm')"
-                    class="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-warn cursor-pointer transition-colors min-h-9 px-2"
-                >
-                    <x-ui.icon name="action.block" size="sm" />
-                    <span>{{ $showBlockForm ? 'Cerrar motivo de detención' : 'Marcar detención / bloqueo' }}</span>
-                </button>
+                <x-ui.btn size="sm" variant="ghost" icon="action.block" wire:click="$toggle('showBlockForm')" class="min-h-9 px-3 text-xs">
+                    {{ $showBlockForm ? 'Cerrar motivo de detención' : 'Marcar detención / bloqueo' }}
+                </x-ui.btn>
             </div>
         @endif
 

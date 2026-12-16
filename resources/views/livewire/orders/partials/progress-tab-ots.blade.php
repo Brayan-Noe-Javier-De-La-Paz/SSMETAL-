@@ -46,7 +46,9 @@
                             <div class="flex items-center gap-3">
                                 <strong class="text-ember-400 num">{{ $wo->avance }}%</strong>
                                 @if ($wo->estado === 'en_proceso')
-                                    <a href="{{ route('process') }}" class="text-ember-400 hover:underline font-medium">Ir a Proceso →</a>
+                                    <x-ui.btn size="sm" variant="secondary" icon="action.arrow_right" :href="route('process')" class="min-h-8 px-2.5 text-xs">
+                                        Ir a Proceso
+                                    </x-ui.btn>
                                 @endif
                             </div>
                         </div>

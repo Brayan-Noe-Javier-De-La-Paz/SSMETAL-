@@ -57,6 +57,7 @@ class OrderDrawerQuery
             'lastStepActivity' => $this->lastStepActivity($steps),
             'lastAudit' => $this->lastAudit($order),
             'canUpdateByStep' => $this->stepPermissions($steps, $user),
+            'blockedReasonByStep' => $this->stepBlockReasons($order, $steps),
             'areaLabels' => ChecklistService::AREA_LABELS,
             'presetBlockReasons' => OrderBlockService::PRESET_REASONS,
         ], $this->userCapabilities($user));
@@ -185,10 +186,31 @@ class OrderDrawerQuery
         return $permissions;
     }
 
+    /**
+     * @param  Collection<int, ProcessChecklistStep>  $steps
+     * @return array<int, string|null>
+     */
+    private function stepBlockReasons(Order $order, Collection $steps): array
+    {
+        $reasons = [];
+        foreach ($steps as $step) {
+            /** @var ProcessChecklistStep $step */
+            $prevPending = $this->checklist->firstPendingPreviousStep($order, $steps, (int) $step->numero);
+            $reasons[$step->numero] = $prevPending
+                ? "Etapa previa #{$prevPending->numero} «{$prevPending->nombre}» pendiente"
+                : ((int) $step->numero === 4 && ! $order->hasEngineeringModelRelease()
+                    ? '1ª Validación de Ingeniería pendiente'
+                    : null);
+        }
+
+        return $reasons;
+    }
+
     /** @return array<string, bool> */
     private function userCapabilities(User $user): array
     {
         return [
+            'isMaster' => $user->isMaster(),
             'canToggleBlock' => $this->blocks->canToggleBlock($user),
             'canManage' => $user->canManage(),
             'canViewFinancials' => $user->canViewFinancials(),

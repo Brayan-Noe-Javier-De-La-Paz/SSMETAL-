@@ -179,26 +179,35 @@ class OrderStageMap
         $destination = $this->nextDestinationName($stepNum, $stepsByNumber);
 
         $action = match ($stepNum) {
-            4 => $order->isModelOnlyRoute()
+            4 => ! $order->hasEngineeringModelRelease()
                 ? [
-                    'type' => 'release_model_g1',
-                    'label' => 'Liberar modelo y cerrar pedido',
-                    'destination' => 'Fin del flujo',
-                    'can_execute' => $user->canInspect(),
-                    'disabled_reason' => $user->canInspect() ? null : 'Solo el área de Calidad puede liberar esta etapa.',
+                    'type' => 'release_model_eng',
+                    'label' => 'Validar y enviar a Calidad',
+                    'destination' => 'Control de calidad',
+                    'can_execute' => $user->canValidateEngineering(),
+                    'disabled_reason' => $user->canValidateEngineering() ? null : 'Solo el área de Ingeniería puede realizar la 1ª validación del modelo.',
                     'step_number' => 4,
                 ]
-                : [
-                    'type' => 'release_model_g1',
-                    'label' => 'Liberar modelo y pasar a Hoja de proceso',
-                    'destination' => 'Hoja de proceso',
-                    'can_execute' => $user->canInspect(),
-                    'disabled_reason' => $user->canInspect() ? null : 'Solo el área de Calidad puede liberar esta etapa.',
-                    'step_number' => 4,
-                ],
+                : ($order->isModelOnlyRoute()
+                    ? [
+                        'type' => 'release_model_g1',
+                        'label' => 'Liberar y finalizar pedido',
+                        'destination' => 'Fin del flujo',
+                        'can_execute' => $user->canInspect(),
+                        'disabled_reason' => $user->canInspect() ? null : 'Solo el área de Calidad puede liberar esta etapa.',
+                        'step_number' => 4,
+                    ]
+                    : [
+                        'type' => 'release_model_g1',
+                        'label' => 'Liberar y enviar a Ingeniería',
+                        'destination' => 'Hoja de proceso',
+                        'can_execute' => $user->canInspect(),
+                        'disabled_reason' => $user->canInspect() ? null : 'Solo el área de Calidad puede liberar esta etapa.',
+                        'step_number' => 4,
+                    ]),
             5 => [
                 'type' => 'complete_step',
-                'label' => 'Completar Hoja de proceso y pasar a Fundición',
+                'label' => 'Aprobar y enviar a Producción',
                 'destination' => 'Fundición',
                 'can_execute' => $user->canValidateEngineering(),
                 'disabled_reason' => $user->canValidateEngineering() ? null : 'Solo Ingeniería puede aprobar la Hoja de proceso.',

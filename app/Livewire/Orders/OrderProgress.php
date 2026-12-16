@@ -14,9 +14,9 @@ use App\Services\Orders\OrderProgressService;
 use App\Services\Orders\OrderStageMap;
 use App\Services\Quality\QualityGateService;
 use App\Services\Warehouse\ModelWarehouseService;
-use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -44,6 +44,9 @@ class OrderProgress extends Component
 
     /** @var array<int, string> */
     public array $notesByStep = [];
+
+    /** @var array<int, bool> */
+    public array $masterOverrideByStep = [];
 
     public string $editStatusId = '';
 
@@ -159,7 +162,18 @@ class OrderProgress extends Component
         }
 
         try {
-            if ($action['type'] === 'release_model_g1') {
+            if ($action['type'] === 'release_model_eng') {
+                $step4 = $steps->firstWhere('numero', 4);
+                if ($step4 && $step4->estado === 'pendiente') {
+                    $step4->update([
+                        'estado' => 'en_curso',
+                        'responsable_id' => $user->id,
+                        'notas' => 'Turnado a 1ª validación de Ingeniería desde Progreso',
+                    ]);
+                }
+                $engChecks = array_fill_keys(array_keys(QualityGateService::REQUIRED_ENGINEERING_CHECKS), true);
+                $quality->releaseModelByEngineering($order->id, $user, '1ª validación aprobada desde Progreso del pedido', $engChecks);
+            } elseif ($action['type'] === 'release_model_g1') {
                 $step4 = $steps->firstWhere('numero', 4);
                 if ($step4 && $step4->estado === 'pendiente') {
                     $checklist->updateStep($order->id, 4, 'en_curso', $user, 'Turnado a Calidad desde Progreso');
@@ -191,12 +205,21 @@ class OrderProgress extends Component
         abort_unless($user && $user->activo, 403);
 
         try {
-            $step = $service->updateStep($this->orderId, $stepNumber, $status, $user, $this->notesByStep[$stepNumber] ?? null);
+            $step = $service->updateStep(
+                $this->orderId,
+                $stepNumber,
+                $status,
+                $user,
+                $this->notesByStep[$stepNumber] ?? null,
+                $user->isMaster() && ! empty($this->masterOverrideByStep[$stepNumber]),
+            );
         } catch (ValidationException $e) {
             $this->dispatch('toast', type: 'warn', message: $e->validator->errors()->first());
 
             return;
         }
+
+        unset($this->masterOverrideByStep[$stepNumber]);
 
         $this->syncEditableFields(Order::query()->findOrFail($this->orderId));
         $this->dispatch('order-360-updated');
@@ -304,8 +327,11 @@ class OrderProgress extends Component
         $data['totalLevelCharacteristics'] = count(CastingLevel::availableCharacteristics());
         $data['hasWorkOrders'] = $order->workOrders()->exists();
 
-        return view('livewire.orders.order-progress', $data)
-            ->title("Progreso · {$order->codigo}");
+        /** @var View $view */
+        $view = view('livewire.orders.order-progress', $data);
+        $view->macroCall('title', ["Progreso · {$order->codigo}"]);
+
+        return $view;
     }
 
     private function syncEditableFields(Order $order): void
