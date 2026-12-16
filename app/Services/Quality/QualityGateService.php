@@ -11,6 +11,7 @@ use App\Models\QualityInspection;
 use App\Models\User;
 use App\Models\WorkOrder;
 use App\Services\Floor\ChecklistService;
+use App\Support\Ui\NavBadges;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -98,11 +99,19 @@ class QualityGateService
                     ->update(['estado' => 'en_curso', 'responsable_id' => $user->id]);
             }
 
-            if ($order->requiresDoubleModelRelease() && ! $order->hasModelDrawing() && ! $canMasterBypass) {
+            if ($order->isModelOnlyRoute() && ! $order->hasModelDrawing() && ! $canMasterBypass) {
                 throw ValidationException::withMessages([
                     'liberacion_ingenieria' => $user->isMaster()
-                        ? 'Falta el Dibujo de modelo (proyecto nuevo). Adjúntalo o marca el check obligatorio de validación Master.'
-                        : 'En proyectos nuevos o prototipos debes adjuntar primero el Dibujo de modelo (con contracción y sobrematerial) antes de aprobar la 1ª validación.',
+                        ? 'Falta el Dibujo de modelo. Adjúntalo o marca el check obligatorio de validación Master.'
+                        : 'En pedidos de solo modelo debes adjuntar primero el Dibujo de modelo antes de habilitar y aprobar la 1ª validación.',
+                ]);
+            }
+
+            if (! $order->isModelOnlyRoute() && ! $order->hasTechnicalDrawingOrPlan() && ! $canMasterBypass) {
+                throw ValidationException::withMessages([
+                    'liberacion_ingenieria' => $user->isMaster()
+                        ? 'Falta al menos un archivo técnico (Plano de pieza o Dibujo de modelo). Adjúntalo o marca el check obligatorio de validación Master.'
+                        : 'Debes adjuntar al menos 1 archivo (Plano de pieza o Dibujo de modelo) para habilitar y aprobar la 1ª validación de Ingeniería.',
                 ]);
             }
 
@@ -138,6 +147,8 @@ class QualityGateService
                     'master_override' => $canMasterBypass,
                 ],
             ]);
+
+            NavBadges::flush();
 
             return $order->refresh();
         }, 3);

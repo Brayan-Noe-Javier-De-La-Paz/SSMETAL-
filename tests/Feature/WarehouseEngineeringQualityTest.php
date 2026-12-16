@@ -227,10 +227,16 @@ class WarehouseEngineeringQualityTest extends TestCase
         $this->assertSame('completado', $order->checklistSteps()->where('numero', 2)->value('estado'));
         $this->assertSame('en_curso', $order->checklistSteps()->where('numero', 4)->value('estado'));
 
-        // 2.5) Ingeniería aprueba 1ª validación y turna a Control de calidad
+        // 2.5) Ingeniería adjunta plano/dibujo obligatorio y aprueba 1ª validación para turnar a Control de calidad
         $engChecks = ['geometria_dibujo' => true, 'contraccion_angulos' => true, 'cajas_particion' => true];
         $this->actingAs($engineer);
         Livewire::test(EngineeringModelValidation::class)
+            ->assertDontSee('1ª Validación técnica obligatoria de Ingeniería')
+            ->call('selectForUpload', $order->id, 'dibujo_modelo')
+            ->set('archivo', UploadedFile::fake()->create('dibujo_modelo.pdf', 80, 'application/pdf'))
+            ->call('uploadAttachment')
+            ->assertHasNoErrors()
+            ->assertSee('1ª Validación técnica obligatoria de Ingeniería')
             ->set("checksByOrder.{$order->id}", $engChecks)
             ->call('validateAndSendToQuality', $order->id)
             ->assertHasNoErrors();
@@ -365,9 +371,13 @@ class WarehouseEngineeringQualityTest extends TestCase
             ->get(route('attachments.preview', $attachment))
             ->assertOk();
 
-        // Ingeniería aprueba 1ª validación y envía a Calidad
+        // Ingeniería adjunta plano obligatorio, aprueba 1ª validación y envía a Calidad
         $this->actingAs($engineer);
         Livewire::test(EngineeringModelValidation::class)
+            ->call('selectForUpload', $order->id, 'plano')
+            ->set('archivo', UploadedFile::fake()->create('plano_visual.pdf', 80, 'application/pdf'))
+            ->call('uploadAttachment')
+            ->assertHasNoErrors()
             ->set("checksByOrder.{$order->id}", ['geometria_dibujo' => true, 'contraccion_angulos' => true, 'cajas_particion' => true])
             ->call('validateAndSendToQuality', $order->id)
             ->assertHasNoErrors();
@@ -482,6 +492,10 @@ class WarehouseEngineeringQualityTest extends TestCase
 
         $this->actingAs($engineer);
         Livewire::test(EngineeringModelValidation::class)
+            ->call('selectForUpload', $order->id, 'dibujo_modelo')
+            ->set('archivo', UploadedFile::fake()->create('dibujo_solo_modelo.pdf', 80, 'application/pdf'))
+            ->call('uploadAttachment')
+            ->assertHasNoErrors()
             ->set("checksByOrder.{$order->id}", ['geometria_dibujo' => true, 'contraccion_angulos' => true, 'cajas_particion' => true])
             ->call('validateAndSendToQuality', $order->id)
             ->assertHasNoErrors();
@@ -540,12 +554,16 @@ class WarehouseEngineeringQualityTest extends TestCase
         ], $sales, $photo);
 
         $countsBefore = \App\Support\Ui\NavBadges::counts();
-        $this->assertSame(1, $countsBefore['models_flow']);
+        $this->assertSame(0, $countsBefore['models_flow']);
         $this->assertSame(1, $countsBefore['engineering_validation']);
         $this->assertSame(0, $countsBefore['quality']);
 
         $this->actingAs($engineer);
         Livewire::test(EngineeringModelValidation::class)
+            ->call('selectForUpload', $order->id, 'plano')
+            ->set('archivo', UploadedFile::fake()->create('plano_cnt.pdf', 80, 'application/pdf'))
+            ->call('uploadAttachment')
+            ->assertHasNoErrors()
             ->set("checksByOrder.{$order->id}", ['geometria_dibujo' => true, 'contraccion_angulos' => true, 'cajas_particion' => true])
             ->call('validateAndSendToQuality', $order->id)
             ->assertHasNoErrors();
@@ -553,5 +571,78 @@ class WarehouseEngineeringQualityTest extends TestCase
         $countsAfter = \App\Support\Ui\NavBadges::counts();
         $this->assertSame(0, $countsAfter['engineering_validation']);
         $this->assertSame(1, $countsAfter['quality']);
+    }
+
+    public function test_uploaded_attachments_cannot_be_deleted_and_can_only_be_replaced_in_their_own_view(): void
+    {
+        Storage::fake(AttachmentService::DISK);
+
+        $sales = $this->user('ventas');
+        $engineer = $this->user('ingenieria');
+
+        $company = Company::where('codigo', 'SSMF')->firstOrFail();
+        $client = Client::create(['nombre' => 'Cliente Adjuntos Seguros SA']);
+        $material = Material::where('tipo', 'fundicion')->firstOrFail();
+        $product = Product::create([
+            'codigo_interno' => 'PRD-ATT-01',
+            'nombre' => 'Pieza Adjuntos',
+            'material_id' => $material->id,
+            'peso_unitario_kg' => 25,
+        ]);
+
+        $photo = UploadedFile::fake()->create('acreditacion_inicial.jpg', 80, 'image/jpeg');
+        $order = app(OrderIntakeService::class)->createOrderWithFlow([
+            'modo_compra' => 'nueva',
+            'po_empresa_id' => $company->id,
+            'po_cliente_id' => $client->id,
+            'po_numero_interno' => 'OCI-ATT-01',
+            'po_fecha_compromiso' => today()->addDays(10)->toDateString(),
+            'flujo_entrada' => 'con_modelo',
+            'tipo_pedido' => 'fundicion',
+            'requiere_maquinado' => false,
+            'producto_id' => $product->id,
+            'material_id' => $material->id,
+            'cantidad' => 2,
+            'peso_unitario_kg' => 25,
+        ], $sales, $photo);
+
+        $attachmentsService = app(AttachmentService::class);
+        $otherStageAttachment = $order->attachments()->firstOrFail();
+        $drawingAttachment = $attachmentsService->store(
+            UploadedFile::fake()->create('dibujo_v1.pdf', 60, 'application/pdf'),
+            Order::class,
+            $order->id,
+            'dibujo_modelo',
+            $engineer,
+        );
+
+        $this->assertFalse(method_exists(EngineeringModelValidation::class, 'deleteAttachment'));
+        $this->assertFalse(method_exists(TechnicalValidation::class, 'deleteAttachment'));
+
+        $this->actingAs($engineer);
+
+        // En 1ª validación no aparece botón "Quitar" y no se puede reemplazar un documento de otra etapa (acreditación visual)
+        Livewire::test(EngineeringModelValidation::class)
+            ->assertDontSee('Quitar')
+            ->assertSee('Reemplazar')
+            ->call('selectForReplace', $order->id, $otherStageAttachment->id)
+            ->assertHasErrors('archivo')
+            ->assertSet('replaceAttachmentId', null);
+
+        // Sí se puede reemplazar un documento propio (dibujo_modelo) y deja trazabilidad en bitácora
+        Livewire::test(EngineeringModelValidation::class)
+            ->call('selectForReplace', $order->id, $drawingAttachment->id)
+            ->assertHasNoErrors()
+            ->assertSet('replaceAttachmentId', $drawingAttachment->id)
+            ->set('archivo', UploadedFile::fake()->create('dibujo_v2.pdf', 75, 'application/pdf'))
+            ->call('uploadAttachment')
+            ->assertHasNoErrors();
+
+        $this->assertSame('dibujo_v2.pdf', $drawingAttachment->fresh()->nombre_original);
+        $this->assertDatabaseHas((new \App\Models\AuditLog)->getTable(), [
+            'accion' => 'documento.reemplazado',
+            'entidad' => 'archivos_adjuntos',
+            'entidad_id' => $drawingAttachment->id,
+        ]);
     }
 }

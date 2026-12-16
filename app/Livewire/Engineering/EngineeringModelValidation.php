@@ -27,6 +27,8 @@ class EngineeringModelValidation extends Component
 {
     use WithFileUploads;
 
+    public const OWN_ATTACHMENT_CATEGORIES = ['dibujo_modelo', 'plano'];
+
     private const ALLOWED_FILTERS = ['pending', 'waiting_model', 'validated', 'all'];
 
     #[Url(as: 'filtro', except: 'pending')]
@@ -37,8 +39,16 @@ class EngineeringModelValidation extends Component
 
     public ?int $uploadOrderId = null;
 
+    public ?int $replaceAttachmentId = null;
+
     /** @var UploadedFile|null */
     public mixed $archivo = null;
+
+    /** @var array<int, UploadedFile> */
+    public array $planosFiles = [];
+
+    /** @var array<int, UploadedFile> */
+    public array $dibujosFiles = [];
 
     public string $categoria = 'dibujo_modelo';
 
@@ -73,11 +83,35 @@ class EngineeringModelValidation extends Component
     {
         abort_unless($this->currentUser()?->canValidateEngineering(), 403);
 
-        $this->uploadOrderId = $this->uploadOrderId === $orderId ? null : $orderId;
-        $this->reset(['archivo', 'archivoNotas']);
-        $this->categoria = array_key_exists($defaultCategory, Labels::options('attachment_category'))
+        $this->uploadOrderId = ($this->uploadOrderId === $orderId && $this->replaceAttachmentId === null) ? null : $orderId;
+        $this->replaceAttachmentId = null;
+        $this->reset(['archivo', 'planosFiles', 'dibujosFiles', 'archivoNotas']);
+        $this->categoria = in_array($defaultCategory, self::OWN_ATTACHMENT_CATEGORIES, true)
             ? $defaultCategory
             : 'dibujo_modelo';
+        $this->resetErrorBag('archivo');
+    }
+
+    public function selectForReplace(int $orderId, int $attachmentId): void
+    {
+        abort_unless($this->currentUser()?->canValidateEngineering(), 403);
+
+        $attachment = Attachment::query()
+            ->where('id', $attachmentId)
+            ->where('entidad_tipo', Order::class)
+            ->where('entidad_id', $orderId)
+            ->firstOrFail();
+
+        if (! in_array($attachment->categoria, self::OWN_ATTACHMENT_CATEGORIES, true)) {
+            $this->addError('archivo', 'Este documento pertenece a otra etapa del proceso y solo puede reemplazarse desde su propia vista.');
+
+            return;
+        }
+
+        $this->uploadOrderId = $orderId;
+        $this->replaceAttachmentId = $attachment->id;
+        $this->categoria = (string) $attachment->categoria;
+        $this->reset(['archivo', 'planosFiles', 'dibujosFiles', 'archivoNotas']);
         $this->resetErrorBag('archivo');
     }
 
@@ -87,40 +121,71 @@ class EngineeringModelValidation extends Component
         abort_unless($user && $user->canValidateEngineering(), 403);
         $this->resetErrorBag('archivo');
 
-        if ($this->uploadOrderId === null || ! $this->archivo instanceof UploadedFile) {
-            $this->addError('archivo', 'Selecciona un archivo PDF, DWG o imagen válida antes de subir.');
+        $wasReplace = $this->replaceAttachmentId !== null;
+        $planos = array_values(array_filter($this->planosFiles, static fn ($f): bool => $f instanceof UploadedFile));
+        $dibujos = array_values(array_filter($this->dibujosFiles, static fn ($f): bool => $f instanceof UploadedFile));
+
+        if ($this->uploadOrderId === null) {
+            return;
+        }
+
+        if ($wasReplace && ! $this->archivo instanceof UploadedFile) {
+            $this->addError('archivo', 'Selecciona un archivo PDF, DWG o imagen válida antes de reemplazar.');
 
             return;
         }
 
+        if (! $wasReplace && ! $this->archivo instanceof UploadedFile && $planos === [] && $dibujos === []) {
+            $this->addError('archivo', 'Selecciona al menos un archivo PDF, DWG o imagen válida antes de subir.');
+
+            return;
+        }
+
+        $notes = $this->archivoNotas !== '' ? $this->archivoNotas : null;
+        $uploadedCount = 0;
+
         try {
-            $attachments->store(
-                $this->archivo,
-                Order::class,
-                $this->uploadOrderId,
-                $this->categoria,
-                $user,
-                $this->archivoNotas !== '' ? $this->archivoNotas : null,
-            );
+            if ($wasReplace) {
+                $attachment = Attachment::query()
+                    ->where('id', $this->replaceAttachmentId)
+                    ->where('entidad_tipo', Order::class)
+                    ->where('entidad_id', $this->uploadOrderId)
+                    ->firstOrFail();
+
+                $attachments->replace(
+                    $attachment,
+                    $this->archivo,
+                    $user,
+                    $notes,
+                    self::OWN_ATTACHMENT_CATEGORIES,
+                );
+                $uploadedCount = 1;
+            } else {
+                foreach ($planos as $file) {
+                    $attachments->store($file, Order::class, $this->uploadOrderId, 'plano', $user, $notes);
+                    $uploadedCount++;
+                }
+                foreach ($dibujos as $file) {
+                    $attachments->store($file, Order::class, $this->uploadOrderId, 'dibujo_modelo', $user, $notes);
+                    $uploadedCount++;
+                }
+                if ($this->archivo instanceof UploadedFile) {
+                    $attachments->store($this->archivo, Order::class, $this->uploadOrderId, $this->categoria, $user, $notes);
+                    $uploadedCount++;
+                }
+            }
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
 
             return;
         }
 
-        $this->reset(['uploadOrderId', 'archivo', 'archivoNotas']);
+        $this->reset(['uploadOrderId', 'replaceAttachmentId', 'archivo', 'planosFiles', 'dibujosFiles', 'archivoNotas']);
         $this->categoria = 'dibujo_modelo';
-        $this->dispatch('toast', type: 'success', message: 'Documento técnico adjuntado.');
-    }
-
-    public function deleteAttachment(int $attachmentId, AttachmentService $attachments): void
-    {
-        $user = $this->currentUser();
-        abort_unless($user && $user->canValidateEngineering(), 403);
-
-        $attachment = Attachment::query()->findOrFail($attachmentId);
-        $attachments->delete($attachment, $user);
-        $this->dispatch('toast', type: 'info', message: 'Archivo eliminado.');
+        $message = $wasReplace
+            ? 'Documento técnico reemplazado.'
+            : ($uploadedCount > 1 ? "{$uploadedCount} documentos técnicos adjuntados." : 'Documento técnico adjuntado.');
+        $this->dispatch('toast', type: 'success', message: $message);
     }
 
     public function validateAndSendToQuality(int $orderId, QualityGateService $quality): void
@@ -261,6 +326,7 @@ class EngineeringModelValidation extends Component
                 'qualityReleased' => $qualityReleased,
                 'hasOpenCar' => $hasOpenCar,
                 'hasModelDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => $a->categoria === 'dibujo_modelo'),
+                'hasTechnicalDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => in_array($a->categoria, ['dibujo_modelo', 'plano'], true)),
                 'attachments' => $orderAttachments,
                 'priority' => $priority,
             ];
@@ -268,10 +334,24 @@ class EngineeringModelValidation extends Component
 
         usort($rows, static fn (array $a, array $b): int => $a['priority'] <=> $b['priority']);
 
+        $foundryRows = array_values(array_filter(
+            $rows,
+            static fn (array $row): bool => ! $row['order']->isModelOnlyRoute(),
+        ));
+        $modelOnlyRows = array_values(array_filter(
+            $rows,
+            static fn (array $row): bool => $row['order']->isModelOnlyRoute(),
+        ));
+
         return view('livewire.engineering.engineering-model-validation', [
             'rows' => $rows,
+            'foundryRows' => $foundryRows,
+            'modelOnlyRows' => $modelOnlyRows,
             'counts' => $counts,
-            'categoryOptions' => Labels::options('attachment_category'),
+            'categoryOptions' => array_intersect_key(
+                Labels::options('attachment_category'),
+                array_flip(self::OWN_ATTACHMENT_CATEGORIES),
+            ),
             'canValidate' => $user->canValidateEngineering(),
             'isMaster' => $user->isMaster(),
         ]);

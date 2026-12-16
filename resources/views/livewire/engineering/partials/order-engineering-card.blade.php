@@ -63,7 +63,16 @@
             @endif
             @if ($canValidate)
                 <div class="pt-1 space-y-2">
-                    <input type="file" wire:model="archivo" accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp" class="{{ Presets::cls('field.control') }} text-sm" />
+                    <x-ui.dropzone
+                        name="archivo"
+                        id="dz-survey-{{ $order->id }}"
+                        label="Dibujo de levantamiento (.pdf, .dwg, .jpg, .png)"
+                        wire-model="archivo"
+                        :file="$archivo"
+                        accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
+                        :required="true"
+                        clear-action="$set('archivo', null)"
+                    />
                     <div class="flex justify-end">
                         <x-ui.btn size="sm" variant="primary" icon="action.upload_file" wire:click="uploadSurveyDrawing({{ $order->id }})" wire:loading.attr="disabled" :disabled="! $archivo">
                             Acreditar dibujo de levantamiento
@@ -106,11 +115,15 @@
         @if ($attachments->isNotEmpty())
             <div class="space-y-1.5">
                 @foreach ($attachments as $att)
+                    @php
+                        $canReplaceAtt = $canValidate
+                            && in_array($att->categoria, \App\Livewire\Engineering\TechnicalValidation::OWN_ATTACHMENT_CATEGORIES, true);
+                    @endphp
                     <x-ui.attachment-row
                         wire:key="att-{{ $att->id }}"
                         :attachment="$att"
-                        :can-delete="$canValidate"
-                        :delete-action="'deleteAttachment(' . $att->id . ')'"
+                        :can-replace="$canReplaceAtt"
+                        :replace-action="'selectForReplace(' . $order->id . ', ' . $att->id . ')'"
                     />
                 @endforeach
             </div>
@@ -119,28 +132,49 @@
         @endif
 
         @if ($isUploadingHere)
-            <div class="pt-2 border-t border-white/10 space-y-2.5">
-                <div class="grid gap-2 sm:grid-cols-2">
-                    <div class="min-w-0">
-                        <label class="{{ Presets::get('field.label') }}">Categoría</label>
-                        <select wire:model.live="categoria" class="{{ Presets::cls('field.control') }}">
-                            @foreach ($categoryOptions as $k => $v)
-                                <option wire:key="cat-{{ $k }}" value="{{ $k }}">{{ $v }}</option>
-                            @endforeach
-                        </select>
+            <div class="pt-3 border-t border-white/10 space-y-3">
+                @if ($replaceAttachmentId)
+                    <div class="rounded-lg border border-ember-500/35 bg-ember-500/10 px-3 py-1.5 text-xs text-ember-300">
+                        Reemplazando documento existente (el archivo anterior se sustituye conservando trazabilidad en bitácora).
                     </div>
-                    <div class="min-w-0">
-                        <label class="{{ Presets::get('field.label') }}">Archivo (.pdf, .dwg, .jpg, .png)</label>
-                        <input type="file" wire:model="archivo" accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp" class="{{ Presets::cls('field.control') }} text-sm" />
-                    </div>
+                @endif
+                <div class="min-w-0">
+                    <label class="{{ Presets::get('field.label') }}">Categoría</label>
+                    <select wire:model.live="categoria" @disabled($replaceAttachmentId !== null) class="{{ Presets::cls('field.control') }}">
+                        @foreach ($categoryOptions as $k => $v)
+                            <option wire:key="cat-{{ $k }}" value="{{ $k }}">{{ $v }}</option>
+                        @endforeach
+                    </select>
                 </div>
-                @error('archivo')
-                    <p class="{{ Presets::get('field.error') }}" role="alert">{{ $message }}</p>
-                @enderror
+                @if ($replaceAttachmentId)
+                    <x-ui.dropzone
+                        name="archivo"
+                        id="dz-eng-rep-{{ $order->id }}"
+                        label="Archivo de reemplazo (.pdf, .dwg, .jpg, .png)"
+                        wire-model="archivo"
+                        :file="$archivo"
+                        accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
+                        :required="true"
+                        clear-action="$set('archivo', null)"
+                    />
+                @else
+                    <x-ui.dropzone
+                        name="archivos"
+                        id="dz-eng-{{ $order->id }}"
+                        label="Archivo(s) técnico(s) (.pdf, .dwg, .jpg, .png)"
+                        wire-model="archivos"
+                        :file="$archivos"
+                        accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
+                        hint="Puedes arrastrar o seleccionar varios archivos a la vez (máx. 20 MB c/u)."
+                        :multiple="true"
+                        :required="true"
+                        clear-action="$set('archivos', [])"
+                    />
+                @endif
                 <x-ui.field name="archivoNotas" label="Nota del plano (opcional)" wire:model.blur="archivoNotas" />
                 <div class="flex justify-end">
-                    <x-ui.btn size="sm" variant="primary" icon="action.upload_file" wire:click="uploadAttachment" wire:loading.attr="disabled" :disabled="! $archivo">
-                        Subir documento
+                    <x-ui.btn size="sm" variant="primary" icon="action.upload_file" wire:click="uploadAttachment" wire:loading.attr="disabled" :disabled="$replaceAttachmentId ? ! $archivo : empty($archivos)">
+                        {{ $replaceAttachmentId ? 'Reemplazar documento' : 'Subir documento(s)' }}
                     </x-ui.btn>
                 </div>
             </div>

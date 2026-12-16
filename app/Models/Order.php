@@ -209,6 +209,21 @@ class Order extends Model
             ->exists();
     }
 
+    public function hasTechnicalDrawingOrPlan(): bool
+    {
+        if ($this->relationLoaded('attachments')) {
+            return $this->attachments->contains(
+                static fn (Attachment $a): bool => in_array($a->categoria, ['dibujo_modelo', 'plano'], true)
+            );
+        }
+
+        return Attachment::query()
+            ->where('entidad_tipo', self::class)
+            ->where('entidad_id', $this->id)
+            ->whereIn('categoria', ['dibujo_modelo', 'plano'])
+            ->exists();
+    }
+
     public function hasCompletedProcessSheet(): bool
     {
         if ($this->hoja_proceso_generada_en !== null) {

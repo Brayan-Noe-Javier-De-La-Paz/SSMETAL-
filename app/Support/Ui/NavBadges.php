@@ -15,6 +15,8 @@ use Throwable;
  */
 final class NavBadges
 {
+    private const CACHE_KEY = 'ssmf_nav_badges_v4';
+
     /** @return array<string, int> */
     public static function counts(): array
     {
@@ -22,7 +24,12 @@ final class NavBadges
             return self::compute();
         }
 
-        return Cache::remember('ssmf_nav_badges_v3', now()->addSeconds(30), self::compute(...));
+        return Cache::remember(self::CACHE_KEY, now()->addSeconds(30), self::compute(...));
+    }
+
+    public static function flush(): void
+    {
+        Cache::forget(self::CACHE_KEY);
     }
 
     /** @return array<string, int> */
@@ -33,7 +40,10 @@ final class NavBadges
                 ->whereNull('pedido_padre_id')
                 ->where('cantidad_pendiente', '>', 0)
                 ->where('modelo_estado', '!=', 'liberado')
-                ->whereDoesntHave('checklistSteps', fn ($s) => $s->where('numero', 4)->where('estado', 'completado'))
+                ->where(function ($q): void {
+                    $q->whereDoesntHave('checklistSteps', fn ($s) => $s->where('numero', 4)->whereIn('estado', ['en_curso', 'completado']))
+                        ->orWhereHas('carRequests', fn ($c) => $c->where('estado', 'abierto'));
+                })
                 ->count();
 
             $engineeringValidation = (int) Order::query()

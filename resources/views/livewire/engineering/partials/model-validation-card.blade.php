@@ -11,10 +11,12 @@
     $qualityReleased = $row['qualityReleased'];
     $hasOpenCar = $row['hasOpenCar'];
     $hasModelDrawing = $row['hasModelDrawing'];
+    $hasTechnicalDrawing = $row['hasTechnicalDrawing'];
     $attachments = $row['attachments'];
     $isUploadingHere = $uploadOrderId === $order->id;
+    $isModelOnly = $order->isModelOnlyRoute();
     $requiresModelDrawing = $order->requiresDoubleModelRelease();
-    $missingRequiredDrawing = $requiresModelDrawing && ! $hasModelDrawing;
+    $missingRequiredDrawing = $isModelOnly ? ! $hasModelDrawing : ! $hasTechnicalDrawing;
 
     $accent = match (true) {
         $hasOpenCar => 'row-accent-bad',
@@ -83,8 +85,8 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-label">Documentos y planos ({{ $attachments->count() }})</span>
             @if ($canValidate)
-                <x-ui.btn size="sm" variant="secondary" icon="action.upload_file" wire:click="selectForUpload({{ $order->id }}, 'dibujo_modelo')" class="min-h-9 px-3 text-xs">
-                    {{ $isUploadingHere ? 'Cerrar carga' : 'Adjuntar plano / dibujo' }}
+                <x-ui.btn size="sm" variant="secondary" icon="action.upload_file" wire:click="selectForUpload({{ $order->id }}, '{{ $isModelOnly ? 'dibujo_modelo' : 'plano' }}')" class="min-h-9 px-3 text-xs">
+                    {{ $isUploadingHere ? 'Cerrar carga' : ($isModelOnly ? 'Adjuntar dibujo de modelo' : 'Adjuntar plano / dibujo') }}
                 </x-ui.btn>
             @endif
         </div>
@@ -92,11 +94,16 @@
         @if ($attachments->isNotEmpty())
             <div class="space-y-1.5">
                 @foreach ($attachments as $att)
+                    @php
+                        $canReplaceAtt = $canValidate
+                            && ! $qualityReleased
+                            && in_array($att->categoria, \App\Livewire\Engineering\EngineeringModelValidation::OWN_ATTACHMENT_CATEGORIES, true);
+                    @endphp
                     <x-ui.attachment-row
                         wire:key="engval-att-{{ $att->id }}"
                         :attachment="$att"
-                        :can-delete="$canValidate && ! $qualityReleased"
-                        :delete-action="'deleteAttachment(' . $att->id . ')'"
+                        :can-replace="$canReplaceAtt"
+                        :replace-action="'selectForReplace(' . $order->id . ', ' . $att->id . ')'"
                     />
                 @endforeach
             </div>
@@ -105,28 +112,72 @@
         @endif
 
         @if ($isUploadingHere)
-            <div class="pt-2.5 border-t border-white/10 space-y-2.5">
-                <div class="grid gap-2 sm:grid-cols-2">
-                    <div class="min-w-0">
-                        <label class="{{ Presets::get('field.label') }}">Categoría</label>
-                        <select wire:model.live="categoria" class="{{ Presets::cls('field.control') }}">
-                            @foreach ($categoryOptions as $k => $v)
-                                <option wire:key="ev-cat-{{ $order->id }}-{{ $k }}" value="{{ $k }}">{{ $v }}</option>
-                            @endforeach
-                        </select>
+            @php
+                $hasSelectedFiles = $replaceAttachmentId
+                    ? (bool) $archivo
+                    : (! empty($planosFiles) || ! empty($dibujosFiles) || (bool) $archivo);
+            @endphp
+            <div class="pt-3 border-t border-white/10 space-y-3">
+                @if ($replaceAttachmentId)
+                    <div class="rounded-lg border border-ember-500/35 bg-ember-500/10 px-3 py-1.5 text-xs text-ember-300">
+                        Reemplazando documento existente (el archivo anterior se sustituye conservando trazabilidad en bitácora).
                     </div>
-                    <div class="min-w-0">
-                        <label class="{{ Presets::get('field.label') }}">Archivo (.pdf, .dwg, .jpg, .png)</label>
-                        <input type="file" wire:model="archivo" accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp" class="{{ Presets::cls('field.control') }} text-sm" />
+                    <x-ui.dropzone
+                        name="archivo"
+                        id="dz-engval-rep-{{ $order->id }}"
+                        label="Archivo de reemplazo (.pdf, .dwg, .jpg, .png)"
+                        wire-model="archivo"
+                        :file="$archivo"
+                        accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
+                        :required="true"
+                        clear-action="$set('archivo', null)"
+                    />
+                @elseif ($isModelOnly)
+                    <x-ui.dropzone
+                        name="dibujosFiles"
+                        id="dz-engval-dib-{{ $order->id }}"
+                        label="Dibujo(s) de modelo (.pdf, .dwg, .jpg, .png)"
+                        wire-model="dibujosFiles"
+                        :file="$dibujosFiles"
+                        accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
+                        hint="Puedes seleccionar uno o varios archivos de dibujo a la vez (máx. 20 MB c/u)."
+                        :multiple="true"
+                        :required="true"
+                        clear-action="$set('dibujosFiles', [])"
+                    />
+                @else
+                    <div class="grid gap-3 xl:grid-cols-2">
+                        <x-ui.dropzone
+                            name="planosFiles"
+                            id="dz-engval-pla-{{ $order->id }}"
+                            label="Plano(s) de pieza (.pdf, .dwg, .jpg, .png)"
+                            wire-model="planosFiles"
+                            :file="$planosFiles"
+                            accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
+                            hint="Uno o varios planos de pieza (opcional si subes dibujo)."
+                            :multiple="true"
+                            clear-action="$set('planosFiles', [])"
+                        />
+                        <x-ui.dropzone
+                            name="dibujosFiles"
+                            id="dz-engval-dib-{{ $order->id }}"
+                            label="Dibujo(s) de modelo (.pdf, .dwg, .jpg, .png)"
+                            wire-model="dibujosFiles"
+                            :file="$dibujosFiles"
+                            accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
+                            hint="Uno o varios dibujos de modelo (opcional si subes plano)."
+                            :multiple="true"
+                            clear-action="$set('dibujosFiles', [])"
+                        />
                     </div>
-                </div>
+                @endif
                 @error('archivo')
                     <p class="{{ Presets::get('field.error') }}" role="alert">{{ $message }}</p>
                 @enderror
                 <x-ui.field name="archivoNotas" label="Nota técnica del documento (opcional)" wire:model.blur="archivoNotas" />
                 <div class="flex justify-end">
-                    <x-ui.btn size="sm" variant="primary" icon="action.upload_file" wire:click="uploadAttachment" wire:loading.attr="disabled" :disabled="! $archivo">
-                        Guardar documento
+                    <x-ui.btn size="sm" variant="primary" icon="action.upload_file" wire:click="uploadAttachment" wire:loading.attr="disabled" :disabled="! $hasSelectedFiles">
+                        {{ $replaceAttachmentId ? 'Reemplazar documento' : 'Guardar documento(s)' }}
                     </x-ui.btn>
                 </div>
             </div>
@@ -158,23 +209,21 @@
 
         @if ($missingRequiredDrawing)
             <div class="rounded-xl border border-warn/45 bg-warn/10 px-3 py-2 text-xs text-warn space-y-2">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span><strong>Proyecto nuevo:</strong> adjunta primero el <strong>Dibujo de modelo</strong> (contracción y sobrematerial) para habilitar la validación.</span>
-                    @if (! $isUploadingHere)
-                        <x-ui.btn size="sm" variant="secondary" icon="action.upload_file" wire:click="selectForUpload({{ $order->id }}, 'dibujo_modelo')" class="min-h-8 px-2.5 text-xs">
-                            Subir Dibujo de modelo
-                        </x-ui.btn>
-                    @endif
-                </div>
+                @if ($isModelOnly)
+                    <p><strong>Documento obligatorio para validar:</strong> adjunta el <strong>Dibujo de modelo</strong> usando el botón superior para habilitar las verificaciones de Ingeniería.</p>
+                @else
+                    <p><strong>Documento obligatorio para validar:</strong> adjunta al menos 1 archivo (<strong>Plano de pieza</strong> o <strong>Dibujo de modelo</strong>) usando el botón superior para habilitar las verificaciones de Ingeniería.</p>
+                @endif
                 @if ($isMaster && $readyForEng)
                     <x-ui.master-override-check
                         wire-model="masterOverrideByOrder.{{ $order->id }}"
-                        pending-label="el Dibujo de modelo de proyecto nuevo"
+                        :pending-label="$isModelOnly ? 'el Dibujo de modelo' : 'el Plano de pieza o Dibujo de modelo'"
                     />
                 @endif
             </div>
         @endif
 
+        @if (! $effectiveMissingDrawing)
         <div class="space-y-2.5 pt-2 border-t border-white/10">
             <div class="rounded-xl border border-white/10 bg-ink-950/50 p-2.5 space-y-1.5">
                 <div class="text-label text-slate-300">1ª Validación técnica obligatoria de Ingeniería</div>
@@ -209,6 +258,7 @@
                 </x-ui.btn>
             </div>
         </div>
+        @endif
     @else
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
             <div class="text-meta min-w-0">

@@ -203,6 +203,106 @@ class AttachmentService
         }, 3);
     }
 
+    /**
+     * Reemplaza un documento existente manteniendo su registro y trazabilidad.
+     *
+     * @param  array<int, string>|null  $allowedCategories  Categorías permitidas en la vista actual.
+     */
+    public function replace(
+        Attachment $attachment,
+        UploadedFile $file,
+        User $user,
+        ?string $notes = null,
+        ?array $allowedCategories = null,
+    ): Attachment {
+        abort_unless(
+            $user->canManage()
+            || $user->canFabricateModel()
+            || $user->canValidateEngineering()
+            || $user->canManageWarehouse()
+            || $user->canInspect(),
+            403
+        );
+
+        if ($allowedCategories !== null && ! in_array($attachment->categoria, $allowedCategories, true)) {
+            throw ValidationException::withMessages([
+                'archivo' => 'Este documento pertenece a otra etapa del proceso y solo puede reemplazarse desde su propia vista.',
+            ]);
+        }
+
+        Validator::make(
+            ['notas' => $notes],
+            ['notas' => ['nullable', 'string', 'max:500']],
+        )->validate();
+
+        $category = (string) $attachment->categoria;
+        $extension = strtolower((string) (pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION) ?: $file->getClientOriginalExtension()));
+        $allowedExtensions = $category === 'constancia_situacion_fiscal'
+            ? self::FISCAL_CERTIFICATE_EXTENSIONS
+            : self::ALLOWED_EXTENSIONS;
+
+        if (! in_array($extension, $allowedExtensions, true)) {
+            throw ValidationException::withMessages([
+                'archivo' => $category === 'constancia_situacion_fiscal'
+                    ? 'La constancia debe ser un archivo PDF o imagen (JPG, PNG, WEBP).'
+                    : 'Solo se permiten archivos PDF, DWG o imágenes (JPG, PNG, WEBP).',
+            ]);
+        }
+
+        $size = (int) ($file->getSize() ?? 0);
+        if ($size > self::MAX_BYTES) {
+            throw ValidationException::withMessages([
+                'archivo' => 'El archivo excede el tamaño máximo permitido (20 MB).',
+            ]);
+        }
+
+        $filename = now()->format('Y-m-d').'_'.Str::uuid()->toString().'.'.$extension;
+        $directory = $this->buildDirectory((string) $attachment->entidad_tipo, (int) $attachment->entidad_id, $category);
+
+        $storedPath = Storage::disk(self::DISK)->putFileAs($directory, $file, $filename);
+        if (! $storedPath) {
+            throw ValidationException::withMessages([
+                'archivo' => 'No se pudo almacenar el archivo en el servidor.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($attachment, $file, $user, $notes, $storedPath, $extension, $size): Attachment {
+            $oldPath = $attachment->ruta_storage;
+            $oldName = $attachment->nombre_original;
+
+            $attachment->update([
+                'subido_por' => $user->id,
+                'nombre_original' => $file->getClientOriginalName(),
+                'ruta_storage' => $storedPath,
+                'extension' => $extension,
+                'mime_type' => $extension === 'dwg' && in_array($file->getClientMimeType(), [null, '', 'application/octet-stream'], true)
+                    ? 'application/acad'
+                    : $file->getClientMimeType(),
+                'tamano_bytes' => $size,
+                'notas' => $notes !== null && trim($notes) !== '' ? trim($notes) : $attachment->notas,
+            ]);
+
+            if ($oldPath && $oldPath !== $storedPath) {
+                self::resolveDiskForPath($oldPath)?->delete($oldPath);
+            }
+
+            AuditLog::create([
+                'usuario_id' => $user->id,
+                'accion' => 'documento.reemplazado',
+                'entidad' => 'archivos_adjuntos',
+                'entidad_id' => $attachment->id,
+                'detalles' => [
+                    'archivo_anterior' => $oldName,
+                    'archivo_nuevo' => $attachment->nombre_original,
+                    'extension' => $extension,
+                    'categoria' => $attachment->categoria,
+                ],
+            ]);
+
+            return $attachment->fresh();
+        }, 3);
+    }
+
     public function delete(Attachment $attachment, User $user): void
     {
         abort_unless($user->canValidateEngineering() || $user->canManageUsers(), 403);

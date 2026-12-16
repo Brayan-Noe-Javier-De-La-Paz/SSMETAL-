@@ -29,6 +29,8 @@ class TechnicalValidation extends Component
 {
     use WithFileUploads;
 
+    public const OWN_ATTACHMENT_CATEGORIES = ['plano', 'dibujo_modelo', 'hoja_proceso', 'especificacion'];
+
     #[Url(as: 'estado', except: 'ready')]
     public string $statusFilter = 'ready';
 
@@ -37,8 +39,13 @@ class TechnicalValidation extends Component
 
     public ?int $uploadOrderId = null;
 
+    public ?int $replaceAttachmentId = null;
+
     /** @var UploadedFile|null */
     public mixed $archivo = null;
+
+    /** @var array<int, UploadedFile> */
+    public array $archivos = [];
 
     public string $categoria = 'plano';
 
@@ -70,11 +77,35 @@ class TechnicalValidation extends Component
     {
         abort_unless($this->currentUser()?->canValidateEngineering(), 403);
 
-        $this->uploadOrderId = $this->uploadOrderId === $orderId ? null : $orderId;
-        $this->reset(['archivo', 'archivoNotas']);
-        $this->categoria = array_key_exists($defaultCategory, Labels::options('attachment_category'))
+        $this->uploadOrderId = ($this->uploadOrderId === $orderId && $this->replaceAttachmentId === null) ? null : $orderId;
+        $this->replaceAttachmentId = null;
+        $this->reset(['archivo', 'archivos', 'archivoNotas']);
+        $this->categoria = in_array($defaultCategory, self::OWN_ATTACHMENT_CATEGORIES, true)
             ? $defaultCategory
             : 'plano';
+        $this->resetErrorBag('archivo');
+    }
+
+    public function selectForReplace(int $orderId, int $attachmentId): void
+    {
+        abort_unless($this->currentUser()?->canValidateEngineering(), 403);
+
+        $attachment = Attachment::query()
+            ->where('id', $attachmentId)
+            ->where('entidad_tipo', Order::class)
+            ->where('entidad_id', $orderId)
+            ->firstOrFail();
+
+        if (! in_array($attachment->categoria, self::OWN_ATTACHMENT_CATEGORIES, true)) {
+            $this->addError('archivo', 'Este documento pertenece a otra etapa del proceso y solo puede reemplazarse desde su propia vista.');
+
+            return;
+        }
+
+        $this->uploadOrderId = $orderId;
+        $this->replaceAttachmentId = $attachment->id;
+        $this->categoria = (string) $attachment->categoria;
+        $this->reset(['archivo', 'archivoNotas']);
         $this->resetErrorBag('archivo');
     }
 
@@ -107,30 +138,66 @@ class TechnicalValidation extends Component
         abort_unless($user && $user->canValidateEngineering(), 403);
         $this->resetErrorBag('archivo');
 
-        if ($this->uploadOrderId === null || ! $this->archivo instanceof UploadedFile) {
-            $this->addError('archivo', 'Selecciona un archivo PDF, DWG o imagen válida antes de subir.');
+        $wasReplace = $this->replaceAttachmentId !== null;
+        $multiFiles = array_values(array_filter($this->archivos, static fn ($f): bool => $f instanceof UploadedFile));
+
+        if ($this->uploadOrderId === null) {
+            return;
+        }
+
+        if ($wasReplace && ! $this->archivo instanceof UploadedFile) {
+            $this->addError('archivo', 'Selecciona un archivo PDF, DWG o imagen válida antes de reemplazar.');
 
             return;
         }
 
+        if (! $wasReplace && ! $this->archivo instanceof UploadedFile && $multiFiles === []) {
+            $this->addError('archivo', 'Selecciona al menos un archivo PDF, DWG o imagen válida antes de subir.');
+
+            return;
+        }
+
+        $notes = $this->archivoNotas !== '' ? $this->archivoNotas : null;
+        $uploadedCount = 0;
+
         try {
-            $attachments->store(
-                $this->archivo,
-                Order::class,
-                $this->uploadOrderId,
-                $this->categoria,
-                $user,
-                $this->archivoNotas !== '' ? $this->archivoNotas : null,
-            );
+            if ($wasReplace) {
+                $attachment = Attachment::query()
+                    ->where('id', $this->replaceAttachmentId)
+                    ->where('entidad_tipo', Order::class)
+                    ->where('entidad_id', $this->uploadOrderId)
+                    ->firstOrFail();
+
+                $attachments->replace(
+                    $attachment,
+                    $this->archivo,
+                    $user,
+                    $notes,
+                    self::OWN_ATTACHMENT_CATEGORIES,
+                );
+                $uploadedCount = 1;
+            } else {
+                foreach ($multiFiles as $file) {
+                    $attachments->store($file, Order::class, $this->uploadOrderId, $this->categoria, $user, $notes);
+                    $uploadedCount++;
+                }
+                if ($this->archivo instanceof UploadedFile) {
+                    $attachments->store($this->archivo, Order::class, $this->uploadOrderId, $this->categoria, $user, $notes);
+                    $uploadedCount++;
+                }
+            }
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
 
             return;
         }
 
-        $this->reset(['uploadOrderId', 'archivo', 'archivoNotas']);
+        $this->reset(['uploadOrderId', 'replaceAttachmentId', 'archivo', 'archivos', 'archivoNotas']);
         $this->categoria = 'plano';
-        $this->dispatch('toast', type: 'success', message: 'Documento técnico adjuntado.');
+        $message = $wasReplace
+            ? 'Documento técnico reemplazado.'
+            : ($uploadedCount > 1 ? "{$uploadedCount} documentos técnicos adjuntados." : 'Documento técnico adjuntado.');
+        $this->dispatch('toast', type: 'success', message: $message);
     }
 
     public function uploadSurveyDrawing(int $orderId, ModelWorkflowService $workflow): void
@@ -156,16 +223,6 @@ class TechnicalValidation extends Component
         $this->reset(['uploadOrderId', 'archivo', 'archivoNotas']);
         $this->dispatch('order-360-updated');
         $this->dispatch('toast', type: 'success', message: 'Dibujo de levantamiento acreditado. El pedido avanzó a Modelo.');
-    }
-
-    public function deleteAttachment(int $attachmentId, AttachmentService $attachments): void
-    {
-        $user = $this->currentUser();
-        abort_unless($user && $user->canValidateEngineering(), 403);
-
-        $attachment = Attachment::query()->findOrFail($attachmentId);
-        $attachments->delete($attachment, $user);
-        $this->dispatch('toast', type: 'info', message: 'Archivo eliminado.');
     }
 
     public function saveProcessSheet(int $orderId, bool $approve, ProcessSheetService $service): void
