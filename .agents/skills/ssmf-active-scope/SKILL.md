@@ -32,10 +32,11 @@ El cliente pidió enfocar la operación visual únicamente en el tramo del diagr
 3. **02 · Modelos, Calidad e Ingeniería (flujo secuencial certificado):**
    - **Nuevo pedido (`/comercial/alta`):** exige **OC Interna obligatoria y única globalmente**; genera automáticamente el **PDF de OC Interna** (con nivel de fundición) visible en la columna **Archivos** del Backlog.
    - **Flujo de modelos (`/modelos/flujo`, `models.workflow`):** vista dedicada exclusivamente a dibujo inicial (acreditación o envío a levantamiento con Ingeniería), foto física del modelo del cliente, fabricación de modelo y atención de correcciones de CAR/SCAR:
-     - **Sin modelo:** Dibujo acreditado (o envío a Ingeniería para levantamiento; regla: sin dibujo no se fabrica) → Fabricación de modelo → envío a **Control de calidad (`/calidad`)**.
-     - **Con modelo del cliente:** Foto física de acreditación → envío a **Control de calidad (`/calidad`)**.
-     - **Regla estricta por vista:** `/modelos/flujo` **nunca** ejecuta liberación de Calidad ni carga el dibujo de levantamiento de Ingeniería; cuando el pedido está en turno de otra área muestra tarjeta de estado con enlace directo a la vista dueña.
-   - **Control de calidad (`/calidad`, `quality.center`):** único lugar donde Calidad dictamina la liberación de modelos que ya llegaron a su turno (`estado === 'en_curso'`):
+     - **Sin modelo:** Dibujo acreditado (o envío a Ingeniería para levantamiento; regla: sin dibujo no se fabrica) → Fabricación de modelo → envío a **Validación de Ingeniería (`/ingenieria/validacion`)**.
+     - **Con modelo del cliente:** Foto física de acreditación → envío a **Validación de Ingeniería (`/ingenieria/validacion`)**.
+     - **Regla estricta por vista:** `/modelos/flujo` **nunca** ejecuta validación de Ingeniería, liberación de Calidad ni carga el dibujo de levantamiento de Ingeniería; cuando el pedido está en turno de otra área muestra tarjeta de estado con enlace directo a la vista dueña.
+   - **Validación de Ingeniería (`/ingenieria/validacion`, `engineering.validation`):** 1ª validación técnica obligatoria de Ingeniería sobre el modelo acreditado/fabricado antes de enviarlo a Control de calidad (exige Dibujo de modelo si `es_proyecto_nuevo = true`).
+   - **Control de calidad (`/calidad`, `quality.center`):** 2ª validación definitiva donde Calidad dictamina la liberación de modelos que ya aprobaron la 1ª validación de Ingeniería:
      - **No libera:** genera **CAR** con origen atómico (`fabricacion_interna`, `dano_almacen` o `dano_cliente`) o **SCAR** (`proveedor_externo` obligatorio) y regresa a corrección en `/modelos/flujo` hasta liberar.
      - **Sí libera:** avanza a **Hoja de proceso (`/ingenieria`)** (o cierra si es pedido `Solo Modelo`).
    - **Hoja de proceso (`/ingenieria`, `engineering.index`):** único lugar donde Ingeniería atiende el levantamiento de dibujo (`estado=drawing`) y elabora/aprueba la Hoja de Proceso (habilitando Planeación).
@@ -56,8 +57,9 @@ El cliente pidió enfocar la operación visual únicamente en el tramo del diagr
 | `backlog` | Backlog de pedidos (separado Fundición/Modelos y SS Metal/Steel) | `backlog`, `orders.create`, `orders.edit` |
 | `sales_intake` | Nuevo pedido | `sales.intake` (`/comercial/alta`) |
 | `models_workflow` | Flujo de modelos (solo dibujo inicial, modelo y correcciones CAR/SCAR) | `models.workflow` (`/modelos/flujo`) |
+| `engineering_validation` | Validación de Ingeniería (1ª validación técnica de modelo → Calidad) | `engineering.validation` (`/ingenieria/validacion`) |
 | `warehouse_models` | Almacén de modelos (Catálogo e inventario físico desacoplado) | `warehouse.models` (`/almacen/modelos`) |
-| `quality_gate1` | Control de calidad · Liberación de modelo | `quality.center` (`/calidad`) |
+| `quality_gate1` | Control de calidad · 2ª Validación y liberación de modelo | `quality.center` (`/calidad`) |
 | `engineering_sheet` | Hoja de proceso y levantamientos de dibujo (Ingeniería) | `engineering.index` (`/ingenieria`) |
 | `admin` | Catálogos, Usuarios, Bitácora | `catalogs.*`, `users.*`, `admin.audit` |
 

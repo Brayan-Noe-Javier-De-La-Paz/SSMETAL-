@@ -48,6 +48,7 @@ Archivos: [`Format`](../../../app/Support/Format.php) · [`Labels`](../../../app
 | `x-ui.tabs`            | `tabs` (`['clave' => ['label', 'icon']]`), `active`                                            | Pestañas accesibles con Alpine (`x-show="tab === 'clave'"`).                 |
 | `x-ui.checklist`       | `steps` (array de etapas `number`, `title`, `area`, `status`, `owner`, `date`, `note`)         | Ruta de 13 etapas SSMETAL (`done`, `active`, `pending`, `skipped`).          |
 | `x-ui.casting-level-spec` | `level` (instancia de `CastingLevel` o `null`)                                             | Molde con pruebas/características incluidas en el nivel de fundición elegido.|
+| `x-ui.attachment-row`  | `attachment`, `showCategory` (`true`), `canDelete` (`false`), `deleteAction`                   | Fila unificada de archivo con botones vistosos `Ver`, `Descargar` y `Quitar` (nunca links planos). |
 | `x-ui.toast`           | —                                                                                              | Escucha evento `toast` (usa `window.ssmfToast` si está cargado).             |
 
 > El `<x-field>` antiguo (`components/field.blade.php`) sigue vivo para las vistas sin migrar. En vistas nuevas se usa `x-ui.field`. Se elimina en la Fase 9.

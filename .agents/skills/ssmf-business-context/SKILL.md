@@ -62,13 +62,14 @@ flowchart LR
 2. **Backlogs separados:** El Backlog separa **Fundición (piezas)** de **Modelos** y muestra tablas separadas por empresa (**SS Metal Foundry** y **Steel Fused Solutions**), unificándose al llegar a Planeación.
 3. **Flujo secuencial estricto sin excepciones y separado por vista:**
    - **En `Flujo de modelos` (`/modelos/flujo`):**
-     - **Sin modelo (`sin_modelo`):** **Acreditación de Dibujo** (si no existe, se turna a Ingeniería en `/ingenieria`; regla: sin dibujo no se fabrica modelo) → **Fabricación de modelo** → envío a **Control de calidad**.
-     - **Con modelo del cliente (`con_modelo`):** **Foto física de acreditación** → envío a **Control de calidad**.
+     - **Sin modelo (`sin_modelo`):** **Acreditación de Dibujo** (si no existe, se turna a Ingeniería en `/ingenieria`; regla: sin dibujo no se fabrica modelo) → **Fabricación de modelo** → envío a **Validación de Ingeniería (`/ingenieria/validacion`)**.
+     - **Con modelo del cliente (`con_modelo`):** **Foto física de acreditación** → envío a **Validación de Ingeniería (`/ingenieria/validacion`)**.
      - Cuando una orden está en turno de Ingeniería o Calidad, `/modelos/flujo` solo muestra el estado y enlaza a la vista correspondiente (nunca permite ejecutar acciones de otro departamento).
-   - **Doble liberación de modelos según régimen (`es_proyecto_nuevo`):**
-     - **Proyecto nuevo o prototipo (`es_proyecto_nuevo = true`):** exige **Dibujo de modelo** (`dibujo_modelo`, con contracción y sobrematerial) y **doble liberación secuencial**: 1º libera **Ingeniería** en `/ingenieria` y 2º confirma **Calidad** en `/calidad`.
-     - **Pieza repetitiva de línea (`es_proyecto_nuevo = false`):** omite la liberación de Ingeniería y libera únicamente **Calidad**.
-   - **En `Control de calidad` (`/calidad`):** único lugar para dictaminar la **Liberación definitiva de modelo** cuando el pedido está en turno (`en_curso`). Si rechaza, abre **CAR** con origen atómico `fabricacion_interna`, `dano_almacen` o `dano_cliente`, o **SCAR** de proveedor externo obligatorio (reiniciando la 1ª liberación de Ingeniería si existía), y regresa a corrección en `/modelos/flujo` en ciclo hasta liberar.
+   - **Doble validación secuencial obligatoria (Ingeniería → Calidad):**
+     - **Todos los pedidos** pasan primero por **1ª Validación de Ingeniería** en `/ingenieria/validacion` y al aprobarse pasan automáticamente a **2ª Validación de Calidad** en `/calidad`.
+     - **Proyecto nuevo o prototipo (`es_proyecto_nuevo = true`):** además exige adjuntar obligatoriamente el **Dibujo de modelo** (`dibujo_modelo`, con contracción y sobrematerial) antes de aprobar la 1ª validación.
+   - **En `Validación de Ingeniería` (`/ingenieria/validacion`, `engineering.validation`):** apartado dedicado donde Ingeniería revisa planos, contracción, ángulos y cajas, confirma sus 3 puntos técnicos y envía el modelo a `Control de calidad`.
+   - **En `Control de calidad` (`/calidad`, `quality.center`):** único lugar para dictaminar la **2ª validación y liberación definitiva de modelo** tras la 1ª validación de Ingeniería. Si rechaza, abre **CAR** con origen atómico `fabricacion_interna`, `dano_almacen` o `dano_cliente`, o **SCAR** de proveedor externo obligatorio (reiniciando la 1ª validación de Ingeniería), y regresa a corrección en `/modelos/flujo` en ciclo hasta liberar.
    - **En `Hoja de proceso` (`/ingenieria`):** único lugar donde Ingeniería atiende levantamientos de dibujo (`estado=drawing`) y carga/aprueba la **Hoja de Proceso**.
    - **Almacén de Modelos** está desacoplado del flujo principal y opera únicamente como catálogo e inventario físico aparte (`/almacen/modelos`).
    - **Candado de Planeación:** Ningún pedido de fundición puede programarse (semana, fusión ni OT) hasta que Ingeniería apruebe su **Hoja de Proceso**.
