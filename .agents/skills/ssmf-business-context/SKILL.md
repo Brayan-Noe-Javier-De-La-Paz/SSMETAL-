@@ -14,6 +14,7 @@ version: 1.4.0
 ## 1. Quiénes y qué
 
 - **Dos empresas comparten el sistema y los catálogos:** **SSMF** (SS Metal Foundry) y **SFS** (Steel Fused Solutions). La empresa del **pedido** sale de su **orden de compra**; la empresa del usuario es informativa (no aísla datos).
+- **Regla de vocabulario obligatoria en UI:** en la operación actual **se trabajan "pedidos"** (nunca mostrar textos de *"órdenes de trabajo"*, *"levantamiento de OT"* ni *"órdenes"* sueltas en la interfaz de usuario; solo usar *"Orden de compra interna (OCI)"* cuando se trate del documento comercial).
 - Producto: piezas de **fundición** (por peso, kg) y **modelos** (por piezas; pueden pesar 0).
 - Usuarios: todos los departamentos operan su parte del flujo, con foco principal en **Dirección (CEO)** y **Producción**; **Calidad**, **Almacén**, **Ingeniería**, **Ventas/Compras** y **Maquinados** tienen compuertas o bandejas dedicadas.
 
