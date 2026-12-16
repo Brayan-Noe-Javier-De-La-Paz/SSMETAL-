@@ -15,6 +15,7 @@ class ModulesTest extends TestCase
             'order_progress',
             'backlog',
             'sales_intake',
+            'order_editor',
             'models_workflow',
             'engineering_validation',
             'warehouse_models',

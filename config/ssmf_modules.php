@@ -23,6 +23,7 @@ return [
     // 01 · Comercial y Planeación
     'backlog' => true,              // Backlog de pedidos (/backlog)
     'sales_intake' => true,         // Nuevo pedido (/comercial/alta)
+    'order_editor' => true,         // Editar pedidos ya generados (/comercial/editar)
 
     // 02 · Modelos, Calidad e Ingeniería (flujo del diagrama actual)
     'models_workflow' => true,        // Flujo dinámico de modelos (/modelos/flujo)

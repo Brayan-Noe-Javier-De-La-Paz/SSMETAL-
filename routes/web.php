@@ -20,6 +20,7 @@ use App\Livewire\Dashboard\OperationsDashboard;
 use App\Livewire\Engineering\EngineeringModelValidation;
 use App\Livewire\Engineering\TechnicalValidation;
 use App\Livewire\Models\ModelWorkflowBoard;
+use App\Livewire\Orders\OrderEditor;
 use App\Livewire\Orders\OrderProgress;
 use App\Livewire\Orders\OrderProgressIndex;
 use App\Livewire\Planning\BacklogBoard;
@@ -59,6 +60,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/pedidos/progreso', OrderProgressIndex::class)->name('orders.progress.index');
     Route::get('/pedidos/{order}/progreso', OrderProgress::class)->whereNumber('order')->name('orders.progress');
     Route::get('/comercial/alta', SalesOrderIntake::class)->name('sales.intake');
+    Route::get('/comercial/editar', OrderEditor::class)->name('orders.editor');
     Route::get('/pedidos/nuevo', [BacklogController::class, 'create'])->name('orders.create');
     Route::post('/pedidos', [BacklogController::class, 'store'])->name('orders.store');
     Route::get('/pedidos/{order}/editar', [BacklogController::class, 'edit'])->name('orders.edit');

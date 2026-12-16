@@ -55,8 +55,14 @@ class SalesOrderIntake extends Component
     /** @var UploadedFile|null */
     public mixed $evidencia_archivo = null;
 
+    /** @var array<int, UploadedFile> */
+    public array $evidencia_archivos = [];
+
     /** @var UploadedFile|null */
     public mixed $dibujo_cliente_archivo = null;
+
+    /** @var array<int, UploadedFile> */
+    public array $dibujo_cliente_archivos = [];
 
     public string $medidas_bosquejo = '';
 
@@ -147,9 +153,11 @@ class SalesOrderIntake extends Component
     {
         $this->reset([
             'evidencia_archivo',
+            'evidencia_archivos',
             'dibujo_cliente_archivo',
+            'dibujo_cliente_archivos',
         ]);
-        $this->resetErrorBag(['evidencia_archivo', 'dibujo_cliente_archivo']);
+        $this->resetErrorBag(['evidencia_archivo', 'evidencia_archivos', 'dibujo_cliente_archivo', 'dibujo_cliente_archivos']);
     }
 
     public function updatedTipoPago(string $value): void
@@ -238,14 +246,23 @@ class SalesOrderIntake extends Component
         $this->validateUploadedTempFile('dibujo_cliente_archivo', AttachmentService::ALLOWED_EXTENSIONS);
     }
 
-    public function createOrder(OrderIntakeService $service): void
+    public function createOrder(OrderIntakeService $service, AttachmentService $attachments): void
     {
         $user = $this->currentUser();
         abort_unless($user && $user->canManage(), 403);
         $this->resetErrorBag();
 
-        $evidenceFile = $this->evidencia_archivo instanceof UploadedFile ? $this->evidencia_archivo : null;
-        $clientDrawingFile = $this->dibujo_cliente_archivo instanceof UploadedFile ? $this->dibujo_cliente_archivo : null;
+        $evidenceList = array_values(array_filter($this->evidencia_archivos, static fn ($f): bool => $f instanceof UploadedFile));
+        if ($this->evidencia_archivo instanceof UploadedFile) {
+            array_unshift($evidenceList, $this->evidencia_archivo);
+        }
+        $evidenceFile = $evidenceList !== [] ? array_shift($evidenceList) : null;
+
+        $clientDrawingList = array_values(array_filter($this->dibujo_cliente_archivos, static fn ($f): bool => $f instanceof UploadedFile));
+        if ($this->dibujo_cliente_archivo instanceof UploadedFile) {
+            array_unshift($clientDrawingList, $this->dibujo_cliente_archivo);
+        }
+        $clientDrawingFile = $clientDrawingList !== [] ? array_shift($clientDrawingList) : null;
 
         if ($this->material_id === '' && is_numeric($this->producto_id)) {
             $productMaterialId = Product::query()->whereKey((int) $this->producto_id)->value('material_id');
@@ -286,6 +303,15 @@ class SalesOrderIntake extends Component
             return;
         }
 
+        $effectiveFlow = $this->tipo_pedido === 'modelo' ? 'sin_modelo' : $this->flujo_entrada;
+        $extraEvidenceCategory = $effectiveFlow === 'con_modelo' ? 'acreditacion_visual' : 'dibujo_modelo';
+        foreach ($evidenceList as $extraFile) {
+            $attachments->store($extraFile, \App\Models\Order::class, $order->id, $extraEvidenceCategory, $user);
+        }
+        foreach ($clientDrawingList as $extraDrawing) {
+            $attachments->store($extraDrawing, \App\Models\Order::class, $order->id, 'plano', $user);
+        }
+
         $this->createdOrderCode = $order->codigo;
         $this->createdOrderId = $order->id;
         $this->lastPurchaseOrderId = $order->orden_compra_id;
@@ -303,7 +329,8 @@ class SalesOrderIntake extends Component
         }
 
         $this->reset([
-            'tipo_pedido', 'flujo_entrada', 'es_proyecto_nuevo', 'evidencia_archivo', 'dibujo_cliente_archivo',
+            'tipo_pedido', 'flujo_entrada', 'es_proyecto_nuevo', 'evidencia_archivo', 'evidencia_archivos',
+            'dibujo_cliente_archivo', 'dibujo_cliente_archivos',
             'medidas_bosquejo', 'acreditacion_visual_notas',
             'cantidad', 'producto_id', 'material_id', 'nivel_fundicion_id', 'peso_unitario_kg',
             'observaciones', 'cotizacion_modelo',

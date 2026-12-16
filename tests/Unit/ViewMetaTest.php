@@ -31,7 +31,7 @@ class ViewMetaTest extends TestCase
         $this->assertSame('Nueva orden de trabajo', ViewMeta::title('work-orders.create'));
         $this->assertSame('Hoja de proceso', ViewMeta::title('engineering.index'));
         $this->assertSame('Validación de Ingeniería', ViewMeta::title('engineering.validation'));
-        $this->assertSame('Flujo de modelos', ViewMeta::title('models.workflow'));
+        $this->assertSame('Dibujos y modelos', ViewMeta::title('models.workflow'));
         $this->assertSame('Control de calidad', ViewMeta::title('quality.center'));
 
         $this->assertSame('view.orders', ViewMeta::icon('backlog'));

@@ -10,13 +10,9 @@
                 '2. Producto y cantidad: selecciona la pieza (su material se toma de su ficha), las piezas y el peso unitario.',
                 '3. Condiciones y monto de pago: define si es de contado, con anticipo, sin anticipo o a crédito con su fecha de pago.',
                 '4. Tipo de pedido: elige Fundición de piezas o Solo Fabricación de Modelo.',
-                '5. Modelo y dibujo: adjunta el dibujo o foto aquí mismo, o súbelo después paso a paso en Flujo de modelos.',
+                '5. Modelo y dibujo: adjunta uno o varios archivos aquí mismo, o súbelos después en Dibujos y modelos.',
             ]"
-        >
-            <x-ui.btn variant="ghost" icon="nav.orders" :href="route('backlog')">
-                Ver Backlog
-            </x-ui.btn>
-        </x-ui.page-header>
+        />
 
         @if ($canViewFinancials && ($paymentAlerts['total_count'] ?? 0) > 0)
             <x-ui.alert
@@ -81,16 +77,34 @@
                             }
                         } catch (e) {}
 
-                        document.addEventListener('click', (e) => {
+                        this._leaveHandler = (e) => {
                             if (! this.isDirty) return;
                             const link = e.target.closest('a[href]');
                             if (! link) return;
                             const href = link.getAttribute('href');
                             if (! href || href.startsWith('#') || link.target === '_blank') return;
                             e.preventDefault();
+                            e.stopPropagation();
+                            e.stopImmediatePropagation();
                             window.__ssmfPendingHref = href;
-                            $dispatch('open-modal', 'confirm-leave-intake');
-                        }, true);
+                            window.dispatchEvent(new CustomEvent('open-modal', { detail: 'confirm-leave-intake' }));
+                        };
+                        this._livewireNavHandler = (e) => {
+                            if (! this.isDirty) return;
+                            e.preventDefault();
+                            window.__ssmfPendingHref = e.detail?.url?.href || e.detail?.url || null;
+                            window.dispatchEvent(new CustomEvent('open-modal', { detail: 'confirm-leave-intake' }));
+                        };
+                        window.addEventListener('click', this._leaveHandler, true);
+                        document.addEventListener('livewire:navigate', this._livewireNavHandler);
+                    },
+                    destroy() {
+                        if (this._leaveHandler) {
+                            window.removeEventListener('click', this._leaveHandler, true);
+                        }
+                        if (this._livewireNavHandler) {
+                            document.removeEventListener('livewire:navigate', this._livewireNavHandler);
+                        }
                     },
                     saveDraft() {
                         this.isDirty = true;
@@ -131,7 +145,7 @@
                 </div>
 
                 @teleport('body')
-                    <x-ui.modal name="confirm-leave-intake" title="Borrador sin guardar" size="sm" :closeable="false">
+                    <x-ui.modal name="confirm-leave-intake" title="Borrador sin guardar" max-width="max-w-md" :close-button="false">
                         <div class="space-y-4">
                             <p class="text-sm text-slate-200">
                                 Tienes datos capturados en este pedido que aún no se han enviado. Tu borrador se conservará localmente si decides salir, pero el pedido todavía no ha sido creado.
@@ -140,7 +154,7 @@
                                 <x-ui.btn type="button" variant="ghost" x-on:click="window.__ssmfPendingHref = null; $dispatch('close-modal', 'confirm-leave-intake')">
                                     Seguir editando
                                 </x-ui.btn>
-                                <x-ui.btn type="button" variant="primary" x-on:click="if (window.__ssmfPendingHref) window.location.href = window.__ssmfPendingHref">
+                                <x-ui.btn type="button" variant="primary" x-on:click="isDirty = false; if (window.__ssmfPendingHref) window.location.href = window.__ssmfPendingHref">
                                     Salir de todos modos
                                 </x-ui.btn>
                             </div>

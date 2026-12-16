@@ -90,13 +90,14 @@
 
                 <div class="grid gap-4 md:grid-cols-2">
                     <x-ui.dropzone
-                        name="evidencia_archivo"
-                        label="Dibujo o plano de la pieza (opcional aquí)"
-                        wire-model="evidencia_archivo"
-                        :file="$evidencia_archivo"
+                        name="evidencia_archivos"
+                        label="Dibujo(s) o plano(s) de la pieza (opcional aquí)"
+                        wire-model="evidencia_archivos"
+                        :file="$evidencia_archivos"
                         accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
-                        hint="PDF, DWG, JPG, PNG o WEBP (máx. 20 MB). Si aún no lo tienes, se solicitará en Flujo de modelos."
-                        clear-action="clearEvidenceFile"
+                        hint="Puedes subir uno o varios archivos PDF, DWG o imagen (máx. 20 MB c/u). Si aún no los tienes, se solicitarán en Dibujos y modelos."
+                        :multiple="true"
+                        clear-action="$set('evidencia_archivos', [])"
                     />
                     <x-ui.field
                         name="cotizacion_modelo"
@@ -126,22 +127,24 @@
 
                 <div class="grid gap-4 md:grid-cols-2">
                     <x-ui.dropzone
-                        name="evidencia_archivo"
-                        label="Foto del modelo físico (opcional aquí)"
-                        wire-model="evidencia_archivo"
-                        :file="$evidencia_archivo"
+                        name="evidencia_archivos"
+                        label="Foto(s) del modelo físico (opcional aquí)"
+                        wire-model="evidencia_archivos"
+                        :file="$evidencia_archivos"
                         accept=".jpg,.jpeg,.png,.webp,.pdf"
-                        hint="Acredita en qué condiciones físicas llegó el modelo (JPG, PNG, WEBP o PDF)."
-                        clear-action="clearEvidenceFile"
+                        hint="Puedes subir una o varias fotos que acrediten cómo llegó el modelo (JPG, PNG, WEBP o PDF)."
+                        :multiple="true"
+                        clear-action="$set('evidencia_archivos', [])"
                     />
                     <x-ui.dropzone
-                        name="dibujo_cliente_archivo"
-                        label="Dibujo del cliente (opcional)"
-                        wire-model="dibujo_cliente_archivo"
-                        :file="$dibujo_cliente_archivo"
+                        name="dibujo_cliente_archivos"
+                        label="Dibujo(s) o plano(s) del cliente (opcional)"
+                        wire-model="dibujo_cliente_archivos"
+                        :file="$dibujo_cliente_archivos"
                         accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
-                        hint="Adjúntalo si el cliente también entregó el plano de la pieza."
-                        clear-action="clearClientDrawingFile"
+                        hint="Puedes subir uno o varios planos o dibujos entregados por el cliente."
+                        :multiple="true"
+                        clear-action="$set('dibujo_cliente_archivos', [])"
                     />
                 </div>
 
