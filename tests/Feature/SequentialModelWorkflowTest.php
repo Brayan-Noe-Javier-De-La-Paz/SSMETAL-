@@ -150,11 +150,15 @@ class SequentialModelWorkflowTest extends TestCase
             ->assertDontSee('Rechazar · Generar')
             ->assertDontSee('Liberar → Hoja de Proceso');
 
-        // 4.5) Ingeniería realiza la 1ª validación técnica y envía a Control de calidad
+        // 4.5) Ingeniería adjunta plano/dibujo obligatorio, realiza la 1ª validación técnica y envía a Control de calidad
         $engChecks = ['geometria_dibujo' => true, 'contraccion_angulos' => true, 'cajas_particion' => true];
         $this->actingAs($engineer);
         Livewire::test(EngineeringModelValidation::class, ['filter' => 'pending'])
             ->assertSee($order->codigo)
+            ->call('selectForUpload', $order->id, 'dibujo_modelo')
+            ->set('archivo', UploadedFile::fake()->create('dibujo_seq.pdf', 80, 'application/pdf'))
+            ->call('uploadAttachment')
+            ->assertHasNoErrors()
             ->set("checksByOrder.{$order->id}", $engChecks)
             ->set("notesByOrder.{$order->id}", '1ª validación técnica aprobada por Ingeniería')
             ->call('validateAndSendToQuality', $order->id)
@@ -284,6 +288,10 @@ class SequentialModelWorkflowTest extends TestCase
         $engChecks = ['geometria_dibujo' => true, 'contraccion_angulos' => true, 'cajas_particion' => true];
         $this->actingAs($engineer);
         Livewire::test(EngineeringModelValidation::class, ['filter' => 'pending'])
+            ->call('selectForUpload', $order->id, 'plano')
+            ->set('archivo', UploadedFile::fake()->create('plano_cliente.pdf', 80, 'application/pdf'))
+            ->call('uploadAttachment')
+            ->assertHasNoErrors()
             ->set("checksByOrder.{$order->id}", $engChecks)
             ->call('validateAndSendToQuality', $order->id)
             ->assertHasNoErrors();

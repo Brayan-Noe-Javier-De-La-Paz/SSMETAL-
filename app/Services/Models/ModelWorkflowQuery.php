@@ -63,10 +63,11 @@ class ModelWorkflowQuery
             ->get();
 
         $counts = [
-            'all' => $orders->count(),
+            'all' => 0,
             'missing_drawing' => 0,
             'engineering_survey' => 0,
             'pending_model' => 0,
+            'uploaded' => 0,
             'engineering_validation' => 0,
             'quality_gate' => 0,
             'open_car' => 0,
@@ -78,6 +79,12 @@ class ModelWorkflowQuery
             /** @var Order $order */
             $eval = $this->workflow->evaluateOrder($order);
             $stage = $eval['current_stage'];
+
+            if (in_array($stage, ['dibujo', 'levantamiento_ingenieria', 'modelo'], true)) {
+                $counts['all']++;
+            } else {
+                $counts['uploaded']++;
+            }
 
             if ($stage === 'dibujo') {
                 $counts['missing_drawing']++;
@@ -166,6 +173,7 @@ class ModelWorkflowQuery
             'selectedAttachments' => $selectedAttachments,
             'counts' => $counts,
             'companies' => Company::query()->orderBy('codigo')->pluck('nombre', 'id')->all(),
+            'companyList' => Company::query()->orderBy('codigo')->get(['id', 'codigo', 'nombre']),
         ];
     }
 
@@ -178,11 +186,12 @@ class ModelWorkflowQuery
             'missing_drawing' => $stage === 'dibujo',
             'engineering_survey' => $stage === 'levantamiento_ingenieria',
             'pending_model' => $stage === 'modelo',
+            'uploaded' => ! in_array($stage, ['dibujo', 'levantamiento_ingenieria', 'modelo'], true),
             'engineering_validation' => $stage === 'liberacion_ingenieria',
             'quality_gate' => $stage === 'calidad',
             'open_car' => $eval['open_car'] !== null,
             'ready_process_sheet' => in_array($stage, ['hoja_proceso', 'listo_planeacion', 'cerrado'], true),
-            default => true,
+            default => in_array($stage, ['dibujo', 'levantamiento_ingenieria', 'modelo'], true),
         };
     }
 }

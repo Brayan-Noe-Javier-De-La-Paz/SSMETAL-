@@ -62,13 +62,14 @@
                 </div>
 
                 <x-ui.dropzone
-                    name="drawingFile"
-                    label="Archivo de dibujo o plano"
-                    wire-model="drawingFile"
-                    :file="$drawingFile"
+                    name="drawingFiles"
+                    label="Archivo(s) de dibujo o plano"
+                    wire-model="drawingFiles"
+                    :file="$drawingFiles"
                     accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
-                    hint="PDF, DWG, JPG, PNG o WEBP (máx. 20 MB)"
-                    clear-action="clearDrawingFile"
+                    hint="Puedes subir uno o varios archivos PDF, DWG o imagen (máx. 20 MB c/u)"
+                    :multiple="true"
+                    clear-action="$set('drawingFiles', [])"
                     required
                 />
 
@@ -87,7 +88,7 @@
                         icon="action.upload_file"
                         wire:click="uploadDrawing({{ $order->id }})"
                         wire:loading.attr="disabled"
-                        :disabled="! $drawingFile"
+                        :disabled="empty($drawingFiles) && ! $drawingFile"
                     >
                         Acreditar dibujo y pasar a Modelo
                     </x-ui.btn>

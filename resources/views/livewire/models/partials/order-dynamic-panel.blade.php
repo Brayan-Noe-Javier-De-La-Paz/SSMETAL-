@@ -7,11 +7,11 @@
 @endphp
 
 @if (! $order || ! $eval)
-    <x-ui.card variant="solid">
+    <x-ui.card variant="solid" class="flex-1 h-full flex items-center justify-center">
         <x-ui.empty
             icon="view.models_flow"
-            title="Selecciona una orden de trabajo"
-            hint="Haz clic en una orden de la lista para ver sus archivos, su estado y lo que falta por completar."
+            title="Selecciona un pedido"
+            hint="Haz clic en un pedido de la lista para ver sus archivos, su estado y lo que falta por completar."
         />
     </x-ui.card>
 @else
@@ -108,15 +108,51 @@
         @endif
 
         {{-- Archivos cargados del pedido --}}
-        <div class="rounded-xl border border-white/10 bg-white/3 p-3.5 space-y-2">
+        <div class="rounded-xl border border-white/10 bg-white/3 p-3.5 space-y-2.5">
             <div class="text-label">Documentos y evidencias del pedido ({{ $selectedAttachments->count() }})</div>
             @if ($selectedAttachments->isEmpty())
                 <p class="text-meta">Aún no hay archivos adjuntos.</p>
             @else
                 <div class="space-y-1.5">
                     @foreach ($selectedAttachments as $att)
-                        <x-ui.attachment-row wire:key="mwf-att-{{ $att->id }}" :attachment="$att" />
+                        @php
+                            $canReplaceAtt = ($canReplaceModelAttachment ?? false)
+                                && in_array($att->categoria, \App\Livewire\Models\ModelWorkflowBoard::OWN_ATTACHMENT_CATEGORIES, true);
+                        @endphp
+                        <x-ui.attachment-row
+                            wire:key="mwf-att-{{ $att->id }}"
+                            :attachment="$att"
+                            :can-replace="$canReplaceAtt"
+                            :replace-action="'selectAttachmentForReplace(' . $att->id . ')'"
+                            :can-delete="$canReplaceAtt"
+                            :delete-action="'deleteAttachment(' . $att->id . ')'"
+                        />
                     @endforeach
+                </div>
+            @endif
+
+            @if ($replaceAttachmentId)
+                <div class="pt-3 border-t border-white/10 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ember-500/35 bg-ember-500/10 px-3 py-1.5 text-xs text-ember-300">
+                        <span>Reemplazando archivo de dibujo o modelo (conserva trazabilidad en bitácora).</span>
+                        <button type="button" wire:click="cancelAttachmentReplace" class="underline hover:text-slate-100">Cancelar</button>
+                    </div>
+                    <x-ui.dropzone
+                        name="replaceFile"
+                        id="dz-mwf-replace-{{ $order->id }}"
+                        label="Nuevo archivo (.pdf, .dwg, .jpg, .png)"
+                        wire-model="replaceFile"
+                        :file="$replaceFile"
+                        accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
+                        :required="true"
+                        clear-action="$set('replaceFile', null)"
+                    />
+                    <x-ui.field name="replaceNotes" label="Nota del reemplazo (opcional)" wire:model.blur="replaceNotes" />
+                    <div class="flex justify-end">
+                        <x-ui.btn size="sm" variant="primary" icon="action.upload_file" wire:click="replaceAttachment" wire:loading.attr="disabled" :disabled="! $replaceFile">
+                            Reemplazar archivo
+                        </x-ui.btn>
+                    </div>
                 </div>
             @endif
         </div>

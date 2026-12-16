@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Models;
 
+use App\Models\Attachment;
+use App\Models\Order;
 use App\Models\User;
 use App\Services\Engineering\AttachmentService;
 use App\Services\Models\ModelWorkflowQuery;
@@ -18,10 +20,12 @@ use Livewire\Component;
 use Livewire\WithFileUploads;
 
 #[Layout('layouts.glass')]
-#[Title('Flujo de modelos')]
+#[Title('Dibujos y modelos')]
 class ModelWorkflowBoard extends Component
 {
     use WithFileUploads;
+
+    public const OWN_ATTACHMENT_CATEGORIES = ['dibujo_modelo', 'plano', 'acreditacion_visual', 'foto_modelo'];
 
     #[Url(as: 'pedido', except: null)]
     public ?int $selectedOrderId = null;
@@ -39,6 +43,9 @@ class ModelWorkflowBoard extends Component
     /** @var UploadedFile|null */
     public mixed $drawingFile = null;
 
+    /** @var array<int, UploadedFile> */
+    public array $drawingFiles = [];
+
     public string $drawingNotes = '';
 
     public string $surveyNotes = '';
@@ -46,6 +53,9 @@ class ModelWorkflowBoard extends Component
     // Paso Modelo (cliente / fabricación)
     /** @var UploadedFile|null */
     public mixed $modelPhotoFile = null;
+
+    /** @var array<int, UploadedFile> */
+    public array $modelPhotoFiles = [];
 
     public string $modelNotes = '';
 
@@ -58,14 +68,25 @@ class ModelWorkflowBoard extends Component
     /** @var UploadedFile|null */
     public mixed $fabricationPhotoFile = null;
 
+    /** @var array<int, UploadedFile> */
+    public array $fabricationPhotoFiles = [];
+
     public bool $fabricationConfirmed = false;
 
     public ?int $checklistOrderId = null;
 
+    // Reemplazo de adjunto propio (dibujo o modelo)
+    public ?int $replaceAttachmentId = null;
+
+    /** @var UploadedFile|null */
+    public mixed $replaceFile = null;
+
+    public string $replaceNotes = '';
+
     public function mount(): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        $allowed = ['all', 'missing_drawing', 'engineering_survey', 'pending_model', 'engineering_validation', 'quality_gate', 'open_car', 'ready_process_sheet'];
+        $allowed = ['all', 'missing_drawing', 'engineering_survey', 'pending_model', 'uploaded', 'engineering_validation', 'quality_gate', 'open_car', 'ready_process_sheet'];
         if (! in_array($this->stageFilter, $allowed, true)) {
             $this->stageFilter = 'all';
         }
@@ -74,7 +95,7 @@ class ModelWorkflowBoard extends Component
     public function setStageFilter(string $filter): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        $allowed = ['all', 'missing_drawing', 'engineering_survey', 'pending_model', 'engineering_validation', 'quality_gate', 'open_car', 'ready_process_sheet'];
+        $allowed = ['all', 'missing_drawing', 'engineering_survey', 'pending_model', 'uploaded', 'engineering_validation', 'quality_gate', 'open_car', 'ready_process_sheet'];
         $this->stageFilter = in_array($filter, $allowed, true) ? $filter : 'all';
     }
 
@@ -119,27 +140,36 @@ class ModelWorkflowBoard extends Component
         $this->resetErrorBag('fabricationPhotoFile');
     }
 
-    public function uploadDrawing(int $orderId, ModelWorkflowService $service): void
+    public function uploadDrawing(int $orderId, ModelWorkflowService $service, AttachmentService $attachments): void
     {
         $user = $this->currentUser();
         abort_unless($user && ($user->canManage() || $user->canValidateEngineering() || $user->canFabricateModel()), 403);
-        $this->resetErrorBag(['drawingFile', 'dibujo']);
+        $this->resetErrorBag(['drawingFile', 'drawingFiles', 'dibujo']);
 
-        if (! $this->drawingFile instanceof UploadedFile) {
-            $this->addError('drawingFile', 'Selecciona el archivo de dibujo (PDF, DWG o imagen) antes de acreditar.');
+        $files = array_values(array_filter($this->drawingFiles, static fn ($f): bool => $f instanceof UploadedFile));
+        if ($this->drawingFile instanceof UploadedFile) {
+            array_unshift($files, $this->drawingFile);
+        }
+
+        if ($files === []) {
+            $this->addError('drawingFile', 'Selecciona al menos un archivo de dibujo (PDF, DWG o imagen) antes de acreditar.');
 
             return;
         }
 
         try {
-            $service->accreditDrawing($orderId, $this->drawingFile, $user, $this->drawingNotes ?: null);
+            $primary = array_shift($files);
+            $service->accreditDrawing($orderId, $primary, $user, $this->drawingNotes ?: null);
+            foreach ($files as $extra) {
+                $attachments->store($extra, Order::class, $orderId, 'dibujo_modelo', $user, $this->drawingNotes ?: null);
+            }
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
 
             return;
         }
 
-        $this->reset(['drawingFile', 'drawingNotes']);
+        $this->reset(['drawingFile', 'drawingFiles', 'drawingNotes']);
         $this->selectedOrderId = $orderId;
         $this->dispatch('order-360-updated');
         $this->dispatch('toast', type: 'success', message: 'Dibujo acreditado. El flujo avanzó a Modelo.');
@@ -165,39 +195,52 @@ class ModelWorkflowBoard extends Component
         $this->dispatch('toast', type: 'info', message: 'Pedido enviado a Ingeniería para levantamiento y creación de dibujo.');
     }
 
-    public function accreditClientModel(int $orderId, ModelWorkflowService $service): void
+    public function accreditClientModel(int $orderId, ModelWorkflowService $service, AttachmentService $attachments): void
     {
         $user = $this->currentUser();
         abort_unless($user && ($user->canManage() || $user->canFabricateModel() || $user->canInspect() || $user->canManageWarehouse()), 403);
-        $this->resetErrorBag(['modelPhotoFile', 'foto_modelo']);
+        $this->resetErrorBag(['modelPhotoFile', 'modelPhotoFiles', 'foto_modelo']);
 
-        if (! $this->modelPhotoFile instanceof UploadedFile) {
-            $this->addError('modelPhotoFile', 'Sube la fotografía o ficha PDF del modelo entregado por el cliente.');
+        $files = array_values(array_filter($this->modelPhotoFiles, static fn ($f): bool => $f instanceof UploadedFile));
+        if ($this->modelPhotoFile instanceof UploadedFile) {
+            array_unshift($files, $this->modelPhotoFile);
+        }
+
+        if ($files === []) {
+            $this->addError('modelPhotoFile', 'Sube al menos una fotografía o ficha PDF del modelo entregado por el cliente.');
 
             return;
         }
 
         try {
-            $service->accreditClientModel($orderId, $this->modelPhotoFile, $user, $this->modelNotes ?: null);
+            $primary = array_shift($files);
+            $service->accreditClientModel($orderId, $primary, $user, $this->modelNotes ?: null);
+            foreach ($files as $extra) {
+                $attachments->store($extra, Order::class, $orderId, 'acreditacion_visual', $user, $this->modelNotes ?: null);
+            }
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
 
             return;
         }
 
-        $this->reset(['modelPhotoFile', 'modelNotes']);
+        $this->reset(['modelPhotoFile', 'modelPhotoFiles', 'modelNotes']);
         $this->selectedOrderId = $orderId;
         $this->dispatch('order-360-updated');
         $this->dispatch('toast', type: 'success', message: 'Modelo del cliente acreditado y enviado a Validación de Ingeniería.');
     }
 
-    public function sendFabricationToQuality(int $orderId, ModelWorkflowService $service): void
+    public function sendFabricationToQuality(int $orderId, ModelWorkflowService $service, AttachmentService $attachments): void
     {
         $user = $this->currentUser();
         abort_unless($user && $user->canFabricateModel(), 403);
-        $this->resetErrorBag(['dibujo', 'solucion_car', 'modelo_origen', 'fabricationNotes', 'fabricationPhotoFile', 'confirmacion_fabricacion']);
+        $this->resetErrorBag(['dibujo', 'solucion_car', 'modelo_origen', 'fabricationNotes', 'fabricationPhotoFile', 'fabricationPhotoFiles', 'confirmacion_fabricacion']);
 
-        $photo = $this->fabricationPhotoFile instanceof UploadedFile ? $this->fabricationPhotoFile : null;
+        $files = array_values(array_filter($this->fabricationPhotoFiles, static fn ($f): bool => $f instanceof UploadedFile));
+        if ($this->fabricationPhotoFile instanceof UploadedFile) {
+            array_unshift($files, $this->fabricationPhotoFile);
+        }
+        $photo = $files !== [] ? array_shift($files) : null;
 
         try {
             $service->completeFabrication(
@@ -219,6 +262,95 @@ class ModelWorkflowBoard extends Component
         $this->selectedOrderId = $orderId;
         $this->dispatch('order-360-updated');
         $this->dispatch('toast', type: 'success', message: 'Modelo enviado a Validación de Ingeniería.');
+    }
+
+    public function selectAttachmentForReplace(int $attachmentId): void
+    {
+        $user = $this->currentUser();
+        abort_unless($user && ($user->canManage() || $user->canFabricateModel() || $user->canManageWarehouse() || $user->canValidateEngineering()), 403);
+        $this->resetErrorBag(['replaceFile', 'archivo']);
+
+        $attachment = Attachment::query()
+            ->where('id', $attachmentId)
+            ->where('entidad_tipo', Order::class)
+            ->firstOrFail();
+
+        if (! in_array($attachment->categoria, self::OWN_ATTACHMENT_CATEGORIES, true)) {
+            $this->addError('archivo', 'Solo se pueden reemplazar archivos de dibujo o modelo en Flujo de modelos. La Orden de compra interna se edita en Editar pedidos.');
+
+            return;
+        }
+
+        $this->replaceAttachmentId = $attachment->id;
+        $this->reset(['replaceFile', 'replaceNotes']);
+    }
+
+    public function cancelAttachmentReplace(): void
+    {
+        $this->reset(['replaceAttachmentId', 'replaceFile', 'replaceNotes']);
+        $this->resetErrorBag(['replaceFile', 'archivo']);
+    }
+
+    public function replaceAttachment(AttachmentService $attachments): void
+    {
+        $user = $this->currentUser();
+        abort_unless($user && ($user->canManage() || $user->canFabricateModel() || $user->canManageWarehouse() || $user->canValidateEngineering()), 403);
+        $this->resetErrorBag(['replaceFile', 'archivo']);
+
+        if ($this->replaceAttachmentId === null || ! $this->replaceFile instanceof UploadedFile) {
+            $this->addError('replaceFile', 'Selecciona un archivo válido antes de reemplazar.');
+
+            return;
+        }
+
+        $attachment = Attachment::query()
+            ->where('id', $this->replaceAttachmentId)
+            ->where('entidad_tipo', Order::class)
+            ->firstOrFail();
+
+        try {
+            $attachments->replace(
+                $attachment,
+                $this->replaceFile,
+                $user,
+                $this->replaceNotes !== '' ? $this->replaceNotes : null,
+                self::OWN_ATTACHMENT_CATEGORIES,
+            );
+        } catch (ValidationException $e) {
+            $this->setErrorBag($e->validator->errors());
+
+            return;
+        }
+
+        $this->reset(['replaceAttachmentId', 'replaceFile', 'replaceNotes']);
+        $this->dispatch('order-360-updated');
+        $this->dispatch('toast', type: 'success', message: 'Archivo de dibujo/modelo reemplazado.');
+    }
+
+    public function deleteAttachment(int $attachmentId, AttachmentService $attachments): void
+    {
+        $user = $this->currentUser();
+        abort_unless($user && ($user->canManage() || $user->canFabricateModel() || $user->canManageWarehouse() || $user->canValidateEngineering()), 403);
+        $this->resetErrorBag('archivo');
+
+        $attachment = Attachment::query()
+            ->where('id', $attachmentId)
+            ->where('entidad_tipo', Order::class)
+            ->firstOrFail();
+
+        if (! in_array($attachment->categoria, self::OWN_ATTACHMENT_CATEGORIES, true)) {
+            $this->addError('archivo', 'Solo se pueden eliminar archivos de dibujo o modelo en Dibujos y modelos.');
+
+            return;
+        }
+
+        $attachments->delete($attachment, $user);
+
+        if ($this->replaceAttachmentId === $attachmentId) {
+            $this->reset(['replaceAttachmentId', 'replaceFile', 'replaceNotes']);
+        }
+        $this->dispatch('order-360-updated');
+        $this->dispatch('toast', type: 'info', message: 'Archivo de dibujo/modelo eliminado.');
     }
 
     public function openChecklist(int $orderId): void
@@ -249,6 +381,7 @@ class ModelWorkflowBoard extends Component
             'canValidateEngineering' => $user->canValidateEngineering(),
             'canAccreditClientModel' => $user->canManage() || $user->canFabricateModel() || $user->canInspect() || $user->canManageWarehouse(),
             'canFabricateModel' => $user->canFabricateModel(),
+            'canReplaceModelAttachment' => $user->canManage() || $user->canFabricateModel() || $user->canManageWarehouse() || $user->canValidateEngineering(),
         ]);
     }
 
@@ -258,6 +391,7 @@ class ModelWorkflowBoard extends Component
             'drawingFile', 'drawingNotes', 'surveyNotes',
             'modelPhotoFile', 'modelNotes',
             'fabricationNotes', 'carSolution', 'fabricationPhotoFile',
+            'replaceAttachmentId', 'replaceFile', 'replaceNotes',
         ]);
         $this->fabricationOrigin = 'fabricacion_interna';
     }

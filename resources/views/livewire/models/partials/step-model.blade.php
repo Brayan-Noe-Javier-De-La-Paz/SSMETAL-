@@ -21,13 +21,14 @@
 
         @if ($canAccreditClientModel)
             <x-ui.dropzone
-                name="modelPhotoFile"
-                label="Foto del modelo entregado por el cliente"
-                wire-model="modelPhotoFile"
-                :file="$modelPhotoFile"
+                name="modelPhotoFiles"
+                label="Foto(s) del modelo entregado por el cliente"
+                wire-model="modelPhotoFiles"
+                :file="$modelPhotoFiles"
                 accept=".jpg,.jpeg,.png,.webp,.pdf"
-                hint="Fotografía en JPG, PNG, WEBP o ficha PDF (máx. 20 MB)"
-                clear-action="clearModelPhotoFile"
+                hint="Puedes subir una o varias fotografías en JPG, PNG, WEBP o PDF (máx. 20 MB c/u)"
+                :multiple="true"
+                clear-action="$set('modelPhotoFiles', [])"
                 required
             />
 
@@ -46,7 +47,7 @@
                     icon="action.upload_file"
                     wire:click="accreditClientModel({{ $order->id }})"
                     wire:loading.attr="disabled"
-                    :disabled="! $modelPhotoFile"
+                    :disabled="empty($modelPhotoFiles) && ! $modelPhotoFile"
                 >
                     Acreditar y enviar a Ingeniería
                 </x-ui.btn>
