@@ -29,7 +29,7 @@
         </div>
     </div>
 
-    <div class="flex flex-wrap gap-2">
+    <div>
         @if ($stage === 'hoja_proceso')
             <x-ui.btn size="sm" variant="primary" icon="nav.engineering" :href="route('engineering.index', ['q' => $order->codigo])">
                 Ir a Hoja de Proceso
@@ -38,10 +38,11 @@
             <x-ui.btn size="sm" variant="primary" icon="nav.orders" :href="route('backlog', ['q' => $order->codigo])">
                 Ir al Backlog
             </x-ui.btn>
+        @else
+            <x-ui.btn size="sm" variant="ghost" icon="misc.rules" :href="route('orders.progress', $order)">
+                Ver progreso completo
+            </x-ui.btn>
         @endif
-        <x-ui.btn size="sm" variant="ghost" icon="misc.rules" :href="route('orders.progress', $order)">
-            Ver progreso completo
-        </x-ui.btn>
     </div>
 </div>
 

@@ -73,43 +73,22 @@
             @endif
         </div>
     @elseif ($needsEngRelease)
-        <div class="rounded-xl border border-ember-500/45 bg-ember-500/10 p-3 text-xs space-y-2.5">
+        <div class="rounded-xl border border-ember-500/45 bg-ember-500/10 p-3 text-xs space-y-1.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="font-semibold text-ember-400">1ª Liberación de modelo requerida (Proyecto nuevo / prototipo)</span>
-                <x-ui.badge :variant="$hasModelDrawing ? 'ok' : 'warn'">
-                    {{ $hasModelDrawing ? 'Dibujo de modelo adjunto' : 'Falta Dibujo de modelo' }}
-                </x-ui.badge>
+                <span class="font-semibold text-ember-400">Bloqueado: pendiente 1ª Validación de Ingeniería</span>
+                @if ($order->requiresDoubleModelRelease())
+                    <x-ui.badge :variant="$hasModelDrawing ? 'ok' : 'warn'">
+                        {{ $hasModelDrawing ? 'Dibujo de modelo adjunto' : 'Falta Dibujo de modelo' }}
+                    </x-ui.badge>
+                @endif
             </div>
             <p class="text-slate-200">
-                Adjunta obligatoriamente el <strong>Dibujo de modelo</strong> (con contracción y sobrematerial) y registra la 1ª liberación de Ingeniería para habilitar la confirmación de Calidad.
+                Realiza primero la 1ª validación técnica en <strong>Validación de Ingeniería</strong> y luego la 2ª validación en <strong>Control de calidad</strong> antes de capturar la Hoja de Proceso.
             </p>
-            @if ($canValidate)
-                @if (! $hasModelDrawing)
-                    <div class="flex justify-end">
-                        <x-ui.btn size="sm" variant="secondary" icon="action.upload_file" wire:click="selectForUpload({{ $order->id }}, 'dibujo_modelo')">
-                            Subir Dibujo de modelo
-                        </x-ui.btn>
-                    </div>
-                @else
-                    <div class="space-y-2 pt-1">
-                        <input
-                            type="text"
-                            wire:model.blur="engReleaseNotesByOrder.{{ $order->id }}"
-                            placeholder="Observaciones de liberación de Ingeniería (contracción, sobrematerial)…"
-                            class="{{ Presets::cls('field.control') }} text-sm"
-                        />
-                        <div class="flex justify-end">
-                            <x-ui.btn size="sm" variant="primary" icon="state.approved" wire:click="releaseEngineeringModel({{ $order->id }})" wire:loading.attr="disabled">
-                                Aprobar 1ª liberación Ingeniería → Calidad
-                            </x-ui.btn>
-                        </div>
-                    </div>
-                @endif
-            @endif
         </div>
     @elseif (! $gateReleased)
         <div class="rounded-xl border border-warn/35 bg-warn/10 px-3 py-2 text-xs text-warn">
-            Pendiente de liberación de modelo en Control de calidad. Puedes adjuntar planos y preparar borrador, pero no aprobar la Hoja de Proceso hasta su liberación.
+            <strong>Bloqueado por paso anterior pendiente:</strong> Control de calidad debe liberar primero el modelo antes de poder capturar o aprobar la Hoja de Proceso.
         </div>
     @endif
 
@@ -125,27 +104,16 @@
         </div>
 
         @if ($attachments->isNotEmpty())
-            <ul class="space-y-1.5">
+            <div class="space-y-1.5">
                 @foreach ($attachments as $att)
-                    <li wire:key="att-{{ $att->id }}" class="flex items-center justify-between gap-2 text-xs rounded-lg bg-white/3 px-2.5 py-1.5">
-                        <div class="min-w-0 flex items-center gap-2">
-                            <x-ui.badge variant="info">{{ strtoupper($att->extension) }}</x-ui.badge>
-                            <span class="truncate text-slate-200" title="{{ $att->nombre_original }}">{{ $att->nombre_original }}</span>
-                        </div>
-                        <div class="flex items-center gap-2 shrink-0">
-                            @if (in_array(strtolower($att->extension), array_merge(AttachmentService::IMAGE_EXTENSIONS, ['pdf']), true))
-                                <a href="{{ route('attachments.preview', $att) }}" target="_blank" class="text-slate-200 hover:underline font-medium">Ver</a>
-                            @endif
-                            <a href="{{ route('attachments.download', $att) }}" class="text-ember-400 hover:underline font-medium">Descargar</a>
-                            @if ($canValidate)
-                                <button type="button" wire:click="deleteAttachment({{ $att->id }})" class="text-bad hover:underline cursor-pointer">
-                                    Quitar
-                                </button>
-                            @endif
-                        </div>
-                    </li>
+                    <x-ui.attachment-row
+                        wire:key="att-{{ $att->id }}"
+                        :attachment="$att"
+                        :can-delete="$canValidate"
+                        :delete-action="'deleteAttachment(' . $att->id . ')'"
+                    />
                 @endforeach
-            </ul>
+            </div>
         @else
             <p class="text-meta">Sin planos adjuntos.</p>
         @endif
@@ -179,8 +147,20 @@
         @endif
     </div>
 
-    {{-- Formulario de Hoja de Proceso --}}
-    @if ($canValidate)
+    {{-- Formulario de Hoja de Proceso (solo si Calidad ya liberó, o si Master marca el check obligatorio) --}}
+    @php
+        $masterSheetOverride = $isMaster && ! empty($masterOverrideByOrder[$order->id]);
+        $canEditProcessSheet = $canValidate && ($gateReleased || $masterSheetOverride);
+    @endphp
+
+    @if ($isMaster && ! $gateReleased && ! $sheetDone)
+        <x-ui.master-override-check
+            wire-model="masterOverrideByOrder.{{ $order->id }}"
+            pending-label="la 2ª validación y liberación en Control de calidad"
+        />
+    @endif
+
+    @if ($canEditProcessSheet)
         <div class="space-y-2.5 pt-2 border-t border-white/10">
             <div class="text-label">Datos de Hoja de Proceso</div>
             <div class="grid gap-2 sm:grid-cols-2">
@@ -223,35 +203,50 @@
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <div class="flex flex-wrap gap-1.5">
-                    <x-ui.btn size="sm" variant="ghost" icon="misc.rules" :href="route('orders.progress', $order)">
-                        Progreso
-                    </x-ui.btn>
-                    <x-ui.btn size="sm" variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.process-sheet', $order)">
-                        PDF Hoja
-                    </x-ui.btn>
-                </div>
+                <x-ui.btn size="sm" variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.process-sheet', $order)">
+                    PDF Hoja
+                </x-ui.btn>
 
                 <div class="flex flex-wrap gap-1.5">
                     <x-ui.btn size="sm" variant="ghost" icon="action.save" wire:click="saveProcessSheet({{ $order->id }}, false)">
                         Guardar borrador
                     </x-ui.btn>
                     @if (! $sheetDone)
-                        <x-ui.btn size="sm" variant="secondary" icon="action.check_off" wire:click="saveProcessSheet({{ $order->id }}, true)" :disabled="! $gateReleased">
-                            Aprobar Hoja de Proceso → Producción
+                        <x-ui.btn size="sm" variant="secondary" icon="action.check_off" wire:click="saveProcessSheet({{ $order->id }}, true)">
+                            Aprobar y enviar a Producción
                         </x-ui.btn>
                     @endif
                 </div>
             </div>
         </div>
     @else
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/10">
-            <x-ui.btn size="sm" variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.process-sheet', $order)">
-                PDF Hoja de Proceso
-            </x-ui.btn>
-            <x-ui.btn size="sm" variant="ghost" icon="misc.rules" :href="route('orders.progress', $order)">
-                Ver progreso
-            </x-ui.btn>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+            <span class="text-meta">
+                @if ($order->dibujo_estado === 'levantamiento_ingenieria')
+                    En levantamiento de dibujo técnico
+                @elseif ($needsEngRelease)
+                    En turno de 1ª Validación de Ingeniería
+                @elseif (! $gateReleased)
+                    En turno de Control de calidad
+                @else
+                    Hoja de Proceso en solo lectura
+                @endif
+            </span>
+            <div>
+                @if ($needsEngRelease)
+                    <x-ui.btn size="sm" variant="primary" icon="nav.engineering_validation" :href="route('engineering.validation', ['filtro' => 'pending', 'q' => $order->codigo])">
+                        Ir a Validación de Ingeniería
+                    </x-ui.btn>
+                @elseif (! $gateReleased && $order->dibujo_estado !== 'levantamiento_ingenieria')
+                    <x-ui.btn size="sm" variant="primary" icon="nav.quality" :href="route('quality.center', ['q' => $order->codigo])">
+                        Ir a Control de calidad
+                    </x-ui.btn>
+                @else
+                    <x-ui.btn size="sm" variant="ghost" icon="action.download_pdf" :href="route('exports.pdf.process-sheet', $order)">
+                        PDF Hoja de Proceso
+                    </x-ui.btn>
+                @endif
+            </div>
         </div>
     @endif
 </x-ui.card>

@@ -23,7 +23,7 @@
             </div>
         @endif
 
-        <div class="flex flex-wrap gap-2">
+        <div>
             <x-ui.btn
                 size="sm"
                 variant="primary"
@@ -31,14 +31,6 @@
                 :href="route('engineering.index', ['estado' => 'drawing', 'q' => $order->codigo])"
             >
                 Ir a Levantamiento en Ingeniería
-            </x-ui.btn>
-            <x-ui.btn
-                size="sm"
-                variant="ghost"
-                icon="misc.rules"
-                :href="route('orders.progress', $order)"
-            >
-                Ver progreso completo
             </x-ui.btn>
         </div>
     </div>

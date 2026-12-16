@@ -1,12 +1,13 @@
 @php
     use App\Support\Ui\Presets;
 
-    $chips = [
+        $chips = [
         ['key' => 'all', 'label' => 'Todas', 'count' => $counts['all']],
         ['key' => 'missing_drawing', 'label' => 'Falta dibujo', 'count' => $counts['missing_drawing']],
         ['key' => 'engineering_survey', 'label' => 'Levantamiento Ing.', 'count' => $counts['engineering_survey']],
         ['key' => 'pending_model', 'label' => 'Pendiente de modelo', 'count' => $counts['pending_model']],
-        ['key' => 'quality_gate', 'label' => 'En Calidad', 'count' => $counts['quality_gate']],
+        ['key' => 'engineering_validation', 'label' => '1ª Validación Ing.', 'count' => $counts['engineering_validation']],
+        ['key' => 'quality_gate', 'label' => '2ª Validación Calidad', 'count' => $counts['quality_gate']],
         ['key' => 'open_car', 'label' => 'Incidencias abiertas', 'count' => $counts['open_car']],
         ['key' => 'ready_process_sheet', 'label' => 'Puerta Hoja Proceso', 'count' => $counts['ready_process_sheet']],
     ];
@@ -28,6 +29,9 @@
         >
             <x-ui.btn variant="ghost" icon="nav.orders" :href="route('backlog')">
                 Ver Backlog
+            </x-ui.btn>
+            <x-ui.btn variant="secondary" icon="nav.engineering_validation" :href="route('engineering.validation')">
+                Validación de Ingeniería
             </x-ui.btn>
             <x-ui.btn variant="ghost" icon="nav.quality" :href="route('quality.center')">
                 Control de calidad

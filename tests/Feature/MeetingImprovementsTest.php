@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Engineering\EngineeringModelValidation;
 use App\Livewire\Engineering\TechnicalValidation;
 use App\Livewire\Orders\OrderProgress;
 use App\Livewire\Quality\QualityCenter;
@@ -186,22 +187,27 @@ class MeetingImprovementsTest extends TestCase
             ->call('releaseModel', $order->id, true)
             ->assertHasErrors('notas');
 
-        // 2) Ingeniería tampoco puede dar 1ª liberación sin subir primero el Dibujo de modelo
+        // 2) Ingeniería tampoco puede dar 1ª validación sin subir primero el Dibujo de modelo ni marcar checks
+        $engChecks = ['geometria_dibujo' => true, 'contraccion_angulos' => true, 'cajas_particion' => true];
         $this->actingAs($engineer);
-        Livewire::test(TechnicalValidation::class, ['statusFilter' => 'model_release'])
+        Livewire::test(EngineeringModelValidation::class, ['filter' => 'pending'])
             ->assertSee($order->codigo)
-            ->call('releaseEngineeringModel', $order->id)
+            ->call('validateAndSendToQuality', $order->id)
+            ->assertHasErrors('engineering_checks')
+            ->set("checksByOrder.{$order->id}", $engChecks)
+            ->call('validateAndSendToQuality', $order->id)
             ->assertHasErrors('liberacion_ingenieria');
 
-        // 3) Ingeniería adjunta el Dibujo de modelo (contracción y sobrematerial) y aprueba 1ª liberación
+        // 3) Ingeniería adjunta el Dibujo de modelo (contracción y sobrematerial) y aprueba 1ª validación
         $modelDrawing = UploadedFile::fake()->create('plano_modelo_contraccion.pdf', 150, 'application/pdf');
-        Livewire::test(TechnicalValidation::class, ['statusFilter' => 'model_release'])
+        Livewire::test(EngineeringModelValidation::class, ['filter' => 'pending'])
             ->call('selectForUpload', $order->id, 'dibujo_modelo')
             ->set('archivo', $modelDrawing)
             ->call('uploadAttachment')
             ->assertHasNoErrors()
-            ->set("engReleaseNotesByOrder.{$order->id}", 'Contracción 2% y sobrematerial 4mm verificados')
-            ->call('releaseEngineeringModel', $order->id)
+            ->set("checksByOrder.{$order->id}", $engChecks)
+            ->set("notesByOrder.{$order->id}", 'Contracción 2% y sobrematerial 4mm verificados')
+            ->call('validateAndSendToQuality', $order->id)
             ->assertHasNoErrors();
 
         $order->refresh();

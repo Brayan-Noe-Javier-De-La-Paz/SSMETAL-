@@ -18,6 +18,12 @@ use Illuminate\Validation\ValidationException;
 
 class QualityGateService
 {
+    public const REQUIRED_ENGINEERING_CHECKS = [
+        'geometria_dibujo' => 'Geometría, dibujo técnico y medidas generales verificados por Ingeniería',
+        'contraccion_angulos' => 'Contracción metalúrgica, sobrematerial y ángulos de salida conformes',
+        'cajas_particion' => 'Línea de partición, cajas de corazones y factibilidad de moldeo aprobadas',
+    ];
+
     public const REQUIRED_MODEL_CHECKS = [
         'dimensional' => 'Medidas y tolerancias dimensionales verificadas contra plano',
         'angulos_contraccion' => 'Ángulos de salida, contracción y partición correctos',
@@ -30,77 +36,106 @@ class QualityGateService
     ) {}
 
     /**
-     * 1ª liberación de modelo por Ingeniería en proyectos nuevos o prototipos (previa a la confirmación de Calidad).
+     * 1ª validación de modelo por Ingeniería (obligatoria en todos los pedidos antes de enviar a la 2ª validación de Calidad).
+     *
+     * @param  array<string, bool>  $engineeringChecks
      */
-    public function releaseModelByEngineering(int $orderId, User $user, ?string $notes = null): Order
-    {
+    public function releaseModelByEngineering(
+        int $orderId,
+        User $user,
+        ?string $notes = null,
+        ?array $engineeringChecks = null,
+        bool $masterOverride = false,
+    ): Order {
         abort_unless($user->canValidateEngineering(), 403);
 
         $trimmedNotes = trim((string) $notes);
+        if ($engineeringChecks !== null) {
+            $this->guardEngineeringChecks($engineeringChecks);
+        }
 
-        return DB::transaction(function () use ($orderId, $user, $trimmedNotes): Order {
+        return DB::transaction(function () use ($orderId, $user, $trimmedNotes, $masterOverride): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($orderId);
             $steps = $this->checklist->ensureForOrder($order);
             $step4 = $steps->firstWhere('numero', 4);
-
-            if (! $order->requiresDoubleModelRelease()) {
-                throw ValidationException::withMessages([
-                    'liberacion_ingenieria' => 'Las piezas repetitivas de línea no requieren liberación previa de Ingeniería; las libera directamente Calidad.',
-                ]);
-            }
+            $canMasterBypass = $user->isMaster() && $masterOverride;
 
             if ($step4?->estado === 'completado' || $order->modelo_estado === 'liberado') {
                 throw ValidationException::withMessages([
-                    'liberacion_ingenieria' => 'Este modelo ya cuenta con liberación definitiva de Calidad.',
+                    'liberacion_ingenieria' => 'Este modelo ya cuenta con 2ª validación y liberación definitiva de Calidad.',
                 ]);
             }
 
             if ($order->hasEngineeringModelRelease()) {
                 throw ValidationException::withMessages([
-                    'liberacion_ingenieria' => 'Ingeniería ya registró la 1ª liberación de este modelo.',
+                    'liberacion_ingenieria' => 'Ingeniería ya aprobó la 1ª validación de este modelo.',
                 ]);
             }
 
-            if ($order->carRequests()->where('estado', 'abierto')->exists()) {
+            if ($order->carRequests()->where('estado', 'abierto')->exists() && ! $canMasterBypass) {
                 throw ValidationException::withMessages([
-                    'liberacion_ingenieria' => 'Existe una incidencia CAR/SCAR abierta pendiente de corrección en Flujo de modelos.',
+                    'liberacion_ingenieria' => $user->isMaster()
+                        ? 'Existe una incidencia CAR/SCAR abierta. Marca el check obligatorio de validación Master para autorizar este paso.'
+                        : 'Existe una incidencia CAR/SCAR abierta pendiente de corrección en Flujo de modelos.',
                 ]);
             }
 
             if ($step4?->estado !== 'en_curso') {
+                if (! $user->isMaster()) {
+                    throw ValidationException::withMessages([
+                        'liberacion_ingenieria' => 'El modelo aún no ha completado su paso previo en Flujo de modelos; no puede validarse todavía.',
+                    ]);
+                }
+                if (! $masterOverride) {
+                    throw ValidationException::withMessages([
+                        'master_override' => 'El paso previo en Flujo de modelos sigue pendiente. Marca el check obligatorio de validación Master para poder validarlo.',
+                    ]);
+                }
+
+                ProcessChecklistStep::query()
+                    ->where('pedido_id', $order->id)
+                    ->where('numero', 4)
+                    ->update(['estado' => 'en_curso', 'responsable_id' => $user->id]);
+            }
+
+            if ($order->requiresDoubleModelRelease() && ! $order->hasModelDrawing() && ! $canMasterBypass) {
                 throw ValidationException::withMessages([
-                    'liberacion_ingenieria' => 'El modelo aún no ha sido acreditado o fabricado para pasar a liberación.',
+                    'liberacion_ingenieria' => $user->isMaster()
+                        ? 'Falta el Dibujo de modelo (proyecto nuevo). Adjúntalo o marca el check obligatorio de validación Master.'
+                        : 'En proyectos nuevos o prototipos debes adjuntar primero el Dibujo de modelo (con contracción y sobrematerial) antes de aprobar la 1ª validación.',
                 ]);
             }
 
-            if (! $order->hasModelDrawing()) {
-                throw ValidationException::withMessages([
-                    'liberacion_ingenieria' => 'Adjunta primero el Dibujo de modelo (con contracción y sobrematerial) antes de registrar la 1ª liberación de Ingeniería.',
-                ]);
-            }
-
-            $note = $trimmedNotes !== '' ? $trimmedNotes : '1ª liberación técnica aprobada por Ingeniería';
-            $order->update([
+            $note = $trimmedNotes !== ''
+                ? $trimmedNotes
+                : ($canMasterBypass ? '1ª validación autorizada con check Master' : '1ª validación técnica aprobada por Ingeniería');
+            $engUpdates = [
                 'modelo_ingenieria_liberado_en' => now(),
                 'modelo_ingenieria_liberado_por' => $user->id,
                 'modelo_ingenieria_notas' => $note,
-            ]);
+            ];
+            if ($canMasterBypass && $order->modelo_estado === 'pendiente') {
+                $engUpdates['modelo_estado'] = 'acreditado';
+                $engUpdates['modelo_acreditado_en'] = $order->modelo_acreditado_en ?? now();
+            }
+            $order->update($engUpdates);
 
             ProcessChecklistStep::query()
                 ->where('pedido_id', $order->id)
                 ->where('numero', 4)
                 ->update([
-                    'notas' => "1ª liberación Ingeniería ({$user->nombre}) · Pendiente confirmación de Calidad",
+                    'notas' => "1ª validación Ingeniería ({$user->nombre}) · Enviado a 2ª validación en Control de calidad",
                 ]);
 
             AuditLog::create([
                 'usuario_id' => $user->id,
-                'accion' => 'ingenieria.modelo_liberado',
+                'accion' => $canMasterBypass ? 'ingenieria.modelo_liberado_master' : 'ingenieria.modelo_liberado',
                 'entidad' => 'pedidos',
                 'entidad_id' => $order->id,
                 'detalles' => [
                     'codigo' => $order->codigo,
                     'notas' => $note,
+                    'master_override' => $canMasterBypass,
                 ],
             ]);
 
@@ -123,6 +158,7 @@ class QualityGateService
         string $originCategory = 'fabricacion_interna',
         ?string $externalSupplier = null,
         array $qualityChecks = [],
+        bool $masterOverride = false,
     ): Order {
         abort_unless($user->canInspect(), 403);
 
@@ -152,10 +188,12 @@ class QualityGateService
             $originCategory,
             $externalSupplier,
             $qualityChecks,
+            $masterOverride,
         ): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($orderId);
             $steps = $this->checklist->ensureForOrder($order);
             $step4 = $steps->firstWhere('numero', 4);
+            $canMasterBypass = $user->isMaster() && $masterOverride;
 
             if ($step4?->estado === 'completado' || $order->modelo_estado === 'liberado') {
                 throw ValidationException::withMessages([
@@ -163,30 +201,56 @@ class QualityGateService
                 ]);
             }
 
-            if ($order->carRequests()->where('estado', 'abierto')->exists()) {
+            if ($order->carRequests()->where('estado', 'abierto')->exists() && ! $canMasterBypass) {
                 throw ValidationException::withMessages([
                     'notas' => 'Existe una incidencia CAR/SCAR abierta pendiente de atención en Flujo de modelos.',
                 ]);
             }
 
             if ($step4?->estado !== 'en_curso') {
+                if (! $user->isMaster()) {
+                    throw ValidationException::withMessages([
+                        'notas' => 'El modelo aún tiene pendiente su paso anterior en Flujo de modelos; Calidad no puede validarlo todavía.',
+                    ]);
+                }
+                if (! $masterOverride) {
+                    throw ValidationException::withMessages([
+                        'master_override' => 'El paso anterior sigue pendiente. Marca el check obligatorio de validación Master para autorizar esta validación.',
+                    ]);
+                }
+            }
+
+            if (! $order->hasEngineeringModelRelease() && ! $canMasterBypass) {
                 throw ValidationException::withMessages([
-                    'notas' => 'El modelo aún no ha sido turnado a Calidad (etapa 4 en curso requerida).',
+                    $user->isMaster() ? 'master_override' : 'notas' => $user->isMaster()
+                        ? 'La 1ª validación de Ingeniería aún está pendiente. Marca el check obligatorio de validación Master para validar directamente.'
+                        : 'No puedes validar en Calidad mientras la 1ª validación de Ingeniería esté pendiente.',
                 ]);
             }
 
             if ($approved) {
-                $this->guardSequentialModelRelease($order, $steps);
-                $this->guardDoubleReleaseRequirements($order);
+                if (! $canMasterBypass) {
+                    $this->guardSequentialModelRelease($order, $steps);
+                    $this->guardDoubleReleaseRequirements($order);
+                }
                 $this->guardModelQualityChecks($qualityChecks);
                 $this->cars->closePendingForOrder($order, $user);
+
+                if ($canMasterBypass && ! $order->hasEngineeringModelRelease()) {
+                    $order->update([
+                        'modelo_ingenieria_liberado_en' => now(),
+                        'modelo_ingenieria_liberado_por' => $user->id,
+                        'modelo_ingenieria_notas' => 'Autorizado con check Master junto con liberación de Calidad',
+                    ]);
+                }
 
                 $this->checklist->updateStep(
                     $order->id,
                     4,
                     'completado',
                     $user,
-                    $trimmedNotes !== '' ? $trimmedNotes : 'Modelo liberado por Calidad',
+                    $trimmedNotes !== '' ? $trimmedNotes : ($canMasterBypass ? 'Modelo liberado con autorización Master' : 'Modelo liberado por Calidad'),
+                    $canMasterBypass,
                 );
 
                 if ($order->isModelOnlyRoute()) {
@@ -355,6 +419,20 @@ class QualityGateService
     }
 
     /**
+     * @param  array<string, mixed>  $engineeringChecks
+     */
+    private function guardEngineeringChecks(array $engineeringChecks): void
+    {
+        foreach (array_keys(self::REQUIRED_ENGINEERING_CHECKS) as $key) {
+            if (empty($engineeringChecks[$key])) {
+                throw ValidationException::withMessages([
+                    'engineering_checks' => 'Confirma todos los puntos de la 1ª validación técnica de Ingeniería antes de enviar a Calidad.',
+                ]);
+            }
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $qualityChecks
      */
     private function guardModelQualityChecks(array $qualityChecks): void
@@ -370,11 +448,7 @@ class QualityGateService
 
     private function guardDoubleReleaseRequirements(Order $order): void
     {
-        if (! $order->requiresDoubleModelRelease()) {
-            return;
-        }
-
-        if (! $order->hasModelDrawing()) {
+        if ($order->requiresDoubleModelRelease() && ! $order->hasModelDrawing()) {
             throw ValidationException::withMessages([
                 'notas' => 'Calidad requiere obligatoriamente el Dibujo de modelo (con contracción y sobrematerial) para liberar un proyecto nuevo o prototipo.',
             ]);
@@ -382,7 +456,7 @@ class QualityGateService
 
         if (! $order->hasEngineeringModelRelease()) {
             throw ValidationException::withMessages([
-                'notas' => 'Este pedido es proyecto nuevo o prototipo: requiere primero la 1ª liberación de Ingeniería antes de la confirmación de Calidad.',
+                'notas' => 'Requiere primero la 1ª validación de Ingeniería antes de realizar la 2ª validación en Control de calidad.',
             ]);
         }
     }

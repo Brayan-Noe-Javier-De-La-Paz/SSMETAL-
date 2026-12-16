@@ -70,6 +70,7 @@ class FloorAndChecklistTest extends TestCase
             'producto_id' => $product->id,
             'material_id' => $material->id,
             'estado_proceso_id' => ProcessStatus::where('codigo', 'pendiente')->value('id'),
+            'flujo_entrada' => 'con_modelo',
             'tipo_pedido' => 'fundicion',
             'cantidad' => $quantity,
             'cantidad_pendiente' => $quantity,
@@ -77,8 +78,22 @@ class FloorAndChecklistTest extends TestCase
             'peso_por_fundir_kg' => round($quantity * $unitWeightKg, 3),
             'requiere_maquinado' => $machining,
             'modelo_recibido' => true,
+            'modelo_estado' => 'liberado',
+            'modelo_ingenieria_liberado_en' => now(),
             'hoja_proceso_generada_en' => now(),
         ]);
+    }
+
+    private function completeStagesUpTo(Order $order, int $upToStage): void
+    {
+        app(ChecklistService::class)->ensureForOrder($order);
+        \App\Models\ProcessChecklistStep::query()
+            ->where('pedido_id', $order->id)
+            ->where('numero', '<=', $upToStage)
+            ->update([
+                'estado' => 'completado',
+                'completado_en' => now(),
+            ]);
     }
 
     private function scheduleMelt(Order $order, User $operator, string $date, int $pieces): Melt
@@ -142,6 +157,8 @@ class FloorAndChecklistTest extends TestCase
         $operator = $this->user('produccion');
         $orderToday = $this->makeOrder(5, 100);
         $orderTomorrow = $this->makeOrder(6, 150);
+        $this->completeStagesUpTo($orderToday, 5);
+        $this->completeStagesUpTo($orderTomorrow, 5);
 
         $meltToday = $this->scheduleMelt($orderToday, $operator, today()->toDateString(), 5);
         $meltTomorrow = $this->scheduleMelt($orderTomorrow, $operator, today()->addDay()->toDateString(), 6);
@@ -195,7 +212,8 @@ class FloorAndChecklistTest extends TestCase
         $this->assertSame(450.0, (float) $orderTomorrow->fresh()->peso_por_fundir_kg);
         $this->assertSame('en_proceso', $meltTomorrow->fresh()->estado);
 
-        // Completar moldeo y vaciado restante cierra la fusión como completada
+        // Completar moldeo, preparado y vaciado restante cierra la fusión como completada
+        $this->completeStagesUpTo($orderTomorrow, 7);
         Livewire::test(FloorBoard::class)
             ->call('tacharMoldeo', $itemTomorrow->id, 2)
             ->call('tacharVaciado', $itemTomorrow->id, 3)
@@ -230,6 +248,7 @@ class FloorAndChecklistTest extends TestCase
             ->assertDispatched('checklist-updated');
 
         $this->assertTrue($order->fresh()->maquinado_confirmado);
+        $this->completeStagesUpTo($order, 10);
 
         $this->actingAs($machinist);
         Livewire::test(MachiningQueue::class)

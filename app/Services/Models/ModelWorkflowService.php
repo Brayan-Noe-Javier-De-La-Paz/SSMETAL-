@@ -352,7 +352,6 @@ class ModelWorkflowService
         $hasProcessSheet = $order->hoja_proceso_generada_en !== null || $step5 === 'completado';
         $isQualityPending = $step4 === 'en_curso' || $order->modelo_estado === 'acreditado';
         $needsEngineeringFirstRelease = $isQualityPending
-            && $order->requiresDoubleModelRelease()
             && ! $order->hasEngineeringModelRelease();
 
         $currentStage = match (true) {
@@ -375,8 +374,8 @@ class ModelWorkflowService
                 : ($needsDrawing
                     ? ['Fabricación de modelo', 'ember', 'Completar fabricación de modelo']
                     : ['Falta foto de modelo', 'warn', 'Subir foto de acreditación del modelo']),
-            'liberacion_ingenieria' => ['1ª Liberación Ingeniería', 'ember', 'Ingeniería debe adjuntar dibujo de modelo y liberar antes de Calidad'],
-            'calidad' => ['Liberación de modelo', 'info', 'Calidad debe liberar o rechazar el modelo'],
+            'liberacion_ingenieria' => ['1ª Validación Ingeniería', 'ember', 'Ingeniería debe realizar la 1ª validación técnica antes de enviar a Calidad'],
+            'calidad' => ['2ª Validación Calidad', 'info', 'Calidad debe liberar o rechazar el modelo'],
             'hoja_proceso' => ['Puerta: Hoja de Proceso', 'ok', 'Listo para Hoja de Proceso en Ingeniería'],
             'listo_planeacion' => ['Listo para Planeación', 'ok', 'Hoja de Proceso aprobada'],
             default => ['Cerrado · Solo Modelo', 'ok', 'Flujo concluido al liberar Calidad'],
@@ -396,10 +395,16 @@ class ModelWorkflowService
                 $isReleased || $isQualityPending => 'done',
                 default => 'current',
             },
+            'ingenieria_val' => match (true) {
+                $isReleased || ($isQualityPending && $order->hasEngineeringModelRelease()) => 'done',
+                $openCar !== null => 'blocked',
+                $needsEngineeringFirstRelease => 'current',
+                default => 'pending',
+            },
             'calidad' => match (true) {
                 $isReleased => 'done',
                 $openCar !== null => 'blocked',
-                $isQualityPending => 'current',
+                $isQualityPending && $order->hasEngineeringModelRelease() => 'current',
                 default => 'pending',
             },
             'hoja_proceso' => match (true) {

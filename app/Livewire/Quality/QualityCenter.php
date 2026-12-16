@@ -50,6 +50,9 @@ class QualityCenter extends Component
     /** @var array<int, array<string, bool>> */
     public array $modelChecksByOrder = [];
 
+    /** @var array<int, bool> */
+    public array $masterOverrideByOrder = [];
+
     public ?int $inspectingWorkOrderId = null;
 
     public string $dictamen = 'aprobado';
@@ -78,7 +81,7 @@ class QualityCenter extends Component
         if (!in_array($this->tab, ['modelos', 'inspecciones'], true)) {
             $this->tab = 'modelos';
         }
-        if (!in_array($this->gate1Filter, ['all', 'ready', 'car', 'released'], true)) {
+        if (! in_array($this->gate1Filter, ['all', 'ready', 'engineering', 'car', 'released'], true)) {
             $this->gate1Filter = 'all';
         }
     }
@@ -95,7 +98,7 @@ class QualityCenter extends Component
     {
         $user = $this->currentUser();
         abort_unless($user && $user->canInspect(), 403);
-        $this->resetErrorBag(['notas', 'accion_requerida', 'quality_checks', 'proveedor_externo', 'tipo_car']);
+        $this->resetErrorBag(['notas', 'accion_requerida', 'quality_checks', 'proveedor_externo', 'tipo_car', 'master_override']);
 
         try {
             $order = $service->releaseModel(
@@ -108,6 +111,7 @@ class QualityCenter extends Component
                 $this->carOriginByOrder[$orderId] ?? 'fabricacion_interna',
                 $this->carSupplierByOrder[$orderId] ?? null,
                 $this->modelChecksByOrder[$orderId] ?? [],
+                $user->isMaster() && ! empty($this->masterOverrideByOrder[$orderId]),
             );
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
@@ -122,6 +126,7 @@ class QualityCenter extends Component
             $this->carOriginByOrder[$orderId],
             $this->carSupplierByOrder[$orderId],
             $this->modelChecksByOrder[$orderId],
+            $this->masterOverrideByOrder[$orderId],
         );
 
         $carCode = $order->activeCar?->codigo;
@@ -200,17 +205,20 @@ class QualityCenter extends Component
         $user = $this->currentUser();
         abort_unless($user && $user->activo, 403);
 
-        $like = trim($this->search) !== '' ? '%' . trim($this->search) . '%' : null;
+        $like = trim($this->search) !== '' ? '%'.trim($this->search).'%' : null;
+        $gate1 = $this->buildGate1Data($like, $checklist);
 
         return view('livewire.quality.quality-center', [
-            'gate1Rows' => $this->tab === 'modelos' ? $this->buildGate1Rows($like, $checklist) : [],
+            'gate1Rows' => $this->tab === 'modelos' ? $gate1['rows'] : [],
+            'gate1Counts' => $gate1['counts'],
             'workOrders' => $this->tab === 'inspecciones' ? $this->loadGate2WorkOrders($like) : collect(),
             'canInspect' => $user->canInspect(),
+            'isMaster' => $user->isMaster(),
         ]);
     }
 
-    /** @return array<int, array<string, mixed>> */
-    private function buildGate1Rows(?string $like, ChecklistService $checklist): array
+    /** @return array{rows: array<int, array<string, mixed>>, counts: array<string, int>} */
+    private function buildGate1Data(?string $like, ChecklistService $checklist): array
     {
         $orders = Order::query()
             ->with([
@@ -227,9 +235,9 @@ class QualityCenter extends Component
             ->when($like, function ($q) use ($like): void {
                 $q->where(function ($sub) use ($like): void {
                     $sub->whereLike('codigo', $like)
-                        ->orWhereHas('product', fn($p) => $p->whereLike('nombre', $like))
-                        ->orWhereHas('purchaseOrder', fn($po) => $po->whereLike('numero_interno', $like))
-                        ->orWhereHas('purchaseOrder.client', fn($c) => $c->whereLike('nombre', $like));
+                        ->orWhereHas('product', fn ($p) => $p->whereLike('nombre', $like))
+                        ->orWhereHas('purchaseOrder', fn ($po) => $po->whereLike('numero_interno', $like))
+                        ->orWhereHas('purchaseOrder.client', fn ($c) => $c->whereLike('nombre', $like));
                 });
             })
             ->orderByDesc('actualizado_en')
@@ -246,6 +254,14 @@ class QualityCenter extends Component
                 ->get()
                 ->groupBy('entidad_id');
 
+        $counts = [
+            'all' => $orders->count(),
+            'ready' => 0,
+            'engineering' => 0,
+            'car' => 0,
+            'released' => 0,
+        ];
+
         $gate1Rows = [];
         foreach ($orders as $order) {
             /** @var Order $order */
@@ -256,36 +272,62 @@ class QualityCenter extends Component
             /** @var ProcessChecklistStep|null $gate1Step */
             $gate1Step = $steps->firstWhere('numero', 4);
             $stepStatus = $gate1Step?->estado ?? 'pendiente';
-            $hasOpenCar = $order->carRequests->contains(fn($c): bool => $c->estado === 'abierto');
+            $hasOpenCar = $order->carRequests->contains(fn ($c): bool => $c->estado === 'abierto');
+            $hasEngValidation = $order->hasEngineeringModelRelease();
+            $isReleased = $stepStatus === 'completado' || $order->modelo_estado === 'liberado';
+            $readyForQuality = ! $isReleased && ! $hasOpenCar && $stepStatus === 'en_curso' && $hasEngValidation;
+            $waitingEngValidation = ! $isReleased && ! $hasOpenCar && $stepStatus === 'en_curso' && ! $hasEngValidation;
 
-            if ($this->gate1Filter === 'ready' && $stepStatus !== 'en_curso') {
+            if ($readyForQuality) {
+                $counts['ready']++;
+            }
+            if ($waitingEngValidation) {
+                $counts['engineering']++;
+            }
+            if ($hasOpenCar) {
+                $counts['car']++;
+            }
+            if ($isReleased) {
+                $counts['released']++;
+            }
+
+            if ($this->gate1Filter === 'ready' && ! $readyForQuality) {
                 continue;
             }
-            if ($this->gate1Filter === 'car' && !$hasOpenCar) {
+            if ($this->gate1Filter === 'engineering' && ! $waitingEngValidation) {
                 continue;
             }
-            if ($this->gate1Filter === 'released' && $stepStatus !== 'completado') {
+            if ($this->gate1Filter === 'car' && ! $hasOpenCar) {
+                continue;
+            }
+            if ($this->gate1Filter === 'released' && ! $isReleased) {
                 continue;
             }
 
             $priority = match (true) {
-                $stepStatus === 'en_curso' => 1,
-                $hasOpenCar => 2,
-                $stepStatus === 'pendiente' => 3,
-                default => 4,
+                $readyForQuality => 1,
+                $waitingEngValidation => 2,
+                $hasOpenCar => 3,
+                $stepStatus === 'pendiente' => 4,
+                default => 5,
             };
 
             $gate1Rows[] = [
                 'order' => $order,
                 'step' => $gate1Step,
                 'attachments' => $attachmentsByOrder[$order->id] ?? collect(),
+                'readyForQuality' => $readyForQuality,
+                'waitingEngValidation' => $waitingEngValidation,
                 'priority' => $priority,
             ];
         }
 
-        usort($gate1Rows, static fn(array $a, array $b): int => $a['priority'] <=> $b['priority']);
+        usort($gate1Rows, static fn (array $a, array $b): int => $a['priority'] <=> $b['priority']);
 
-        return $gate1Rows;
+        return [
+            'rows' => $gate1Rows,
+            'counts' => $counts,
+        ];
     }
 
     /** @return Collection<int, WorkOrder> */

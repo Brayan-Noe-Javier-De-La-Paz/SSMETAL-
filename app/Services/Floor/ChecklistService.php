@@ -82,7 +82,7 @@ class ChecklistService
             return false;
         }
 
-        if (in_array($user->perfil, ['master', 'administrador', 'supervisor'], true)) {
+        if ($user->isMaster()) {
             return true;
         }
 
@@ -98,8 +98,14 @@ class ChecklistService
         };
     }
 
-    public function updateStep(int $orderId, int $stepNumber, string $status, User $user, ?string $notes = null): ProcessChecklistStep
-    {
+    public function updateStep(
+        int $orderId,
+        int $stepNumber,
+        string $status,
+        User $user,
+        ?string $notes = null,
+        bool $masterOverride = false,
+    ): ProcessChecklistStep {
         Validator::make(
             ['numero' => $stepNumber, 'estado' => $status, 'notas' => $notes],
             [
@@ -109,9 +115,9 @@ class ChecklistService
             ],
         )->validate();
 
-        return DB::transaction(function () use ($orderId, $stepNumber, $status, $user, $notes): ProcessChecklistStep {
+        return DB::transaction(function () use ($orderId, $stepNumber, $status, $user, $notes, $masterOverride): ProcessChecklistStep {
             $order = Order::query()->lockForUpdate()->findOrFail($orderId);
-            $this->ensureForOrder($order);
+            $steps = $this->ensureForOrder($order);
 
             $step = ProcessChecklistStep::query()
                 ->where('pedido_id', $order->id)
@@ -121,14 +127,42 @@ class ChecklistService
 
             abort_unless($this->canUserUpdateArea($user, $step->area), 403);
 
+            $canBypassSequence = $user->isMaster() && $masterOverride;
+
+            if ($status === 'completado') {
+                $pendingPrev = $this->firstPendingPreviousStep($order, $steps, $stepNumber);
+                if ($pendingPrev !== null) {
+                    if (! $user->isMaster()) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            'checklist' => "No puedes validar «{$step->nombre}» porque la etapa previa #{$pendingPrev->numero} «{$pendingPrev->nombre}» aún no está completada.",
+                        ]);
+                    }
+                    if (! $masterOverride) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            'master_override' => "La etapa previa #{$pendingPrev->numero} «{$pendingPrev->nombre}» sigue pendiente. Marca el check obligatorio de validación Master para autorizar este paso.",
+                        ]);
+                    }
+                }
+            }
+
+            if ($stepNumber === 4 && $status === 'completado' && ! $order->hasEngineeringModelRelease() && ! $canBypassSequence) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'checklist' => $user->isMaster()
+                        ? 'Falta la 1ª validación de Ingeniería. Marca el check obligatorio de validación Master si necesitas liberar directamente.'
+                        : 'No se puede completar la liberación de modelo hasta que Ingeniería apruebe la 1ª validación.',
+                ]);
+            }
+
             if ($stepNumber === 5 && $status === 'completado') {
                 $gateStatus = ProcessChecklistStep::query()
                     ->where('pedido_id', $order->id)
                     ->where('numero', 4)
                     ->value('estado');
-                if ($gateStatus !== 'completado') {
+                if ($gateStatus !== 'completado' && ! $canBypassSequence) {
                     throw \Illuminate\Validation\ValidationException::withMessages([
-                        'hoja_proceso' => 'El modelo debe estar liberado por Calidad antes de aprobar la Hoja de Proceso.',
+                        'hoja_proceso' => $user->isMaster()
+                            ? 'El modelo aún no está liberado por Calidad. Marca el check obligatorio de validación Master para autorizar la Hoja de Proceso.'
+                            : 'El modelo debe estar liberado por Calidad antes de aprobar la Hoja de Proceso.',
                     ]);
                 }
             }
@@ -152,7 +186,7 @@ class ChecklistService
 
             AuditLog::create([
                 'usuario_id' => $user->id,
-                'accion' => 'checklist.etapa_actualizada',
+                'accion' => $canBypassSequence ? 'checklist.etapa_validada_master' : 'checklist.etapa_actualizada',
                 'entidad' => 'checklist_procesos',
                 'entidad_id' => $step->id,
                 'detalles' => [
@@ -160,11 +194,45 @@ class ChecklistService
                     'numero' => $stepNumber,
                     'anterior' => $previous,
                     'nuevo' => $status,
+                    'master_override' => $canBypassSequence,
                 ],
             ]);
 
             return $step->load('responsible:id,nombre');
         }, 3);
+    }
+
+    /**
+     * Devuelve la primera etapa previa obligatoria que aún sigue pendiente/en curso antes de $stepNumber.
+     * La etapa 3 (Resguardo en almacén) está desacoplada del flujo principal y la etapa 11 solo aplica si maquinado fue confirmado.
+     *
+     * @param  Collection<int, ProcessChecklistStep>  $steps
+     */
+    public function firstPendingPreviousStep(Order $order, Collection $steps, int $stepNumber): ?ProcessChecklistStep
+    {
+        if ($stepNumber <= 1) {
+            return null;
+        }
+
+        return $steps
+            ->filter(function (ProcessChecklistStep $prev) use ($order, $stepNumber): bool {
+                if ((int) $prev->numero >= $stepNumber) {
+                    return false;
+                }
+                if ((int) $prev->numero === 3) {
+                    return false;
+                }
+                if ((int) $prev->numero === 2 && $order->flujo_entrada === 'con_modelo') {
+                    return false;
+                }
+                if ((int) $prev->numero === 11 && ! $order->requiere_maquinado && $order->maquinado_confirmado !== true) {
+                    return false;
+                }
+
+                return ! in_array($prev->estado, ['completado', 'omitido'], true);
+            })
+            ->sortBy('numero')
+            ->first();
     }
 
     public function updateStepNote(int $orderId, int $stepNumber, ?string $notes, User $user): ProcessChecklistStep

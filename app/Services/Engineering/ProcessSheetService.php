@@ -20,8 +20,13 @@ class ProcessSheetService
     public function __construct(private readonly ChecklistService $checklist) {}
 
     /** @param array<string, mixed> $payload */
-    public function save(int $orderId, array $payload, User $user, bool $approve = true): Order
-    {
+    public function save(
+        int $orderId,
+        array $payload,
+        User $user,
+        bool $approve = true,
+        bool $masterOverride = false,
+    ): Order {
         abort_unless($user->canValidateEngineering(), 403);
 
         $data = Validator::make($payload, [
@@ -38,15 +43,20 @@ class ProcessSheetService
             $data,
         );
 
-        return DB::transaction(function () use ($orderId, $normalized, $user, $approve): Order {
+        return DB::transaction(function () use ($orderId, $normalized, $user, $approve, $masterOverride): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($orderId);
             $steps = $this->checklist->ensureForOrder($order);
+            $canMasterBypass = $user->isMaster() && $masterOverride;
 
             /** @var ProcessChecklistStep|null $gateStep */
             $gateStep = $steps->firstWhere('numero', 4);
-            if ($approve && ($gateStep?->estado ?? 'pendiente') !== 'completado') {
+            $gateCompleted = ($gateStep?->estado ?? 'pendiente') === 'completado';
+
+            if (! $gateCompleted && ! $canMasterBypass) {
                 throw ValidationException::withMessages([
-                    'hoja_proceso' => 'El modelo debe estar liberado por Calidad antes de aprobar la Hoja de Proceso.',
+                    $user->isMaster() ? 'master_override' : 'hoja_proceso' => $user->isMaster()
+                        ? 'La liberación de Calidad aún está pendiente. Marca el check obligatorio de validación Master para autorizar esta Hoja de Proceso.'
+                        : 'No puedes validar ni modificar la Hoja de Proceso hasta que Control de calidad complete la liberación del modelo.',
                 ]);
             }
 
@@ -73,8 +83,8 @@ class ProcessSheetService
             if ($approve) {
                 $summary = $normalized['notas_proceso']
                     ?? $normalized['alimentacion']
-                    ?? 'Hoja de proceso aprobada por Ingeniería';
-                $this->checklist->updateStep($order->id, 5, 'completado', $user, $summary);
+                    ?? ($canMasterBypass ? 'Hoja de proceso autorizada con check Master' : 'Hoja de proceso aprobada por Ingeniería');
+                $this->checklist->updateStep($order->id, 5, 'completado', $user, $summary, $canMasterBypass);
             } else {
                 /** @var ProcessChecklistStep|null $sheetStep */
                 $sheetStep = $steps->firstWhere('numero', 5);

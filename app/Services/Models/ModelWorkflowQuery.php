@@ -67,6 +67,7 @@ class ModelWorkflowQuery
             'missing_drawing' => 0,
             'engineering_survey' => 0,
             'pending_model' => 0,
+            'engineering_validation' => 0,
             'quality_gate' => 0,
             'open_car' => 0,
             'ready_process_sheet' => 0,
@@ -87,6 +88,8 @@ class ModelWorkflowQuery
                 if ($eval['open_car'] !== null) {
                     $counts['open_car']++;
                 }
+            } elseif ($stage === 'liberacion_ingenieria') {
+                $counts['engineering_validation']++;
             } elseif ($stage === 'calidad') {
                 $counts['quality_gate']++;
             } elseif (in_array($stage, ['hoja_proceso', 'listo_planeacion', 'cerrado'], true)) {
@@ -175,6 +178,7 @@ class ModelWorkflowQuery
             'missing_drawing' => $stage === 'dibujo',
             'engineering_survey' => $stage === 'levantamiento_ingenieria',
             'pending_model' => $stage === 'modelo',
+            'engineering_validation' => $stage === 'liberacion_ingenieria',
             'quality_gate' => $stage === 'calidad',
             'open_car' => $eval['open_car'] !== null,
             'ready_process_sheet' => in_array($stage, ['hoja_proceso', 'listo_planeacion', 'cerrado'], true),

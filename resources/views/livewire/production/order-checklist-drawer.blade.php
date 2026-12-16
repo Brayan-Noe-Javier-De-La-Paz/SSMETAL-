@@ -82,6 +82,9 @@
                 @foreach ($steps as $step)
                     @php
                         $canEdit = $canUpdateByStep[$step->numero] ?? false;
+                        $blockedReason = $blockedReasonByStep[$step->numero] ?? null;
+                        $masterStepOverride = ($isMaster ?? false) && ! empty($masterOverrideByStep[$step->numero]);
+                        $canCompleteStep = $blockedReason === null || $masterStepOverride;
                         $isDone = $step->estado === 'completado';
                         $isActive = $step->estado === 'en_curso';
                     @endphp
@@ -109,6 +112,19 @@
                         </div>
 
                         @if ($canEdit)
+                            @if ($blockedReason !== null && ! $isDone)
+                                @if ($isMaster ?? false)
+                                    <x-ui.master-override-check
+                                        wire-model="masterOverrideByStep.{{ $step->numero }}"
+                                        :pending-label="$blockedReason"
+                                    />
+                                @else
+                                    <div class="rounded-lg border border-warn/35 bg-warn/10 px-2.5 py-1.5 text-xs text-warn">
+                                        <strong>Bloqueado:</strong> {{ $blockedReason }}.
+                                    </div>
+                                @endif
+                            @endif
+
                             <div class="grid gap-2 sm:grid-cols-12 items-center">
                                 <input
                                     type="text"
@@ -120,7 +136,13 @@
                                     <x-ui.btn size="sm" variant="ghost" wire:click="setStepStatus({{ $step->numero }}, 'en_curso')">
                                         En curso
                                     </x-ui.btn>
-                                    <x-ui.btn size="sm" variant="secondary" icon="action.check_off" wire:click="setStepStatus({{ $step->numero }}, 'completado')">
+                                    <x-ui.btn
+                                        size="sm"
+                                        variant="secondary"
+                                        icon="action.check_off"
+                                        wire:click="setStepStatus({{ $step->numero }}, 'completado')"
+                                        :disabled="! $canCompleteStep"
+                                    >
                                         Completar
                                     </x-ui.btn>
                                 </div>

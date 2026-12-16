@@ -1,5 +1,4 @@
 @php
-    use App\Services\Engineering\AttachmentService;
     use App\Support\Format;
     use App\Support\Labels;
 
@@ -25,7 +24,8 @@
             ['key' => 'oc_interna', 'label' => 'OC Interna'],
             ['key' => 'dibujo', 'label' => 'Dibujo'],
             ['key' => 'modelo', 'label' => 'Modelo'],
-            ['key' => 'calidad', 'label' => 'Calidad'],
+            ['key' => 'ingenieria_val', 'label' => '1ª Val. Ing.'],
+            ['key' => 'calidad', 'label' => '2ª Val. Calidad'],
             ['key' => 'hoja_proceso', 'label' => 'Hoja Proceso'],
         ];
     @endphp
@@ -70,7 +70,7 @@
         </div>
 
         {{-- Línea de hitos secuenciales --}}
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2">
             @foreach ($milestones as $m)
                 @php
                     $st = $stepsState[$m['key']] ?? 'pending';
@@ -78,7 +78,7 @@
                         'done' => 'border-ok/40 bg-ok/12 text-ok',
                         'current' => 'border-ember-500/50 bg-ember-500/15 text-ember-400',
                         'blocked' => 'border-bad/45 bg-bad/12 text-bad',
-                        'skipped' => 'border-white/10 bg-white/3 text-slate-400',
+                        'skipped' => 'border-emerald-800/75 bg-emerald-950/65 text-emerald-300/85',
                         default => 'border-white/10 bg-white/3 text-slate-400',
                     };
                     $stText = match ($st) {
@@ -113,22 +113,11 @@
             @if ($selectedAttachments->isEmpty())
                 <p class="text-meta">Aún no hay archivos adjuntos.</p>
             @else
-                <ul class="space-y-1.5">
+                <div class="space-y-1.5">
                     @foreach ($selectedAttachments as $att)
-                        <li wire:key="mwf-att-{{ $att->id }}" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/3 px-2.5 py-1.5 text-xs">
-                            <div class="min-w-0 flex items-center gap-2">
-                                <x-ui.badge variant="info">{{ strtoupper($att->extension) }}</x-ui.badge>
-                                <span class="truncate text-slate-200">{{ Labels::get('attachment_category', $att->categoria) }} · {{ $att->nombre_original }}</span>
-                            </div>
-                            <div class="flex items-center gap-2 shrink-0">
-                                @if (in_array(strtolower($att->extension), array_merge(AttachmentService::IMAGE_EXTENSIONS, ['pdf']), true))
-                                    <a href="{{ route('attachments.preview', $att) }}" target="_blank" class="text-ember-400 hover:underline font-medium">Ver</a>
-                                @endif
-                                <a href="{{ route('attachments.download', $att) }}" class="text-slate-300 hover:underline">Descargar</a>
-                            </div>
-                        </li>
+                        <x-ui.attachment-row wire:key="mwf-att-{{ $att->id }}" :attachment="$att" />
                     @endforeach
-                </ul>
+                </div>
             @endif
         </div>
 

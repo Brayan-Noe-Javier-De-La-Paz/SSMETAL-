@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Engineering\EngineeringModelValidation;
 use App\Livewire\Engineering\TechnicalValidation;
 use App\Livewire\Models\ModelWorkflowBoard;
 use App\Livewire\Quality\QualityCenter;
@@ -95,6 +96,7 @@ class WarehouseEngineeringQualityTest extends TestCase
 
         $this->actingAs($viewer)->get(route('warehouse.models'))->assertOk();
         $this->actingAs($viewer)->get(route('models.workflow'))->assertOk();
+        $this->actingAs($viewer)->get(route('engineering.validation'))->assertOk();
         $this->actingAs($viewer)->get(route('engineering.index'))->assertOk();
         $this->actingAs($viewer)->get(route('quality.center'))->assertOk();
 
@@ -105,6 +107,10 @@ class WarehouseEngineeringQualityTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($operator);
+        Livewire::test(EngineeringModelValidation::class)
+            ->call('validateAndSendToQuality', $order->id)
+            ->assertForbidden();
+
         Livewire::test(TechnicalValidation::class)
             ->call('saveProcessSheet', $order->id, true)
             ->assertForbidden();
@@ -156,6 +162,12 @@ class WarehouseEngineeringQualityTest extends TestCase
 
         // Servicio de logística sigue intacto aunque Almacén esté desacoplado del flujo principal
         $order = $this->makeOrder($model);
+        $order->update(['modelo_recibido' => true, 'modelo_ingenieria_liberado_en' => now()]);
+        app(ChecklistService::class)->ensureForOrder($order);
+        \App\Models\ProcessChecklistStep::query()
+            ->where('pedido_id', $order->id)
+            ->whereBetween('numero', [1, 11])
+            ->update(['estado' => 'completado', 'completado_en' => now()]);
         app(ChecklistService::class)->updateStep($order->id, 12, 'completado', $qualityUser, 'Lote aprobado');
         app(ModelWarehouseService::class)->completeShipping($order->id, $warehouseUser);
 
@@ -215,7 +227,15 @@ class WarehouseEngineeringQualityTest extends TestCase
         $this->assertSame('completado', $order->checklistSteps()->where('numero', 2)->value('estado'));
         $this->assertSame('en_curso', $order->checklistSteps()->where('numero', 4)->value('estado'));
 
-        // 3) Calidad rechaza -> genera CAR y regresa a Fabricación (etapa 2)
+        // 2.5) Ingeniería aprueba 1ª validación y turna a Control de calidad
+        $engChecks = ['geometria_dibujo' => true, 'contraccion_angulos' => true, 'cajas_particion' => true];
+        $this->actingAs($engineer);
+        Livewire::test(EngineeringModelValidation::class)
+            ->set("checksByOrder.{$order->id}", $engChecks)
+            ->call('validateAndSendToQuality', $order->id)
+            ->assertHasNoErrors();
+
+        // 3) Calidad rechaza -> genera CAR y regresa a Fabricación (etapa 2), reiniciando 1ª validación
         $this->actingAs($quality);
         Livewire::test(QualityCenter::class)
             ->call('releaseModel', $order->id, false)
@@ -255,6 +275,13 @@ class WarehouseEngineeringQualityTest extends TestCase
 
         $this->assertSame('atendido', $car->fresh()->estado);
         $this->assertSame('en_curso', $order->checklistSteps()->where('numero', 4)->value('estado'));
+
+        // 5.5) Ingeniería vuelve a aprobar la 1ª validación tras corrección del CAR
+        $this->actingAs($engineer);
+        Livewire::test(EngineeringModelValidation::class)
+            ->set("checksByOrder.{$order->id}", $engChecks)
+            ->call('validateAndSendToQuality', $order->id)
+            ->assertHasNoErrors();
 
         // 6) Calidad no puede liberar sin confirmar los 3 puntos de verificación técnica
         $this->actingAs($quality);
@@ -338,7 +365,15 @@ class WarehouseEngineeringQualityTest extends TestCase
             ->get(route('attachments.preview', $attachment))
             ->assertOk();
 
-        // Calidad inspecciona acreditación visual y libera directo a Hoja de Proceso
+        // Ingeniería aprueba 1ª validación y envía a Calidad
+        $this->actingAs($engineer);
+        Livewire::test(EngineeringModelValidation::class)
+            ->set("checksByOrder.{$order->id}", ['geometria_dibujo' => true, 'contraccion_angulos' => true, 'cajas_particion' => true])
+            ->call('validateAndSendToQuality', $order->id)
+            ->assertHasNoErrors();
+
+        // Calidad inspecciona acreditación visual (2ª validación) y libera directo a Hoja de Proceso
+        $this->actingAs($quality);
         Livewire::test(QualityCenter::class)
             ->set("notesByOrder.{$order->id}", 'Acreditación visual aceptada')
             ->set("modelChecksByOrder.{$order->id}", ['dimensional' => true, 'angulos_contraccion' => true, 'acabado_cajas' => true])
@@ -363,6 +398,12 @@ class WarehouseEngineeringQualityTest extends TestCase
     {
         $quality = $this->user('calidad');
         $order = $this->makeOrder();
+        $order->update(['modelo_recibido' => true, 'modelo_ingenieria_liberado_en' => now()]);
+        app(ChecklistService::class)->ensureForOrder($order);
+        \App\Models\ProcessChecklistStep::query()
+            ->where('pedido_id', $order->id)
+            ->whereBetween('numero', [1, 11])
+            ->update(['estado' => 'completado', 'completado_en' => now()]);
 
         $wo = WorkOrder::create([
             'pedido_id' => $order->id,
@@ -439,6 +480,12 @@ class WarehouseEngineeringQualityTest extends TestCase
             ->call('sendFabricationToQuality', $order->id)
             ->assertHasNoErrors();
 
+        $this->actingAs($engineer);
+        Livewire::test(EngineeringModelValidation::class)
+            ->set("checksByOrder.{$order->id}", ['geometria_dibujo' => true, 'contraccion_angulos' => true, 'cajas_particion' => true])
+            ->call('validateAndSendToQuality', $order->id)
+            ->assertHasNoErrors();
+
         $this->actingAs($quality);
         Livewire::test(QualityCenter::class)
             ->assertSee('Liberar y finalizar pedido')
@@ -458,5 +505,53 @@ class WarehouseEngineeringQualityTest extends TestCase
         $this->actingAs($engineer);
         Livewire::test(TechnicalValidation::class, ['statusFilter' => 'all'])
             ->assertDontSee($order->codigo);
+    }
+
+    public function test_nav_badges_do_not_inflate_quality_with_unstarted_step_12_and_track_engineering_validation(): void
+    {
+        Storage::fake('local');
+        $sales = $this->user('ventas');
+        $engineer = $this->user('ingenieria');
+
+        $company = Company::where('codigo', 'SSMF')->firstOrFail();
+        $client = Client::create(['nombre' => 'Cliente Contadores SA']);
+        $material = Material::firstOrFail();
+        $product = Product::create([
+            'codigo_interno' => 'PRD-CNT-01',
+            'nombre' => 'Pieza Contadores',
+            'material_id' => $material->id,
+            'peso_unitario_kg' => 30,
+        ]);
+
+        $photo = UploadedFile::fake()->create('modelo_cliente.jpg', 100, 'image/jpeg');
+        $order = app(OrderIntakeService::class)->createOrderWithFlow([
+            'modo_compra' => 'nueva',
+            'po_empresa_id' => $company->id,
+            'po_cliente_id' => $client->id,
+            'po_numero_interno' => 'OCI-CNT-01',
+            'po_fecha_compromiso' => today()->addDays(10)->toDateString(),
+            'flujo_entrada' => 'con_modelo',
+            'tipo_pedido' => 'fundicion',
+            'requiere_maquinado' => false,
+            'producto_id' => $product->id,
+            'material_id' => $material->id,
+            'cantidad' => 2,
+            'peso_unitario_kg' => 30,
+        ], $sales, $photo);
+
+        $countsBefore = \App\Support\Ui\NavBadges::counts();
+        $this->assertSame(1, $countsBefore['models_flow']);
+        $this->assertSame(1, $countsBefore['engineering_validation']);
+        $this->assertSame(0, $countsBefore['quality']);
+
+        $this->actingAs($engineer);
+        Livewire::test(EngineeringModelValidation::class)
+            ->set("checksByOrder.{$order->id}", ['geometria_dibujo' => true, 'contraccion_angulos' => true, 'cajas_particion' => true])
+            ->call('validateAndSendToQuality', $order->id)
+            ->assertHasNoErrors();
+
+        $countsAfter = \App\Support\Ui\NavBadges::counts();
+        $this->assertSame(0, $countsAfter['engineering_validation']);
+        $this->assertSame(1, $countsAfter['quality']);
     }
 }

@@ -15,9 +15,12 @@
                 '3. Aprueba la Hoja de Proceso para habilitar el pedido en Planeación y descarga el PDF cuando lo necesites.',
             ]"
         >
-            <x-ui.btn variant="ghost" icon="nav.models_flow" :href="route('models.workflow')">
-                Flujo de modelos
-            </x-ui.btn>
+                <x-ui.btn variant="secondary" icon="nav.engineering_validation" :href="route('engineering.validation')">
+                    Validación de Ingeniería
+                </x-ui.btn>
+                <x-ui.btn variant="ghost" icon="nav.models_flow" :href="route('models.workflow')">
+                    Flujo de modelos
+                </x-ui.btn>
         </x-ui.page-header>
 
         @error('hoja_proceso')
@@ -36,19 +39,20 @@
             <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                 <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar hojas de proceso">
                     @foreach ([
-                        'ready' => 'Listos para Hoja de Proceso',
-                        'model_release' => "1ª Liberación modelo ({$modelReleaseCount})",
-                        'drawing' => "Levantamiento de dibujo ({$surveyCount})",
-                        'waiting' => 'En espera de Calidad',
-                        'done' => 'Aprobadas',
-                        'all' => 'Todas',
-                    ] as $key => $label)
+                        ['key' => 'ready', 'label' => 'Listos para Hoja de Proceso', 'count' => $counts['ready']],
+                        ['key' => 'drawing', 'label' => 'Levantamiento de dibujo', 'count' => $counts['drawing']],
+                        ['key' => 'waiting', 'label' => 'En espera de Calidad', 'count' => $counts['waiting']],
+                        ['key' => 'done', 'label' => 'Aprobadas', 'count' => $counts['done']],
+                        ['key' => 'all', 'label' => 'Todas', 'count' => $counts['all']],
+                    ] as $chip)
                         <button
                             type="button"
-                            wire:click="$set('statusFilter', '{{ $key }}')"
-                            class="{{ Presets::get('chip.base') }} {{ $statusFilter === $key ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
+                            wire:key="eng-chip-{{ $chip['key'] }}"
+                            wire:click="$set('statusFilter', '{{ $chip['key'] }}')"
+                            class="{{ Presets::get('chip.base') }} {{ $statusFilter === $chip['key'] ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
                         >
-                            {{ $label }}
+                            <span>{{ $chip['label'] }}</span>
+                            <span class="{{ Presets::get('chip.count') }}">{{ $chip['count'] }}</span>
                         </button>
                     @endforeach
                 </div>

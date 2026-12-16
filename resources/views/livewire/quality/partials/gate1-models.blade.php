@@ -1,21 +1,30 @@
 @php
-    use App\Services\Engineering\AttachmentService;
     use App\Services\Quality\CarService;
     use App\Services\Quality\QualityGateService;
     use App\Support\Format;
     use App\Support\Labels;
     use App\Support\Ui\Presets;
+
+    $chips = [
+        ['key' => 'all', 'label' => 'Todos', 'count' => $gate1Counts['all'] ?? 0],
+        ['key' => 'ready', 'label' => 'Listos para liberar', 'count' => $gate1Counts['ready'] ?? 0],
+        ['key' => 'engineering', 'label' => 'En 1ª Validación Ing.', 'count' => $gate1Counts['engineering'] ?? 0],
+        ['key' => 'car', 'label' => 'Incidencias abiertas', 'count' => $gate1Counts['car'] ?? 0],
+        ['key' => 'released', 'label' => 'Liberados', 'count' => $gate1Counts['released'] ?? 0],
+    ];
 @endphp
 
 <section class="space-y-4">
     <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar liberación de modelo">
-        @foreach (['all' => 'Todos', 'ready' => 'Listos para liberar', 'car' => 'Incidencias abiertas', 'released' => 'Liberados'] as $key => $label)
+        @foreach ($chips as $chip)
             <button
                 type="button"
-                wire:click="$set('gate1Filter', '{{ $key }}')"
-                class="{{ Presets::get('chip.base') }} {{ $gate1Filter === $key ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
+                wire:key="g1-chip-{{ $chip['key'] }}"
+                wire:click="$set('gate1Filter', '{{ $chip['key'] }}')"
+                class="{{ Presets::get('chip.base') }} {{ $gate1Filter === $chip['key'] ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
             >
-                {{ $label }}
+                <span>{{ $chip['label'] }}</span>
+                <span class="{{ Presets::get('chip.count') }}">{{ $chip['count'] }}</span>
             </button>
         @endforeach
     </div>
@@ -102,15 +111,7 @@
                     @if ($attachments->isNotEmpty())
                         <div class="space-y-1.5">
                             @foreach ($attachments as $att)
-                                <div wire:key="g1-att-{{ $att->id }}" class="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/3 px-2.5 py-1.5 text-xs">
-                                    <span class="truncate text-slate-200">{{ Labels::get('attachment_category', $att->categoria) }} · {{ $att->nombre_original }}</span>
-                                    <div class="flex items-center gap-2 shrink-0">
-                                        @if (in_array(strtolower($att->extension), array_merge(AttachmentService::IMAGE_EXTENSIONS, ['pdf']), true))
-                                            <a href="{{ route('attachments.preview', $att) }}" target="_blank" class="text-ember-400 hover:underline font-medium">Ver</a>
-                                        @endif
-                                        <a href="{{ route('attachments.download', $att) }}" class="text-slate-300 hover:underline">Descargar</a>
-                                    </div>
-                                </div>
+                                <x-ui.attachment-row wire:key="g1-att-{{ $att->id }}" :attachment="$att" />
                             @endforeach
                         </div>
                     @endif
@@ -143,24 +144,31 @@
                     @endif
 
                     @php
-                        $isReadyForQuality = $step?->estado === 'en_curso' && $openCar === null;
+                        $isReadyForQuality = $step?->estado === 'en_curso' && $openCar === null && $order->hasEngineeringModelRelease();
+                        $waitingEngValidation = $step?->estado === 'en_curso' && $openCar === null && ! $order->hasEngineeringModelRelease();
                         $hasModelDrawing = $attachments->contains(static fn ($a): bool => $a->categoria === 'dibujo_modelo');
-                        $doubleReleaseBlocked = $order->requiresDoubleModelRelease()
-                            && (! $order->hasEngineeringModelRelease() || ! $hasModelDrawing);
+                        $masterOverrideChecked = $isMaster && ! empty($masterOverrideByOrder[$order->id]);
+                        $canShowQualityForm = $canInspect && ($isReadyForQuality || $masterOverrideChecked);
+                        $doubleReleaseBlocked = ! $masterOverrideChecked && (
+                            ! $order->hasEngineeringModelRelease()
+                            || ($order->requiresDoubleModelRelease() && ! $hasModelDrawing)
+                        );
+                        $pendingPrevLabel = $openCar !== null
+                            ? 'la corrección de incidencia CAR/SCAR en Flujo de modelos'
+                            : ($waitingEngValidation
+                                ? 'la 1ª validación de Ingeniería'
+                                : 'el paso previo en Flujo de modelos');
                     @endphp
-                    @if ($order->requiresDoubleModelRelease())
-                        <div class="rounded-xl border {{ $doubleReleaseBlocked ? 'border-warn/40 bg-warn/10 text-warn' : 'border-ok/35 bg-ok/10 text-slate-100' }} px-3 py-2 text-xs space-y-1">
-                            @if (! $hasModelDrawing)
+                    @if ($order->hasEngineeringModelRelease() || $waitingEngValidation)
+                        <div class="rounded-xl border {{ ! $order->hasEngineeringModelRelease() ? 'border-warn/40 bg-warn/10 text-warn' : 'border-ok/35 bg-ok/10 text-slate-100' }} px-3 py-2.5 text-xs space-y-1.5">
+                            @if ($order->requiresDoubleModelRelease() && ! $hasModelDrawing)
                                 <div><strong>Falta Dibujo de modelo:</strong> Calidad requiere el plano de modelo con contracción y sobrematerial para inspeccionar.</div>
                             @endif
                             @if (! $order->hasEngineeringModelRelease())
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <span><strong>Pendiente 1ª liberación de Ingeniería</strong> (proyecto nuevo o prototipo).</span>
-                                    <a href="{{ route('engineering.index', ['estado' => 'model_release', 'q' => $order->codigo]) }}" class="font-semibold underline text-ember-400">Ir a Ingeniería</a>
-                                </div>
+                                <div><strong>Bloqueado por paso anterior pendiente:</strong> Ingeniería debe completar primero la 1ª validación técnica antes de que Calidad pueda dictaminar.</div>
                             @else
                                 <div>
-                                    <strong class="text-ok">1ª Liberación Ingeniería aprobada</strong>
+                                    <strong class="text-ok">1ª Validación de Ingeniería aprobada</strong>
                                     por {{ $order->engineeringModelReleasedBy?->nombre ?? 'Ingeniería' }}
                                     ({{ Format::dateTime($order->modelo_ingenieria_liberado_en) }})
                                     @if ($order->modelo_ingenieria_notas)
@@ -170,7 +178,15 @@
                             @endif
                         </div>
                     @endif
-                    @if ($canInspect && $isReadyForQuality)
+
+                    @if ($isMaster && ! $released && ! $isReadyForQuality)
+                        <x-ui.master-override-check
+                            wire-model="masterOverrideByOrder.{{ $order->id }}"
+                            :pending-label="$pendingPrevLabel"
+                        />
+                    @endif
+
+                    @if ($canShowQualityForm)
                         @php
                             $trimmedNotes = trim((string) ($notesByOrder[$order->id] ?? ''));
                             $trimmedAction = trim((string) ($carActionByOrder[$order->id] ?? ''));
@@ -239,18 +255,13 @@
                             @error('accion_requerida')
                                 <p class="text-xs text-bad">{{ $message }}</p>
                             @enderror
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <x-ui.btn size="sm" variant="ghost" icon="misc.rules" :href="route('orders.progress', $order)">
-                                    Ver progreso
+                            <div class="flex flex-wrap items-center justify-end gap-1.5">
+                                <x-ui.btn size="sm" variant="danger" icon="state.car" wire:click="releaseModel({{ $order->id }}, false)" :disabled="! $canRejectCar">
+                                    Rechazar y devolver a Modelos
                                 </x-ui.btn>
-                                <div class="flex flex-wrap gap-1.5">
-                                    <x-ui.btn size="sm" variant="danger" icon="state.car" wire:click="releaseModel({{ $order->id }}, false)" :disabled="! $canRejectCar">
-                                        No liberar · Generar {{ $selectedCarType }}
-                                    </x-ui.btn>
-                                    <x-ui.btn size="sm" variant="secondary" icon="state.approved" wire:click="releaseModel({{ $order->id }}, true)" :disabled="! $allChecksConfirmed || $doubleReleaseBlocked">
-                                        {{ $order->isModelOnlyRoute() ? 'Liberar y finalizar pedido' : 'Liberar → Hoja de proceso' }}
-                                    </x-ui.btn>
-                                </div>
+                                <x-ui.btn size="sm" variant="secondary" icon="state.approved" wire:click="releaseModel({{ $order->id }}, true)" :disabled="! $allChecksConfirmed || $doubleReleaseBlocked">
+                                    {{ $order->isModelOnlyRoute() ? 'Liberar y finalizar pedido' : 'Liberar y enviar a Ingeniería' }}
+                                </x-ui.btn>
                             </div>
                         </div>
                     @else
@@ -260,23 +271,30 @@
                                     Incidencia abierta · En corrección en Flujo de modelos
                                 @elseif ($released)
                                     Modelo liberado{{ $step?->notas ? ' · ' . $step->notas : '' }}
+                                @elseif ($waitingEngValidation)
+                                    En turno de 1ª validación en Validación de Ingeniería
                                 @else
                                     En espera de envío desde Flujo de modelos
                                 @endif
                             </span>
-                            <div class="flex flex-wrap items-center gap-1.5">
+                            <div>
                                 @if ($released && ! $order->isModelOnlyRoute())
                                     <x-ui.btn size="sm" variant="primary" icon="nav.engineering" :href="route('engineering.index', ['q' => $order->codigo])">
                                         Ir a Hoja de proceso
                                     </x-ui.btn>
+                                @elseif ($waitingEngValidation)
+                                    <x-ui.btn size="sm" variant="primary" icon="nav.engineering_validation" :href="route('engineering.validation', ['filtro' => 'pending', 'q' => $order->codigo])">
+                                        Ir a Validación de Ingeniería
+                                    </x-ui.btn>
                                 @elseif (! $released)
-                                    <x-ui.btn size="sm" variant="ghost" icon="nav.models_flow" :href="route('models.workflow', ['pedido' => $order->id])">
-                                        Ver en Flujo de modelos
+                                    <x-ui.btn size="sm" variant="primary" icon="nav.models_flow" :href="route('models.workflow', ['pedido' => $order->id])">
+                                        Ir a Flujo de modelos
+                                    </x-ui.btn>
+                                @else
+                                    <x-ui.btn size="sm" variant="ghost" icon="misc.rules" :href="route('orders.progress', $order)">
+                                        Ver progreso
                                     </x-ui.btn>
                                 @endif
-                                <x-ui.btn size="sm" variant="ghost" icon="misc.rules" :href="route('orders.progress', $order)">
-                                    Ver progreso
-                                </x-ui.btn>
                             </div>
                         </div>
                     @endif

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Engineering\EngineeringModelValidation;
 use App\Livewire\Engineering\TechnicalValidation;
 use App\Livewire\Models\ModelWorkflowBoard;
 use App\Livewire\Planning\BacklogBoard;
@@ -140,14 +141,29 @@ class SequentialModelWorkflowTest extends TestCase
         $this->assertSame('acreditado', $order->fresh()->modelo_estado);
         $this->assertSame('proveedor_externo', $order->fresh()->modelo_origen);
 
-        // En Flujo de modelos NO se libera ni se rechaza; solo avisa que está en Control de calidad
+        // En Flujo de modelos avisa que está en 1ª Validación de Ingeniería antes de Calidad
+        $this->actingAs($quality);
+        Livewire::test(ModelWorkflowBoard::class, ['selectedOrderId' => $order->id])
+            ->assertSee('En turno: 1ª Validación de Ingeniería')
+            ->assertSee('Ir a Validación de Ingeniería')
+            ->assertDontSee('Compuerta 1')
+            ->assertDontSee('Rechazar · Generar')
+            ->assertDontSee('Liberar → Hoja de Proceso');
+
+        // 4.5) Ingeniería realiza la 1ª validación técnica y envía a Control de calidad
+        $engChecks = ['geometria_dibujo' => true, 'contraccion_angulos' => true, 'cajas_particion' => true];
+        $this->actingAs($engineer);
+        Livewire::test(EngineeringModelValidation::class, ['filter' => 'pending'])
+            ->assertSee($order->codigo)
+            ->set("checksByOrder.{$order->id}", $engChecks)
+            ->set("notesByOrder.{$order->id}", '1ª validación técnica aprobada por Ingeniería')
+            ->call('validateAndSendToQuality', $order->id)
+            ->assertHasNoErrors();
+
         $this->actingAs($quality);
         Livewire::test(ModelWorkflowBoard::class, ['selectedOrderId' => $order->id])
             ->assertSee('Enviado a Control de calidad')
-            ->assertDontSee('Compuerta 1')
-            ->assertSee('Ir a Control de calidad')
-            ->assertDontSee('Rechazar · Generar')
-            ->assertDontSee('Liberar → Hoja de Proceso');
+            ->assertSee('Ir a Control de calidad');
 
         // 5) Calidad rechaza exclusivamente desde Control de calidad -> exige proveedor y genera SCAR
         Livewire::test(QualityCenter::class, ['gate1Filter' => 'ready'])
@@ -184,6 +200,14 @@ class SequentialModelWorkflowTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertSame('atendido', $scar->fresh()->estado);
+        $this->assertFalse($order->fresh()->hasEngineeringModelRelease());
+
+        // Tras corrección de SCAR, pasa de nuevo por 1ª Validación de Ingeniería y luego 2ª Validación en Calidad
+        $this->actingAs($engineer);
+        Livewire::test(EngineeringModelValidation::class, ['filter' => 'pending'])
+            ->set("checksByOrder.{$order->id}", $engChecks)
+            ->call('validateAndSendToQuality', $order->id)
+            ->assertHasNoErrors();
 
         $this->actingAs($quality);
         Livewire::test(QualityCenter::class, ['gate1Filter' => 'ready'])
@@ -207,6 +231,7 @@ class SequentialModelWorkflowTest extends TestCase
     {
         Storage::fake('local');
         $sales = $this->user('ventas');
+        $engineer = $this->user('ingenieria');
         $quality = $this->user('calidad');
         $production = $this->user('produccion');
 
@@ -255,6 +280,14 @@ class SequentialModelWorkflowTest extends TestCase
 
         $this->assertSame('acreditado', $order->fresh()->modelo_estado);
 
+        // 1ª Validación de Ingeniería antes de pasar a Calidad
+        $engChecks = ['geometria_dibujo' => true, 'contraccion_angulos' => true, 'cajas_particion' => true];
+        $this->actingAs($engineer);
+        Livewire::test(EngineeringModelValidation::class, ['filter' => 'pending'])
+            ->set("checksByOrder.{$order->id}", $engChecks)
+            ->call('validateAndSendToQuality', $order->id)
+            ->assertHasNoErrors();
+
         // Calidad levanta CAR específico por daño en modelo del cliente exclusivamente en Control de calidad
         $this->actingAs($quality);
         Livewire::test(QualityCenter::class, ['gate1Filter' => 'ready'])
@@ -280,6 +313,12 @@ class SequentialModelWorkflowTest extends TestCase
             ->call('sendFabricationToQuality', $order->id)
             ->assertHasNoErrors();
 
+        $this->actingAs($engineer);
+        Livewire::test(EngineeringModelValidation::class, ['filter' => 'pending'])
+            ->set("checksByOrder.{$order->id}", $engChecks)
+            ->call('validateAndSendToQuality', $order->id)
+            ->assertHasNoErrors();
+
         $this->actingAs($quality);
         Livewire::test(QualityCenter::class, ['gate1Filter' => 'ready'])
             ->set("carTypeByOrder.{$order->id}", 'CAR')
@@ -301,6 +340,12 @@ class SequentialModelWorkflowTest extends TestCase
             ->set('fabricationPhotoFile', UploadedFile::fake()->image('car2-fix.jpg'))
             ->set('fabricationConfirmed', true)
             ->call('sendFabricationToQuality', $order->id)
+            ->assertHasNoErrors();
+
+        $this->actingAs($engineer);
+        Livewire::test(EngineeringModelValidation::class, ['filter' => 'pending'])
+            ->set("checksByOrder.{$order->id}", $engChecks)
+            ->call('validateAndSendToQuality', $order->id)
             ->assertHasNoErrors();
 
         $this->actingAs($quality);

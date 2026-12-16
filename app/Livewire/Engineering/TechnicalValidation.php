@@ -53,6 +53,9 @@ class TechnicalValidation extends Component
     /** @var array<int, array<string, string>> */
     public array $sheetByOrder = [];
 
+    /** @var array<int, bool> */
+    public array $masterOverrideByOrder = [];
+
     public ?int $checklistOrderId = null;
 
     public function mount(): void
@@ -169,16 +172,23 @@ class TechnicalValidation extends Component
     {
         $user = $this->currentUser();
         abort_unless($user && $user->canValidateEngineering(), 403);
-        $this->resetErrorBag('hoja_proceso');
+        $this->resetErrorBag(['hoja_proceso', 'master_override']);
 
         try {
-            $service->save($orderId, $this->sheetByOrder[$orderId] ?? [], $user, $approve);
+            $service->save(
+                $orderId,
+                $this->sheetByOrder[$orderId] ?? [],
+                $user,
+                $approve,
+                $user->isMaster() && ! empty($this->masterOverrideByOrder[$orderId]),
+            );
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
 
             return;
         }
 
+        unset($this->masterOverrideByOrder[$orderId]);
         $this->dispatch('order-360-updated');
         $this->dispatch('toast', type: 'success', message: $approve
             ? 'Hoja de Proceso aprobada. El pedido pasó a Producción.'
@@ -265,8 +275,16 @@ class TechnicalValidation extends Component
                 ->get()
                 ->groupBy('entidad_id');
 
+        $counts = [
+            'ready' => 0,
+            'model_release' => 0,
+            'drawing' => $surveyCount,
+            'waiting' => 0,
+            'done' => 0,
+            'all' => 0,
+        ];
+
         $rows = [];
-        $modelReleaseCount = 0;
         foreach ($orders as $order) {
             /** @var Order $order */
             $steps = $order->checklistSteps->count() >= 13
@@ -281,12 +299,24 @@ class TechnicalValidation extends Component
             $gateReleased = ($gateStep?->estado ?? 'pendiente') === 'completado';
             $sheetDone = ($sheetStep?->estado ?? 'pendiente') === 'completado';
             $needsSurvey = $order->dibujo_estado === 'levantamiento_ingenieria';
-            $needsEngRelease = $order->requiresDoubleModelRelease()
-                && ! $order->hasEngineeringModelRelease()
-                && ($gateStep?->estado ?? 'pendiente') === 'en_curso';
+            $needsEngRelease = ! $order->hasEngineeringModelRelease()
+                && ($gateStep?->estado ?? 'pendiente') === 'en_curso'
+                && ! $order->carRequests()->where('estado', 'abierto')->exists();
 
+            $counts['all']++;
             if ($needsEngRelease) {
-                $modelReleaseCount++;
+                $counts['model_release']++;
+            }
+            if (! $order->isModelOnlyRoute()) {
+                if ($gateReleased && ! $sheetDone) {
+                    $counts['ready']++;
+                }
+                if (! $gateReleased) {
+                    $counts['waiting']++;
+                }
+                if ($sheetDone) {
+                    $counts['done']++;
+                }
             }
 
             if ($this->statusFilter === 'drawing') {
@@ -332,10 +362,12 @@ class TechnicalValidation extends Component
 
         return view('livewire.engineering.technical-validation', [
             'rows' => $rows,
+            'counts' => $counts,
             'surveyCount' => $surveyCount,
-            'modelReleaseCount' => $modelReleaseCount,
+            'modelReleaseCount' => $counts['model_release'],
             'categoryOptions' => Labels::options('attachment_category'),
             'canValidate' => $user->canValidateEngineering(),
+            'isMaster' => $user->isMaster(),
         ]);
     }
 

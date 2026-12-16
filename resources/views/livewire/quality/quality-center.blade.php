@@ -17,6 +17,9 @@
             <x-ui.btn variant="ghost" icon="nav.models_flow" :href="route('models.workflow')">
                 Flujo de modelos
             </x-ui.btn>
+            <x-ui.btn variant="secondary" icon="nav.engineering_validation" :href="route('engineering.validation')">
+                Validación de Ingeniería
+            </x-ui.btn>
             @if (Modules::enabled('reports'))
                 <x-ui.btn variant="ghost" icon="nav.reports" :href="route('reports.index')">
                     Histórico de reportes
@@ -46,6 +49,7 @@
                     >
                         <x-ui.icon name="phase.model_release" size="sm" />
                         <span>Liberación de modelo</span>
+                        <span class="{{ Presets::get('chip.count') }}">{{ $gate1Counts['ready'] ?? 0 }}</span>
                     </button>
                     @if (Modules::enabled('quality_gate2'))
                         <button

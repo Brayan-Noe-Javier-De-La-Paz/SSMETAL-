@@ -65,7 +65,7 @@ class ModelWorkflowBoard extends Component
     public function mount(): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        $allowed = ['all', 'missing_drawing', 'engineering_survey', 'pending_model', 'quality_gate', 'open_car', 'ready_process_sheet'];
+        $allowed = ['all', 'missing_drawing', 'engineering_survey', 'pending_model', 'engineering_validation', 'quality_gate', 'open_car', 'ready_process_sheet'];
         if (! in_array($this->stageFilter, $allowed, true)) {
             $this->stageFilter = 'all';
         }
@@ -74,7 +74,7 @@ class ModelWorkflowBoard extends Component
     public function setStageFilter(string $filter): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        $allowed = ['all', 'missing_drawing', 'engineering_survey', 'pending_model', 'quality_gate', 'open_car', 'ready_process_sheet'];
+        $allowed = ['all', 'missing_drawing', 'engineering_survey', 'pending_model', 'engineering_validation', 'quality_gate', 'open_car', 'ready_process_sheet'];
         $this->stageFilter = in_array($filter, $allowed, true) ? $filter : 'all';
     }
 
@@ -188,7 +188,7 @@ class ModelWorkflowBoard extends Component
         $this->reset(['modelPhotoFile', 'modelNotes']);
         $this->selectedOrderId = $orderId;
         $this->dispatch('order-360-updated');
-        $this->dispatch('toast', type: 'success', message: 'Modelo del cliente acreditado y enviado a Calidad.');
+        $this->dispatch('toast', type: 'success', message: 'Modelo del cliente acreditado y enviado a Validación de Ingeniería.');
     }
 
     public function sendFabricationToQuality(int $orderId, ModelWorkflowService $service): void
@@ -218,7 +218,7 @@ class ModelWorkflowBoard extends Component
         $this->reset(['carSolution', 'fabricationNotes', 'fabricationPhotoFile', 'fabricationConfirmed']);
         $this->selectedOrderId = $orderId;
         $this->dispatch('order-360-updated');
-        $this->dispatch('toast', type: 'success', message: 'Modelo enviado a Liberación de Calidad.');
+        $this->dispatch('toast', type: 'success', message: 'Modelo enviado a Validación de Ingeniería.');
     }
 
     public function openChecklist(int $orderId): void

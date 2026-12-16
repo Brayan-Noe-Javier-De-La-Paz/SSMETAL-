@@ -18,6 +18,9 @@ class OrderChecklistDrawer extends Component
     /** @var array<int, string> */
     public array $notesByStep = [];
 
+    /** @var array<int, bool> */
+    public array $masterOverrideByStep = [];
+
     public function mount(int $orderId, ChecklistService $service): void
     {
         $user = $this->currentUser();
@@ -53,12 +56,15 @@ class OrderChecklistDrawer extends Component
                 $status,
                 $user,
                 $this->notesByStep[$stepNumber] ?? null,
+                $user->isMaster() && ! empty($this->masterOverrideByStep[$stepNumber]),
             );
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
 
             return;
         }
+
+        unset($this->masterOverrideByStep[$stepNumber]);
 
         $this->dispatch('checklist-updated');
         $this->dispatch('toast', type: 'success', message: "Etapa {$stepNumber} actualizada.");
@@ -89,9 +95,16 @@ class OrderChecklistDrawer extends Component
         $steps = $service->ensureForOrder($order);
 
         $canUpdateByStep = [];
+        $blockedReasonByStep = [];
         foreach ($steps as $step) {
             /** @var ProcessChecklistStep $step */
             $canUpdateByStep[$step->numero] = $service->canUserUpdateArea($user, $step->area);
+            $prevPending = $service->firstPendingPreviousStep($order, $steps, (int) $step->numero);
+            $blockedReasonByStep[$step->numero] = $prevPending
+                ? "Etapa previa #{$prevPending->numero} «{$prevPending->nombre}» pendiente"
+                : ((int) $step->numero === 4 && ! $order->hasEngineeringModelRelease()
+                    ? '1ª Validación de Ingeniería pendiente'
+                    : null);
         }
 
         return view('livewire.production.order-checklist-drawer', [
@@ -99,6 +112,8 @@ class OrderChecklistDrawer extends Component
             'steps' => $steps,
             'areaLabels' => ChecklistService::AREA_LABELS,
             'canUpdateByStep' => $canUpdateByStep,
+            'blockedReasonByStep' => $blockedReasonByStep,
+            'isMaster' => $user->isMaster(),
             'canDecideMachining' => $user->canOperate() || $user->canMachine() || $user->canManage(),
         ]);
     }

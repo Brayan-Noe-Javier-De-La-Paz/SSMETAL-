@@ -14,7 +14,7 @@
             <div>
                 <h3 class="text-section text-slate-50">Paso requerido: Acreditación física del modelo del cliente</h3>
                 <p class="text-meta mt-0.5">
-                    Sube la fotografía para acreditar en qué condiciones físicas llegó el modelo y enviarlo a revisión de Calidad.
+                    Sube la fotografía para acreditar en qué condiciones físicas llegó el modelo y enviarlo a Ingeniería.
                 </p>
             </div>
         </div>
@@ -48,7 +48,7 @@
                     wire:loading.attr="disabled"
                     :disabled="! $modelPhotoFile"
                 >
-                    Acreditar modelo y enviar a Calidad
+                    Acreditar y enviar a Ingeniería
                 </x-ui.btn>
             </div>
         @endif
@@ -65,8 +65,8 @@
                 </h3>
                 <p class="text-meta mt-0.5">
                     {{ $openCar
-                        ? 'Calidad rechazó el modelo. Registra la solución aplicada y reenvía a Liberación de Calidad.'
-                        : 'El dibujo ya está acreditado. Registra la terminación de fabricación interna o de proveedor externo para pasar a Calidad.' }}
+                        ? 'Calidad rechazó el modelo. Registra la solución aplicada y reenvíalo a Ingeniería.'
+                        : 'El dibujo ya está acreditado. Registra la terminación del modelo para enviarlo a Ingeniería.' }}
                 </p>
             </div>
         </div>
@@ -158,7 +158,7 @@
                     wire:loading.attr="disabled"
                     :disabled="! $canSendToQuality"
                 >
-                    {{ $openCar ? "Atender {$openCar->tipo} y reenviar a Calidad" : 'Enviar modelo a Liberación de Calidad' }}
+                    {{ $openCar ? 'Corregir y enviar a Ingeniería' : 'Terminar y enviar a Ingeniería' }}
                 </x-ui.btn>
             </div>
         @endif
