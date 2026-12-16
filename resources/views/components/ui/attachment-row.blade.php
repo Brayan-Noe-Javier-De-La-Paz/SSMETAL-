@@ -1,6 +1,8 @@
 @props([
     'attachment',
     'showCategory' => true,
+    'canReplace' => false,
+    'replaceAction' => null,
     'canDelete' => false,
     'deleteAction' => null,
 ])
@@ -48,6 +50,18 @@
             Descargar
         </x-ui.btn>
 
+        @if ($canReplace && $replaceAction)
+            <x-ui.btn
+                size="sm"
+                variant="ghost"
+                icon="action.upload_file"
+                wire:click="{{ $replaceAction }}"
+                class="min-h-9 px-3 text-xs border-ember-500/35 bg-ember-500/10 text-ember-300 hover:bg-ember-500/20"
+            >
+                Reemplazar
+            </x-ui.btn>
+        @endif
+
         @if ($canDelete && $deleteAction)
             <x-ui.btn
                 size="sm"
@@ -56,7 +70,7 @@
                 wire:click="{{ $deleteAction }}"
                 class="min-h-9 px-2.5 text-xs"
             >
-                Quitar
+                Eliminar
             </x-ui.btn>
         @endif
     </div>

@@ -60,6 +60,15 @@
                     'count' => 0,
                     'visible' => Modules::enabled('sales_intake') && ($user?->canManage() ?? false),
                 ],
+                [
+                    'label' => 'Editar pedidos',
+                    'route' => 'orders.editor',
+                    'href' => route('orders.editor'),
+                    'active' => request()->routeIs('orders.editor'),
+                    'icon' => 'nav.order_editor',
+                    'count' => 0,
+                    'visible' => Modules::enabled('order_editor') && ($user?->canManage() ?? false),
+                ],
             ], fn (array $item): bool => $item['visible'])),
         ],
         [
@@ -67,7 +76,7 @@
             'title' => 'Modelos, Calidad e Ingeniería',
             'items' => array_values(array_filter([
                 [
-                    'label' => 'Flujo de modelos',
+                    'label' => 'Dibujos y modelos',
                     'route' => 'models.workflow',
                     'href' => route('models.workflow'),
                     'active' => request()->routeIs('models.*'),
@@ -314,10 +323,14 @@
     </nav>
 </aside>
 
-{{-- Sidebar escritorio (lg+) --}}
+{{-- Espaciador fijo de 80px en escritorio para que el menú desplegable flote encima sin recorrer las vistas --}}
+<div class="hidden lg:block w-20 shrink-0 no-print" aria-hidden="true"></div>
+
+{{-- Sidebar escritorio (lg+) en capa superior fija --}}
 <aside
-    :class="collapsed ? 'w-20' : 'w-72 xl:w-80'"
-    class="hidden lg:flex flex-col sticky top-0 h-dvh glass-3 border-r border-white/10 shrink-0 transition-[width] duration-200 z-30 no-print"
+    :class="collapsed ? 'w-20' : 'w-72 xl:w-80 shadow-2xl'"
+    x-on:keydown.escape.window="if (! collapsed) collapsed = true"
+    class="hidden lg:flex flex-col fixed inset-y-0 left-0 h-dvh glass-3 border-r border-white/10 transition-[width] duration-200 z-40 no-print"
     aria-label="Navegación principal"
 >
     <div

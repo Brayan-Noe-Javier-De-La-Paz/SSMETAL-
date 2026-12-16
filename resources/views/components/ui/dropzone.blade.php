@@ -7,6 +7,7 @@
     'hint' => null,
     'required' => false,
     'clearAction' => null,
+    'multiple' => false,
 ])
 @php
     use App\Support\Ui\Presets;
@@ -14,7 +15,11 @@
     use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
     $id = $attributes->get('id', 'dz-' . str_replace('.', '-', $name));
-    $hasFile = $file instanceof \Illuminate\Http\UploadedFile;
+    $fileList = $multiple && is_array($file)
+        ? array_values(array_filter($file, static fn ($f): bool => $f instanceof \Illuminate\Http\UploadedFile))
+        : [];
+    $hasMultipleFiles = $multiple && $fileList !== [];
+    $hasFile = ! $multiple && $file instanceof \Illuminate\Http\UploadedFile;
     $ext = $hasFile
         ? strtolower((string) (pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION) ?: $file->getClientOriginalExtension()))
         : '';
@@ -76,10 +81,41 @@
         type="file"
         wire:model="{{ $wireModel }}"
         accept="{{ $normalizedAccept }}"
+        @if ($multiple) multiple @endif
         class="sr-only"
     />
 
-    @if ($hasFile)
+    @if ($hasMultipleFiles)
+        <div class="rounded-xl border border-ember-500/40 bg-white/5 p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-ember-300">{{ count($fileList) }} {{ count($fileList) === 1 ? 'archivo seleccionado' : 'archivos seleccionados' }}</span>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <x-ui.btn size="sm" variant="ghost" x-on:click="uploadError = false; $refs.fileInput.value = ''; $refs.fileInput.click()">
+                        Cambiar selección
+                    </x-ui.btn>
+                    @if ($clearAction)
+                        <x-ui.btn size="sm" variant="danger" wire:click="{{ $clearAction }}">
+                            Limpiar
+                        </x-ui.btn>
+                    @endif
+                </div>
+            </div>
+            <div class="space-y-1.5">
+                @foreach ($fileList as $idx => $itemFile)
+                    @php
+                        $itemExt = strtolower((string) (pathinfo($itemFile->getClientOriginalName(), PATHINFO_EXTENSION) ?: $itemFile->getClientOriginalExtension()));
+                    @endphp
+                    <div wire:key="{{ $id }}-f-{{ $idx }}" class="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-ink-950/50 px-2.5 py-1.5 text-xs">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <x-ui.badge variant="info">{{ strtoupper($itemExt ?: 'DOC') }}</x-ui.badge>
+                            <span class="text-slate-100 truncate">{{ $itemFile->getClientOriginalName() }}</span>
+                        </div>
+                        <span class="text-meta num shrink-0">{{ number_format(((int) ($itemFile->getSize() ?? 0)) / 1024, 0) }} KB</span>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @elseif ($hasFile)
         <div class="rounded-xl border border-ember-500/40 bg-white/5 p-3 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
                 @if ($previewUrl)
