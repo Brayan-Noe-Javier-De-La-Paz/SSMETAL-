@@ -174,11 +174,9 @@
                     @endif
                 @endif
             </td>
-            <th style="width:24%;">1ª Liberación Ingeniería</th>
+            <th style="width:24%;">1ª Validación Ingeniería</th>
             <td style="width:26%;">
-                @if (! $order->requiresDoubleModelRelease())
-                    Omitida (Pieza repetitiva de línea)
-                @elseif ($order->hasEngineeringModelRelease())
+                @if ($order->hasEngineeringModelRelease())
                     <strong>Aprobada</strong> el {{ Format::dateTime($order->modelo_ingenieria_liberado_en) }}
                     @if ($order->engineeringModelReleasedBy)
                         <br>por {{ $order->engineeringModelReleasedBy->nombre }}

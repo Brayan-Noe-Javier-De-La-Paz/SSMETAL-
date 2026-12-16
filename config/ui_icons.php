@@ -41,6 +41,7 @@ return [
         'user' => 'user-round',
         'warehouse' => 'warehouse',
         'models_flow' => 'git-branch',
+        'engineering_validation' => 'file-check-2',
         'engineering' => 'drafting-compass',
         'machining' => 'cog',
         'logistics' => 'truck',
@@ -68,6 +69,7 @@ return [
         'audit' => 'scroll-text',
         'warehouse' => 'warehouse',
         'models_flow' => 'git-branch',
+        'engineering_validation' => 'file-check-2',
         'engineering' => 'drafting-compass',
         'machining' => 'cog',
         'logistics' => 'truck',
@@ -114,6 +116,7 @@ return [
         'login' => 'log-in',
         'density' => 'monitor-cog',
         'upload_file' => 'file-up',
+        'download' => 'download',
         'download_pdf' => 'file-text',
         'download_excel' => 'file-spreadsheet',
         'check_off' => 'square-check',
@@ -125,6 +128,7 @@ return [
         'quick' => 'zap',
         'block' => 'octagon-alert',
         'unblock' => 'lock-open',
+        'delete' => 'trash-2',
     ],
 
     'state' => [

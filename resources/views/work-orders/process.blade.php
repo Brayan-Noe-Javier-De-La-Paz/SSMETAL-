@@ -180,14 +180,16 @@
 
                         @if (auth()->user()->canManage() && !$f->activeWorkOrder)
                             <div class="pt-1 border-t border-white/10">
-                                <button
+                                <x-ui.btn
                                     type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    icon="action.edit"
                                     x-on:click="editFurnace = !editFurnace"
-                                    class="inline-flex items-center gap-1.5 text-xs font-medium text-ember-400 hover:underline cursor-pointer"
+                                    class="min-h-9 px-3 text-xs"
                                 >
-                                    <x-ui.icon name="action.edit" size="sm" />
                                     <span x-text="editFurnace ? 'Ocultar ajuste' : 'Ajustar disponibilidad o temperatura'"></span>
-                                </button>
+                                </x-ui.btn>
 
                                 <form
                                     x-show="editFurnace"

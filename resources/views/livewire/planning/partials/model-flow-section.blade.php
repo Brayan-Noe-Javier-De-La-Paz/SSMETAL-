@@ -157,7 +157,7 @@
 
         @if ($effectiveFlow !== '')
             <div class="rounded-xl border border-white/10 bg-white/3 p-4 space-y-3">
-                <div class="text-label text-slate-200">Régimen de liberación del modelo</div>
+                <div class="text-label text-slate-200">Régimen de validación del modelo (Ingeniería → Calidad)</div>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <button
                         type="button"
@@ -166,9 +166,9 @@
                     >
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-semibold text-sm text-slate-50">Pieza repetitiva de línea</span>
-                            <x-ui.badge variant="info">Solo Calidad</x-ui.badge>
+                            <x-ui.badge variant="info">1ª Ing. → 2ª Calidad</x-ui.badge>
                         </div>
-                        <p class="text-meta mt-1">Pieza con antecedente: omite liberación de Ingeniería y pasa directo a Control de calidad.</p>
+                        <p class="text-meta mt-1">Ingeniería realiza 1ª validación técnica y envía a Control de calidad para la 2ª validación.</p>
                     </button>
                     <button
                         type="button"
@@ -177,9 +177,9 @@
                     >
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-semibold text-sm text-slate-50">Proyecto nuevo o prototipo</span>
-                            <x-ui.badge variant="ember">Doble liberación</x-ui.badge>
+                            <x-ui.badge variant="ember">Exige Dibujo de modelo</x-ui.badge>
                         </div>
-                        <p class="text-meta mt-1">Exige Dibujo de modelo (contracción y sobrematerial): 1º libera Ingeniería y 2º confirma Calidad.</p>
+                        <p class="text-meta mt-1">Además de la doble validación (1º Ingeniería y 2º Calidad), exige adjuntar el Dibujo de modelo con contracción y sobrematerial.</p>
                     </button>
                 </div>
             </div>

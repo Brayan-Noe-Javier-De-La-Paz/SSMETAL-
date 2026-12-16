@@ -125,9 +125,9 @@
                     class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-info/35 bg-info/10 px-3.5 py-2 text-xs text-slate-200"
                 >
                     <span>Se recuperó automáticamente tu borrador anterior tras recargar o perder conexión.</span>
-                    <button type="button" x-on:click="clearDraft()" class="text-ember-400 hover:underline font-semibold">
+                    <x-ui.btn size="sm" variant="ghost" icon="action.close" x-on:click="clearDraft()" class="min-h-8 px-2.5 text-xs">
                         Descartar borrador
-                    </button>
+                    </x-ui.btn>
                 </div>
 
                 @teleport('body')

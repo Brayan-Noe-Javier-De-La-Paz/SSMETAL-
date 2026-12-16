@@ -74,15 +74,9 @@
                     @endif
 
                     @if ($attachments->isNotEmpty())
-                        <div class="flex flex-wrap gap-1.5">
+                        <div class="space-y-1.5">
                             @foreach ($attachments as $att)
-                                <a wire:key="fab-att-{{ $att->id }}"
-                                    href="{{ in_array(strtolower($att->extension), array_merge(AttachmentService::IMAGE_EXTENSIONS, ['pdf']), true) ? route('attachments.preview', $att) : route('attachments.download', $att) }}"
-                                    target="_blank"
-                                    class="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs text-ember-400 hover:bg-white/10">
-                                    <x-ui.icon name="field.attachment" size="sm" />
-                                    <span class="truncate max-w-44">{{ $att->nombre_original }}</span>
-                                </a>
+                                <x-ui.attachment-row wire:key="fab-att-{{ $att->id }}" :attachment="$att" />
                             @endforeach
                         </div>
                     @endif
@@ -116,14 +110,10 @@
                             @endphp
 
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <x-ui.btn size="sm" variant="ghost" icon="misc.rules"
-                                    :href="route('orders.progress', $order)">
-                                    Ver progreso
-                                </x-ui.btn>
                                 <x-ui.btn size="sm" variant="primary" icon="action.check_off"
                                     wire:click="finishFabrication({{ $order->id }})"
                                     :disabled="! $canFinishFab">
-                                    {{ $openCar ? 'CAR atendido · Reenviar a Calidad' : 'Enviar a Liberación de Calidad' }}
+                                    {{ $openCar ? 'Corregir y enviar a Ingeniería' : 'Terminar y enviar a Ingeniería' }}
                                 </x-ui.btn>
                             </div>
                         </div>

@@ -279,25 +279,31 @@
                                                             {{ $csfStatus === 'vencida' ? 'Venció' : 'Vence' }} {{ Format::date($csfExpires) }}
                                                         </span>
                                                         @if ($record->latestFiscalCertificate)
-                                                            <a
-                                                                href="{{ route('attachments.preview', $record->latestFiscalCertificate) }}"
+                                                            <x-ui.btn
+                                                                size="sm"
+                                                                variant="secondary"
+                                                                icon="action.view"
+                                                                :href="route('attachments.preview', $record->latestFiscalCertificate)"
                                                                 target="_blank"
-                                                                class="text-xs font-medium text-ember-400 hover:text-ember-300 underline underline-offset-2"
+                                                                class="min-h-8 px-2.5 text-xs"
                                                             >
                                                                 Ver
-                                                            </a>
+                                                            </x-ui.btn>
                                                         @endif
                                                     </div>
                                                 @elseif ($record->latestFiscalCertificate)
                                                     <div class="flex flex-wrap items-center gap-1.5">
                                                         <x-ui.badge variant="warn">Sin fecha</x-ui.badge>
-                                                        <a
-                                                            href="{{ route('attachments.preview', $record->latestFiscalCertificate) }}"
+                                                        <x-ui.btn
+                                                            size="sm"
+                                                            variant="secondary"
+                                                            icon="action.view"
+                                                            :href="route('attachments.preview', $record->latestFiscalCertificate)"
                                                             target="_blank"
-                                                            class="text-xs font-medium text-ember-400 hover:text-ember-300 underline underline-offset-2"
+                                                            class="min-h-8 px-2.5 text-xs"
                                                         >
                                                             Ver
-                                                        </a>
+                                                        </x-ui.btn>
                                                     </div>
                                                 @else
                                                     {{ Format::EMPTY }}
@@ -381,13 +387,16 @@
                                                     @elseif ($record->latestFiscalCertificate)
                                                         <span class="inline-flex flex-wrap items-center justify-end gap-1.5">
                                                             <x-ui.badge variant="warn">Sin fecha</x-ui.badge>
-                                                            <a
-                                                                href="{{ route('attachments.preview', $record->latestFiscalCertificate) }}"
+                                                            <x-ui.btn
+                                                                size="sm"
+                                                                variant="secondary"
+                                                                icon="action.view"
+                                                                :href="route('attachments.preview', $record->latestFiscalCertificate)"
                                                                 target="_blank"
-                                                                class="text-xs font-medium text-ember-400 hover:text-ember-300 underline underline-offset-2"
+                                                                class="min-h-8 px-2.5 text-xs"
                                                             >
                                                                 Ver
-                                                            </a>
+                                                            </x-ui.btn>
                                                         </span>
                                                     @else
                                                         {{ Format::EMPTY }}

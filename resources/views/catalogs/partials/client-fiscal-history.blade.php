@@ -41,19 +41,25 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <a
-                            href="{{ route('attachments.preview', $doc) }}"
+                        <x-ui.btn
+                            size="sm"
+                            variant="secondary"
+                            icon="action.view"
+                            :href="route('attachments.preview', $doc)"
                             target="_blank"
-                            class="{{ Presets::get('chip.base') }} py-1 px-2 text-xs {{ Presets::get('chip.inactive') }}"
+                            class="min-h-8 px-2.5 text-xs"
                         >
                             Ver
-                        </a>
-                        <a
-                            href="{{ route('attachments.download', $doc) }}"
-                            class="{{ Presets::get('chip.base') }} py-1 px-2 text-xs {{ Presets::get('chip.inactive') }}"
+                        </x-ui.btn>
+                        <x-ui.btn
+                            size="sm"
+                            variant="ghost"
+                            icon="action.download"
+                            :href="route('attachments.download', $doc)"
+                            class="min-h-8 px-2.5 text-xs border-white/20 bg-white/8 hover:bg-white/15"
                         >
                             Descargar
-                        </a>
+                        </x-ui.btn>
                     </div>
                 </li>
             @endforeach
