@@ -37,6 +37,8 @@ class AttachmentController extends Controller
         return $disk->response($attachment->ruta_storage, $attachment->nombre_original, [
             'Content-Type' => $mime,
             'Content-Disposition' => 'inline; filename="'.addslashes(basename($attachment->nombre_original)).'"',
+            'Cache-Control' => 'private, max-age=3600',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 

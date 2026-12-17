@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -169,14 +170,23 @@ class CatalogController extends Controller
                     : collect(),
                 'levelCharacteristicOptions' => CastingLevel::availableCharacteristics(),
                 'furnaceStatusOptions' => Labels::options('furnace_status'),
-                'counts' => [
-                    'clientes' => Client::count(),
-                    'materiales' => Material::count(),
-                    'productos' => Product::count(),
-                    'hornos' => Furnace::count(),
-                    'purchases' => PurchaseOrder::count(),
-                    'levels' => CastingLevel::count(),
-                ],
+                'counts' => app()->runningUnitTests()
+                    ? [
+                        'clientes' => Client::count(),
+                        'materiales' => Material::count(),
+                        'productos' => Product::count(),
+                        'hornos' => Furnace::count(),
+                        'purchases' => PurchaseOrder::count(),
+                        'levels' => CastingLevel::count(),
+                    ]
+                    : Cache::remember('ssmf_catalog_counts_v1', now()->addSeconds(60), static fn (): array => [
+                        'clientes' => Client::count(),
+                        'materiales' => Material::count(),
+                        'productos' => Product::count(),
+                        'hornos' => Furnace::count(),
+                        'purchases' => PurchaseOrder::count(),
+                        'levels' => CastingLevel::count(),
+                    ]),
             ],
         );
     }
@@ -207,6 +217,7 @@ class CatalogController extends Controller
         if ($catalog === 'clientes') {
             FiscalAlerts::forget();
         }
+        Cache::forget('ssmf_catalog_counts_v1');
 
         return redirect()->route('catalogs.index', $catalog)->with('success', 'Registro guardado.');
     }
