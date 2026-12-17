@@ -30,6 +30,7 @@
                     @foreach ($tabs as $key => $tabLabel)
                         <a
                             href="{{ route('catalogs.index', $key) }}"
+                            wire:navigate.hover
                             @class([
                                 Presets::get('chip.base'),
                                 Presets::get($catalog === $key ? 'chip.active' : 'chip.inactive'),

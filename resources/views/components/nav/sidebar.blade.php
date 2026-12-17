@@ -317,36 +317,28 @@
 {{-- Espaciador fijo de 80px en escritorio para que el menú desplegable flote encima sin recorrer las vistas --}}
 <div class="hidden lg:block w-20 shrink-0 no-print" aria-hidden="true"></div>
 
-{{-- Sidebar escritorio (lg+) en capa superior fija --}}
+{{-- Sidebar escritorio (lg+) en capa superior fija: se despliega al pasar el mouse y se cierra al salir --}}
 <aside
     :class="collapsed ? 'w-20 cursor-pointer' : 'w-72 xl:w-80 shadow-2xl'"
-    x-on:click="if (collapsed && ! $event.target.closest('a, button')) { collapsed = false; localStorage.setItem('ssmf_sidebar_collapsed', '0'); }"
-    x-on:click.outside="if (! collapsed) { collapsed = true; localStorage.setItem('ssmf_sidebar_collapsed', '1'); }"
-    x-on:keydown.escape.window="if (! collapsed) { collapsed = true; localStorage.setItem('ssmf_sidebar_collapsed', '1'); }"
-    class="hidden lg:flex flex-col fixed inset-y-0 left-0 h-dvh glass-3 border-r border-white/10 transition-[width] duration-200 z-40 no-print"
+    x-on:mouseenter="collapsed = false"
+    x-on:mouseleave="collapsed = true"
+    x-on:click="if (collapsed && ! $event.target.closest('a, button')) { collapsed = false; }"
+    x-on:click.outside="if (! collapsed) { collapsed = true; }"
+    x-on:keydown.escape.window="if (! collapsed) { collapsed = true; }"
+    class="hidden lg:flex flex-col fixed inset-y-0 left-0 h-dvh glass-3 border-r border-white/10 transition-[width] duration-200 ease-out z-40 no-print"
     aria-label="Navegación principal"
 >
     <div
         class="flex items-center gap-2 h-16 border-b border-white/10 shrink-0"
-        :class="collapsed ? 'justify-center px-2' : 'justify-between px-4'"
+        :class="collapsed ? 'justify-center px-2' : 'justify-start px-4'"
     >
-        <a x-show="!collapsed" href="{{ route('backlog') }}" wire:navigate class="flex items-center gap-2.5 xl:gap-3 min-w-0" title="SS Metal Foundry / Steel Fused Solutions">
+        <a href="{{ route('backlog') }}" wire:navigate.hover class="flex items-center gap-2.5 xl:gap-3 min-w-0" title="SS Metal Foundry / Steel Fused Solutions">
             <img src="{{ asset('Imagenes/Logo.png') }}" alt="SS Metal Foundry" class="h-7 xl:h-8 w-auto object-contain shrink-0">
-            <div class="min-w-0">
+            <div x-show="!collapsed" class="min-w-0">
                 <div class="text-sm font-bold tracking-wide text-slate-50 whitespace-nowrap">SSMF <span class="text-fire-500">/</span> SFS</div>
                 <div class="text-meta truncate">Control de producción</div>
             </div>
         </a>
-        <button
-            type="button"
-            x-on:click="toggleCollapse()"
-            :aria-label="collapsed ? 'Expandir menú lateral' : 'Colapsar menú lateral'"
-            :title="collapsed ? 'Expandir menú' : 'Colapsar menú'"
-            class="inline-flex items-center justify-center rounded-xl min-h-10 min-w-10 text-slate-400 hover:text-slate-100 hover:bg-white/5 cursor-pointer shrink-0"
-        >
-            <span x-show="!collapsed"><x-ui.icon name="nav.collapse" size="sm" /></span>
-            <span x-show="collapsed" x-cloak><x-ui.icon name="nav.expand" size="sm" /></span>
-        </button>
     </div>
 
     <nav class="flex-1 overflow-y-auto px-3 py-5 space-y-5">
@@ -362,7 +354,7 @@
                     @foreach ($section['items'] as $item)
                         <a
                             href="{{ $item['href'] }}"
-                            wire:navigate
+                            wire:navigate.hover
                             :title="collapsed ? '{{ $item['label'] }}' : ''"
                             class="flex items-center justify-between gap-2 px-3 min-h-11 floor:min-h-12 rounded-xl text-body font-medium transition-colors {{ $item['active'] ? 'bg-ember-500/15 text-ember-400 border border-ember-500/30' : 'text-slate-300 hover:text-slate-50 hover:bg-white/5 border border-transparent' }}"
                             :class="collapsed ? 'justify-center px-0' : ''"

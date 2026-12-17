@@ -14,13 +14,8 @@
 <body
     x-data="{
         mobileMenu: false,
-        collapsed: localStorage.getItem('ssmf_sidebar_collapsed') === '1',
-        toggleCollapse() {
-            this.collapsed = !this.collapsed;
-            localStorage.setItem('ssmf_sidebar_collapsed', this.collapsed ? '1' : '0');
-        }
+        collapsed: true
     }"
-    x-effect="localStorage.setItem('ssmf_sidebar_collapsed', collapsed ? '1' : '0')"
     class="bg-transparent text-slate-100 font-sans m-0 min-h-dvh w-full max-w-full overflow-x-clip flex flex-row"
 >
     {{-- Barra superior fina de carga para peticiones Livewire/navegación --}}

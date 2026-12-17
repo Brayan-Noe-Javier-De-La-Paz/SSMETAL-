@@ -48,14 +48,32 @@
 /* Modo piso (tabletas): <html data-density="floor"> activa la variante `floor:` */
 @custom-variant floor (&:where([data-density="floor"], [data-density="floor"] *));
 
+/* Transiciones nativas suaves entre vistas (Chrome/Edge) */
+@view-transition {
+    navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 140ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation-duration: 0ms;
+    }
+}
+
 /* ---------- Vidrio (máx. 3 capas con blur visibles a la vez) ---------- */
 @utility glass-1 {
     background: rgb(255 255 255 / 0.06);
     border: 1px solid rgb(255 255 255 / 0.1);
     border-radius: var(--radius-glass);
     box-shadow: var(--shadow-glass);
-    -webkit-backdrop-filter: blur(16px) saturate(140%);
-    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(12px) saturate(135%);
+    backdrop-filter: blur(12px) saturate(135%);
 }
 
 @utility glass-2 {

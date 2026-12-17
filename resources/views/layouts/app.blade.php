@@ -14,14 +14,15 @@
 <body
     x-data="{
         mobileMenu: false,
-        collapsed: localStorage.getItem('ssmf_sidebar_collapsed') === '1',
-        toggleCollapse() {
-            this.collapsed = !this.collapsed;
-            localStorage.setItem('ssmf_sidebar_collapsed', this.collapsed ? '1' : '0');
-        }
+        collapsed: true
     }"
     class="bg-transparent text-slate-100 font-sans m-0 min-h-dvh lg:h-dvh lg:overflow-hidden w-full max-w-full overflow-x-clip flex flex-row"
 >
+    {{-- Barra superior fina de carga para peticiones Livewire/navegación --}}
+    <div id="ssmf-top-loader" class="pointer-events-none fixed top-0 inset-x-0 z-50 h-0.5 opacity-0 transition-opacity duration-150 overflow-hidden no-print" aria-hidden="true">
+        <div class="ssmf-progress-bar"></div>
+    </div>
+
     @auth
         <x-nav.sidebar />
     @endauth
