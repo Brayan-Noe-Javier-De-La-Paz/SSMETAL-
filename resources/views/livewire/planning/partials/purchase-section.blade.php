@@ -91,7 +91,7 @@
                 maxlength="120"
                 data-input-mask="code"
                 wire:model.live.debounce.250ms="po_numero_interno"
-                placeholder="Ej. 10245"
+                placeholder="Ingresa el número de OC interna"
                 help="Folio interno de compra (inicia regularmente con números). Único en el sistema y distinto del código de producto."
                 autocomplete="off"
                 required
@@ -102,7 +102,7 @@
                 maxlength="120"
                 data-input-mask="code"
                 wire:model.live.debounce.250ms="po_numero_externo"
-                placeholder="Ej. PO-45009"
+                placeholder="Ingresa la OC externa del cliente"
                 help="Folio del documento de compra enviado por el cliente. No confundir con el código de su pieza o modelo."
                 autocomplete="off"
             />

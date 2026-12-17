@@ -42,7 +42,7 @@
                                 label="Nombre del material"
                                 maxlength="255"
                                 wire:model.live.debounce.150ms="material_nombre"
-                                placeholder="Ej. Hierro Gris ASTM A48"
+                                placeholder="Ingresa el nombre del material"
                                 autocomplete="off"
                                 required
                             />
@@ -114,7 +114,7 @@
                                     maxlength="60"
                                     data-input-mask="code"
                                     wire:model.live.debounce.150ms="product_codigo_interno"
-                                    placeholder="Ej. B-104 o Q-210"
+                                    placeholder="Ingresa el código interno del producto"
                                     help="Identificador interno de pieza (inicia regularmente con B o Q). Único en el sistema y distinto de la OC Interna."
                                     autocomplete="off"
                                     required
@@ -125,7 +125,7 @@
                                     maxlength="120"
                                     data-input-mask="code"
                                     wire:model.blur="product_codigo_cliente"
-                                    placeholder="Ej. MOD-4410"
+                                    placeholder="Ingresa el código de cliente"
                                     help="Código que el cliente asigna a su pieza o modelo (distinto del folio de su Orden de Compra)."
                                     autocomplete="off"
                                 />
@@ -136,7 +136,7 @@
                                 label="Nombre del producto"
                                 maxlength="500"
                                 wire:model.live.debounce.150ms="product_nombre"
-                                placeholder="Ej. Carcasa bomba 8 pulgadas"
+                                placeholder="Ingresa el nombre del producto"
                                 autocomplete="off"
                                 required
                             />
@@ -174,7 +174,7 @@
                                     inputmode="decimal"
                                     data-input-mask="decimal"
                                     wire:model.live.debounce.150ms="product_peso_unitario_kg"
-                                    placeholder="Ej. 45.5"
+                                    placeholder="Ingresa el peso unitario en kg"
                                     autocomplete="off"
                                     required
                                 />

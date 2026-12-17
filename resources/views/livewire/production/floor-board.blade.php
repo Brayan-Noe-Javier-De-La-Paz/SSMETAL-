@@ -103,7 +103,7 @@
                         name="search"
                         label="Buscar pedido, fusión o pieza"
                         wire:model.live.debounce.300ms="search"
-                        placeholder="Ej. FUS-2026 o impulsor…"
+                        placeholder="Buscar por folio de fusión o pieza…"
                     />
                 </div>
             </div>
@@ -134,7 +134,7 @@
             title="Regla de moldeo: mismo día"
             message="No moldear hoy lo que se vacía hoy. Este pedido está programado para vaciarse el día de hoy; confirma únicamente si existe una urgencia operativa."
             confirmLabel="Autorizar moldeo hoy"
-            reasonPlaceholder="Ej. Urgencia autorizada por Producción; molde listo antes de colada…"
+            reasonPlaceholder="Indica el motivo de la autorización"
         />
     </div>
 

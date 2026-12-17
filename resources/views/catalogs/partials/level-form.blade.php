@@ -38,7 +38,7 @@
             inputmode="numeric"
             data-input-mask="integer"
             :value="$editing->nivel"
-            placeholder="Ej. 6"
+            placeholder="Ingresa el número de nivel"
             required
             autocomplete="off"
         />
@@ -47,7 +47,7 @@
             label="Nombre o descripción (opcional)"
             maxlength="255"
             :value="$editing->nombre"
-            placeholder="Ej. Especial exportación"
+            placeholder="Ingresa el nombre del nivel"
             help="Si lo dejas vacío se guardará como «Nivel N»."
             autocomplete="off"
         />
@@ -200,7 +200,7 @@
                                 x-model="draftOption"
                                 x-on:input="draftError = ''"
                                 x-on:keydown.enter.prevent="confirmOption()"
-                                placeholder="Ej. Metalografía o Prueba de impacto Charpy"
+                                placeholder="Ingresa el nombre de la característica"
                                 autocomplete="off"
                                 class="{{ $inputClasses }}"
                             >

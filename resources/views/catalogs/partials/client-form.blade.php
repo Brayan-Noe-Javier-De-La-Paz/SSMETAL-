@@ -49,7 +49,7 @@
         name="nombre"
         label="Nombre comercial"
         :value="$editing->nombre"
-        placeholder="Ej. Bombas Industriales del Norte"
+        placeholder="Ingresa el nombre del cliente"
         maxlength="255"
         autocomplete="off"
         required
@@ -81,7 +81,7 @@
             label="Razón social"
             maxlength="255"
             :value="$editing->razon_social"
-            placeholder="Ej. Bombas Industriales SA de CV"
+            placeholder="Ingresa la razón social"
             autocomplete="off"
         />
         <div class="grid gap-3 sm:grid-cols-2">
@@ -92,7 +92,7 @@
                 data-input-mask="rfc"
                 class="uppercase placeholder:normal-case"
                 :value="$editing->rfc"
-                placeholder="Ej. BIN010203ABC"
+                placeholder="Ingresa el RFC"
                 help="12 caracteres para empresa o 13 para persona física (sin espacios)."
                 autocomplete="off"
             />
@@ -171,7 +171,7 @@
                 maxlength="120"
                 data-input-mask="person-name"
                 :value="$contactParts['nombres']"
-                placeholder="Ej. Carlos Alberto"
+                placeholder="Ingresa el nombre del contacto"
                 autocomplete="off"
             />
             <x-ui.field
@@ -180,7 +180,7 @@
                 maxlength="80"
                 data-input-mask="person-name"
                 :value="$contactParts['apellido_paterno']"
-                placeholder="Ej. Garza"
+                placeholder="Ingresa el apellido paterno"
                 autocomplete="off"
             />
             <x-ui.field
@@ -189,7 +189,7 @@
                 maxlength="80"
                 data-input-mask="person-name"
                 :value="$contactParts['apellido_materno']"
-                placeholder="Ej. Treviño"
+                placeholder="Ingresa el apellido materno"
                 autocomplete="off"
             />
             <div class="sm:col-span-2">
@@ -198,7 +198,7 @@
                     label="Puesto"
                     maxlength="120"
                     :value="$editing->contacto_puesto"
-                    placeholder="Ej. Compras"
+                    placeholder="Ingresa el puesto o área"
                     autocomplete="off"
                 />
             </div>

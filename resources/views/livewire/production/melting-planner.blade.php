@@ -129,7 +129,7 @@
             :message="$warningMessage ?: 'Esta programación requiere autorización explícita por regla operativa.'"
             impact="Se registrará la fusión como excepción autorizada en la bitácora del sistema."
             confirmLabel="Autorizar y programar"
-            reasonPlaceholder="Ej. Urgencia de embarque autorizada por Dirección…"
+            reasonPlaceholder="Indica el motivo de la autorización"
         />
     </div>
 </div>

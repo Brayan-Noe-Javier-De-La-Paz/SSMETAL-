@@ -5,7 +5,7 @@
             <p class="text-meta mt-1">Todas las claves de <code class="text-ember-400">config/ui_icons.php</code>.</p>
         </div>
         <div class="w-full sm:w-72">
-            <x-ui.field name="icon_filter" label="Filtrar icono" x-model="q" placeholder="Ej. warehouse, flame, nav…" />
+            <x-ui.field name="icon_filter" label="Filtrar icono" x-model="q" placeholder="Buscar icono por nombre o grupo…" />
         </div>
     </div>
 

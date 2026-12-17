@@ -39,7 +39,7 @@
             name="client_nombre"
             label="Nombre comercial"
             wire:model.live.debounce.150ms="client_nombre"
-            placeholder="Ej. Bombas Industriales del Norte"
+            placeholder="Ingresa el nombre del cliente"
             maxlength="255"
             autocomplete="off"
             required
@@ -71,7 +71,7 @@
                         name="client_nombre"
                         label="Nombre comercial"
                         wire:model.live.debounce.150ms="client_nombre"
-                        placeholder="Ej. Bombas Industriales"
+                        placeholder="Ingresa el nombre comercial"
                         maxlength="255"
                         autocomplete="off"
                         required
@@ -80,7 +80,7 @@
                         name="client_razon_social"
                         label="Razón social"
                         wire:model.blur="client_razon_social"
-                        placeholder="Ej. Bombas Industriales SA de CV"
+                        placeholder="Ingresa la razón social"
                         maxlength="255"
                         autocomplete="off"
                     />
@@ -91,7 +91,7 @@
                         data-input-mask="rfc"
                         class="uppercase placeholder:normal-case"
                         wire:model.blur="client_rfc"
-                        placeholder="Ej. BIN010203ABC"
+                        placeholder="Ingresa el RFC"
                         help="12 caracteres para empresa o 13 para persona física (sin espacios)."
                         autocomplete="off"
                     />
@@ -181,7 +181,7 @@
                         maxlength="120"
                         data-input-mask="person-name"
                         wire:model.blur="client_contacto_nombres"
-                        placeholder="Ej. Carlos Alberto"
+                        placeholder="Ingresa el nombre del contacto"
                         autocomplete="off"
                     />
                     <x-ui.field
@@ -190,7 +190,7 @@
                         maxlength="80"
                         data-input-mask="person-name"
                         wire:model.blur="client_contacto_apellido_paterno"
-                        placeholder="Ej. Garza"
+                        placeholder="Ingresa el apellido paterno"
                         autocomplete="off"
                     />
                     <x-ui.field
@@ -199,7 +199,7 @@
                         maxlength="80"
                         data-input-mask="person-name"
                         wire:model.blur="client_contacto_apellido_materno"
-                        placeholder="Ej. Treviño"
+                        placeholder="Ingresa el apellido materno"
                         autocomplete="off"
                     />
                     <x-ui.field
@@ -207,7 +207,7 @@
                         label="Puesto"
                         maxlength="120"
                         wire:model.blur="client_contacto_puesto"
-                        placeholder="Ej. Compras"
+                        placeholder="Ingresa el puesto o área"
                         autocomplete="off"
                     />
                     <x-ui.field

@@ -77,7 +77,7 @@
                     name="drawingNotes"
                     label="Notas técnicas del dibujo (opcional)"
                     wire:model.blur="drawingNotes"
-                    placeholder="Ej. Plano revisado con tolerancias y ángulos de salida…"
+                    placeholder="Agrega observaciones técnicas del plano"
                     autocomplete="off"
                 />
 
@@ -105,7 +105,7 @@
                     label="Indicaciones para el levantamiento de Ingeniería"
                     type="textarea"
                     wire:model.live.debounce.200ms="surveyNotes"
-                    placeholder="Ej. Tomar medidas de la pieza muestra en planta…"
+                    placeholder="Indica instrucciones para el levantamiento"
                     autocomplete="off"
                     required
                 />

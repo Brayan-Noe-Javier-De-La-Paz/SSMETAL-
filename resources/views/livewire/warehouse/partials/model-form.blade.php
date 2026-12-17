@@ -22,8 +22,8 @@
     @endif
 
     <div class="grid gap-3 sm:grid-cols-2">
-        <x-ui.field name="codigo_interno" label="Código interno" wire:model.live.debounce.250ms="codigo_interno" placeholder="Ej. MOD-2026-001" required />
-        <x-ui.field name="nombre" label="Nombre del modelo" wire:model.live.debounce.250ms="nombre" placeholder="Ej. Vaso verde código 2020" required />
+        <x-ui.field name="codigo_interno" label="Código interno" wire:model.live.debounce.250ms="codigo_interno" placeholder="Ingresa el código interno del modelo" required />
+        <x-ui.field name="nombre" label="Nombre del modelo" wire:model.live.debounce.250ms="nombre" placeholder="Ingresa el nombre del modelo" required />
         <x-ui.searchable-select
             name="cliente_id"
             label="Cliente (opcional)"
@@ -72,16 +72,16 @@
             @enderror
         </div>
 
-        <x-ui.field name="zona" label="Zona / Nave" wire:model.blur="zona" placeholder="Ej. Almacén Norte" />
-        <x-ui.field name="estante" label="Estante / Rack" wire:model.blur="estante" placeholder="Ej. Estante 4" />
-        <x-ui.field name="repisa" label="Repisa / Nivel" wire:model.blur="repisa" placeholder="Ej. Repisa 3" />
+        <x-ui.field name="zona" label="Zona / Nave" wire:model.blur="zona" placeholder="Ingresa la zona o nave" />
+        <x-ui.field name="estante" label="Estante / Rack" wire:model.blur="estante" placeholder="Ingresa el estante o rack" />
+        <x-ui.field name="repisa" label="Repisa / Nivel" wire:model.blur="repisa" placeholder="Ingresa la repisa o nivel" />
     </div>
 
     <x-ui.field
         name="descripcion_ubicacion"
         label="Descripción física / señas"
         wire:model.blur="descripcion_ubicacion"
-        placeholder="Ej. Vaso verde código 2020 — Almacén, Estante 4, Repisa 3"
+        placeholder="Describe la ubicación o notas del modelo"
     />
 
     <x-ui.field name="notas" label="Observaciones" type="textarea" wire:model.blur="notas" />

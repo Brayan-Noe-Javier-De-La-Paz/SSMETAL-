@@ -28,7 +28,7 @@
                         name="new_load_group_name"
                         label="Nombre del grupo de carga"
                         wire:model.live.debounce.150ms="new_load_group_name"
-                        placeholder="Ej. Hierro nodular, Bronce o Aluminio"
+                        placeholder="Ingresa el nombre del grupo de carga"
                         autocomplete="off"
                         required
                         x-init="$nextTick(() => $el.focus())"

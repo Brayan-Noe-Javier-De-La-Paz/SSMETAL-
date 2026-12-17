@@ -29,7 +29,7 @@
                     name="search"
                     label="Buscar acción, usuario o detalle"
                     wire:model.live.debounce.350ms="search"
-                    placeholder="Ej. fusion, Nivel 1, admin…"
+                    placeholder="Buscar por acción, entidad o usuario…"
                 />
                 <x-ui.field name="entity" label="Módulo / entidad" :options="$entities" wire:model.live="entity" />
                 <x-ui.field name="from" label="Desde" type="date" wire:model.live="from" />

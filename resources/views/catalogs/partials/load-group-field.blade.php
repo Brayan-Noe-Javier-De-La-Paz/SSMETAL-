@@ -173,7 +173,7 @@
                             x-model="draftName"
                             x-on:input="draftError = ''"
                             x-on:keydown.enter.prevent="confirmGroup()"
-                            placeholder="Ej. Hierro nodular, Bronce o Aluminio"
+                            placeholder="Ingresa el nombre del grupo de carga"
                             autocomplete="off"
                             class="{{ $inputClasses }}"
                         >

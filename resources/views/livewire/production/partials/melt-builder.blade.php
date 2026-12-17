@@ -195,7 +195,7 @@
                 name="candidateSearch"
                 label="Buscar folio, cliente o pieza"
                 wire:model.live.debounce.300ms="candidateSearch"
-                placeholder="Ej. SSMF-PF o impulsor…"
+                placeholder="Buscar por folio o pieza…"
             />
             <x-ui.field
                 name="materialId"

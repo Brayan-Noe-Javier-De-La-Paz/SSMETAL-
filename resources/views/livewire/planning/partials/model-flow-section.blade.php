@@ -103,7 +103,7 @@
                         name="cotizacion_modelo"
                         label="Alcance del modelo (opcional)"
                         wire:model.blur="cotizacion_modelo"
-                        placeholder="Ej. Modelo en madera con 2 cajas de corazones"
+                        placeholder="Describe el modelo o sus accesorios"
                         help="Describe qué incluye el herramental (material, cajas de corazones, placa o modificaciones)."
                         autocomplete="off"
                     />
@@ -114,7 +114,7 @@
                     label="Notas o medidas de referencia (opcional)"
                     type="textarea"
                     wire:model.live.debounce.250ms="medidas_bosquejo"
-                    placeholder="Ej. Diámetro ext. 320 mm, barreno central 80 mm, indicaciones para Ingeniería…"
+                    placeholder="Agrega medidas o indicaciones para Ingeniería"
                     autocomplete="off"
                 />
             </div>
@@ -152,7 +152,7 @@
                     name="acreditacion_visual_notas"
                     label="Condiciones físicas del modelo (opcional)"
                     wire:model.blur="acreditacion_visual_notas"
-                    placeholder="Ej. Modelo completo en buen estado, incluye 2 cajas de corazones"
+                    placeholder="Describe el estado del modelo recibido"
                     autocomplete="off"
                 />
             </div>

@@ -45,7 +45,7 @@
                 id="drawer-obs"
                 name="observaciones"
                 rows="3"
-                placeholder="Ej. Colada vaciada sin incidentes, pasa a desmoldeo…"
+                placeholder="Agrega observaciones del avance"
                 class="{{ \App\Support\Ui\Presets::cls('field.control', 'field.textarea') }}"
             ></textarea>
         </div>

@@ -69,7 +69,7 @@
                             name="search"
                             label="Buscar código, nombre o estante"
                             wire:model.live.debounce.300ms="search"
-                            placeholder="Ej. MOD-2026 o E-04…"
+                            placeholder="Buscar por código o ubicación…"
                         />
                     </div>
                 @endif
@@ -95,9 +95,9 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <x-ui.field name="movementZone" label="Zona" wire:model.blur="movementZone" placeholder="Ej. Nave B" />
-                            <x-ui.field name="movementRack" label="Estante" wire:model.blur="movementRack" placeholder="Ej. E-04" />
-                            <x-ui.field name="movementShelf" label="Repisa" wire:model.blur="movementShelf" placeholder="Ej. R-02" />
+                            <x-ui.field name="movementZone" label="Zona" wire:model.blur="movementZone" placeholder="Ingresa la zona" />
+                            <x-ui.field name="movementRack" label="Estante" wire:model.blur="movementRack" placeholder="Ingresa el estante" />
+                            <x-ui.field name="movementShelf" label="Repisa" wire:model.blur="movementShelf" placeholder="Ingresa la repisa" />
                         </div>
                         <x-ui.field name="movementNotes" label="Observación del traslado" wire:model.blur="movementNotes" />
                         <div class="flex flex-wrap justify-end gap-2">

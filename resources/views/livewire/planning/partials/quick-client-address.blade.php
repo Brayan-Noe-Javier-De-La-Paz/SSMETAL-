@@ -33,7 +33,7 @@
                 maxlength="10"
                 x-model="cp"
                 x-on:input.debounce.250ms="onCpInput()"
-                placeholder="Ej. 55740"
+                placeholder="Ingresa el código postal"
                 autocomplete="off"
                 class="{{ $fiscalControlCls }} @if($errors->has('client_fiscal_addr.codigo_postal')) {{ Presets::get('field.invalid') }} @endif"
             >
@@ -77,7 +77,7 @@
                 maxlength="120"
                 x-model="colonia"
                 x-on:blur="syncField('colonia', colonia)"
-                placeholder="Ej. Mitras Norte"
+                placeholder="Ingresa la colonia"
                 autocomplete="off"
                 class="{{ $fiscalControlCls }}"
             >
@@ -91,7 +91,7 @@
                 maxlength="100"
                 x-model="ciudad"
                 x-on:blur="syncField('ciudad', ciudad)"
-                placeholder="Ej. Monterrey"
+                placeholder="Ingresa la ciudad o municipio"
                 autocomplete="off"
                 class="{{ $fiscalControlCls }}"
             >
@@ -105,7 +105,7 @@
                 maxlength="100"
                 x-model="estado"
                 x-on:blur="syncField('estado', estado)"
-                placeholder="Ej. Nuevo León"
+                placeholder="Ingresa el estado"
                 autocomplete="off"
                 class="{{ $fiscalControlCls }}"
             >
@@ -116,7 +116,7 @@
             label="Calle"
             maxlength="160"
             wire:model.blur="client_fiscal_addr.calle"
-            placeholder="Ej. Av. Industrias"
+            placeholder="Ingresa la calle"
             autocomplete="off"
         />
         <x-ui.field
@@ -124,7 +124,7 @@
             label="Número"
             maxlength="40"
             wire:model.blur="client_fiscal_addr.numero"
-            placeholder="Ej. 450 Int. B"
+            placeholder="Ingresa el número exterior e interior"
             autocomplete="off"
         />
     </div>
@@ -166,7 +166,7 @@
                     maxlength="10"
                     x-model="cp"
                     x-on:input.debounce.250ms="onCpInput()"
-                    placeholder="Ej. 66600"
+                    placeholder="Ingresa el código postal"
                     autocomplete="off"
                     class="{{ $fiscalControlCls }} @if($errors->has('client_entrega_addr.codigo_postal')) {{ Presets::get('field.invalid') }} @endif"
                 >
@@ -210,7 +210,7 @@
                     maxlength="120"
                     x-model="colonia"
                     x-on:blur="syncField('colonia', colonia)"
-                    placeholder="Ej. Parque Industrial"
+                    placeholder="Ingresa la colonia"
                     autocomplete="off"
                     class="{{ $fiscalControlCls }}"
                 >
@@ -224,7 +224,7 @@
                     maxlength="100"
                     x-model="ciudad"
                     x-on:blur="syncField('ciudad', ciudad)"
-                    placeholder="Ej. Apodaca"
+                    placeholder="Ingresa la ciudad o municipio"
                     autocomplete="off"
                     class="{{ $fiscalControlCls }}"
                 >
@@ -238,7 +238,7 @@
                     maxlength="100"
                     x-model="estado"
                     x-on:blur="syncField('estado', estado)"
-                    placeholder="Ej. Nuevo León"
+                    placeholder="Ingresa el estado"
                     autocomplete="off"
                     class="{{ $fiscalControlCls }}"
                 >
@@ -249,7 +249,7 @@
                 label="Calle"
                 maxlength="160"
                 wire:model.blur="client_entrega_addr.calle"
-                placeholder="Ej. Blvd. Industrial"
+                placeholder="Ingresa la calle"
                 autocomplete="off"
             />
             <x-ui.field
@@ -257,7 +257,7 @@
                 label="Número"
                 maxlength="40"
                 wire:model.blur="client_entrega_addr.numero"
-                placeholder="Ej. Nave 4"
+                placeholder="Ingresa el número o nave"
                 autocomplete="off"
             />
         </div>
@@ -270,7 +270,7 @@
         label="Referencias de entrega"
         maxlength="255"
         wire:model.blur="client_entrega_addr.referencias"
-        placeholder="Ej. Andén 2, puerta norte, recepción de 8:00 a 16:00"
+        placeholder="Indica referencias y horarios de recepción"
         autocomplete="off"
     />
 
@@ -280,7 +280,7 @@
         type="textarea"
         maxlength="3000"
         wire:model.blur="client_notas"
-        placeholder="Ej. Requiere certificado de calidad y empaque en tarima tratada…"
+        placeholder="Indica requisitos especiales de entrega o empaque"
         autocomplete="off"
     />
 </div>

@@ -40,7 +40,7 @@
                 name="motivo_cambio"
                 label="Motivo de alta o cambio (opcional)"
                 maxlength="500"
-                placeholder="Ej. Ajuste de %C / %Si autorizado por Producción"
+                placeholder="Describe el motivo del cambio"
                 autocomplete="off"
             />
         </div>

@@ -38,7 +38,7 @@
                     maxlength="10"
                     x-model="cp"
                     x-on:input.debounce.250ms="onCpInput()"
-                    placeholder="Ej. 55740"
+                    placeholder="Ingresa el código postal"
                     autocomplete="off"
                     class="{{ $controlCls }} @if($errors->has('direccion_fiscal_datos.codigo_postal')) {{ Presets::get('field.invalid') }} @endif"
                 >
@@ -82,7 +82,7 @@
                     type="text"
                     maxlength="120"
                     x-model="colonia"
-                    placeholder="Ej. Mitras Norte"
+                    placeholder="Ingresa la colonia"
                     autocomplete="off"
                     class="{{ $controlCls }}"
                 >
@@ -96,7 +96,7 @@
                     type="text"
                     maxlength="100"
                     x-model="ciudad"
-                    placeholder="Ej. Monterrey"
+                    placeholder="Ingresa la ciudad o municipio"
                     autocomplete="off"
                     class="{{ $controlCls }}"
                 >
@@ -110,7 +110,7 @@
                     type="text"
                     maxlength="100"
                     x-model="estado"
-                    placeholder="Ej. Nuevo León"
+                    placeholder="Ingresa el estado"
                     autocomplete="off"
                     class="{{ $controlCls }}"
                 >
@@ -121,7 +121,7 @@
                 label="Calle"
                 maxlength="160"
                 :value="old('direccion_fiscal_datos.calle', $fiscalAddr['calle'])"
-                placeholder="Ej. Av. Industrias"
+                placeholder="Ingresa la calle"
                 autocomplete="off"
             />
             <x-ui.field
@@ -129,7 +129,7 @@
                 label="Número"
                 maxlength="40"
                 :value="old('direccion_fiscal_datos.numero', $fiscalAddr['numero'])"
-                placeholder="Ej. 450 Int. B"
+                placeholder="Ingresa el número exterior e interior"
                 autocomplete="off"
             />
         </div>
@@ -172,7 +172,7 @@
                     maxlength="10"
                     x-model="cp"
                     x-on:input.debounce.250ms="onCpInput()"
-                    placeholder="Ej. 66600"
+                    placeholder="Ingresa el código postal"
                     autocomplete="off"
                     class="{{ $controlCls }} @if($errors->has('direccion_entrega_datos.codigo_postal')) {{ Presets::get('field.invalid') }} @endif"
                 >
@@ -216,7 +216,7 @@
                     type="text"
                     maxlength="120"
                     x-model="colonia"
-                    placeholder="Ej. Parque Industrial"
+                    placeholder="Ingresa la colonia"
                     autocomplete="off"
                     class="{{ $controlCls }}"
                 >
@@ -230,7 +230,7 @@
                     type="text"
                     maxlength="100"
                     x-model="ciudad"
-                    placeholder="Ej. Apodaca"
+                    placeholder="Ingresa la ciudad o municipio"
                     autocomplete="off"
                     class="{{ $controlCls }}"
                 >
@@ -244,7 +244,7 @@
                     type="text"
                     maxlength="100"
                     x-model="estado"
-                    placeholder="Ej. Nuevo León"
+                    placeholder="Ingresa el estado"
                     autocomplete="off"
                     class="{{ $controlCls }}"
                 >
@@ -255,7 +255,7 @@
                 label="Calle"
                 maxlength="160"
                 :value="old('direccion_entrega_datos.calle', $deliveryAddr['calle'])"
-                placeholder="Ej. Blvd. Industrial"
+                placeholder="Ingresa la calle"
                 autocomplete="off"
             />
             <x-ui.field
@@ -263,7 +263,7 @@
                 label="Número"
                 maxlength="40"
                 :value="old('direccion_entrega_datos.numero', $deliveryAddr['numero'])"
-                placeholder="Ej. Nave 4"
+                placeholder="Ingresa el número o nave"
                 autocomplete="off"
             />
         </div>
@@ -277,7 +277,7 @@
             label="Referencias de entrega"
             maxlength="255"
             :value="old('direccion_entrega_datos.referencias', $deliveryAddr['referencias'])"
-            placeholder="Ej. Andén 2, puerta norte, recepción de 8:00 a 16:00"
+            placeholder="Indica referencias y horarios de recepción"
             autocomplete="off"
         />
 
@@ -287,7 +287,7 @@
             type="textarea"
             maxlength="3000"
             :value="$editing->notas"
-            placeholder="Ej. Certificado de calidad o empaque especial…"
+            placeholder="Indica requisitos especiales de entrega o empaque"
             autocomplete="off"
         />
     </div>

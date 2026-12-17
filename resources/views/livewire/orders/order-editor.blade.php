@@ -146,7 +146,7 @@
 
                         <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                             <x-ui.field name="po_numero_interno" label="Orden de compra interna" wire:model.blur="po_numero_interno" help="Folio interno único en el sistema, distinto del código de producto." required />
-                            <x-ui.field name="po_numero_cliente" label="OC externa del cliente" wire:model.blur="po_numero_cliente" placeholder="Ej. PO-45009" help="Folio enviado por el cliente. No confundir con el código de pieza." />
+                            <x-ui.field name="po_numero_cliente" label="OC externa del cliente" wire:model.blur="po_numero_cliente" placeholder="Ingresa la OC externa del cliente" help="Folio enviado por el cliente. No confundir con el código de pieza." />
                             <x-ui.field name="po_fecha_compra" label="Fecha de compra" type="date" wire:model.blur="po_fecha_compra" help="Fecha en que se recibió la orden de compra." />
                             <x-ui.field name="po_fecha_compromiso" label="Fecha compromiso" type="date" wire:model.blur="po_fecha_compromiso" help="Fecha acordada de entrega; define la prioridad en Backlog." />
                         </div>
@@ -496,7 +496,7 @@
                             name="deleteReason"
                             label="Motivo de la eliminación (opcional, se guarda en bitácora)"
                             wire:model.blur="deleteReason"
-                            placeholder="Ej. Pedido duplicado por error de captura…"
+                            placeholder="Indica el motivo de la eliminación"
                         />
 
                         <label class="flex items-start gap-2.5 text-xs text-slate-100 cursor-pointer select-none">

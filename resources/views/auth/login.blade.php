@@ -36,7 +36,7 @@
                 :required="true"
                 autocomplete="username"
                 autofocus
-                placeholder="ej. jperez"
+                placeholder="Ingresa tu usuario"
             />
 
             <div x-data="{ show: false }" class="min-w-0">

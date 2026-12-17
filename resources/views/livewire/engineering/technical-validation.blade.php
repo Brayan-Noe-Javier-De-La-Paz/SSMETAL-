@@ -62,7 +62,7 @@
                         name="search"
                         label="Buscar pedido, producto o cliente"
                         wire:model.live.debounce.300ms="search"
-                        placeholder="Ej. SSMF-PF o bomba…"
+                        placeholder="Buscar por folio o pieza…"
                     />
                 </div>
             </div>

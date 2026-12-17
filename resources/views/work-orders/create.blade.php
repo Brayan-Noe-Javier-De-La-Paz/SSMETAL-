@@ -208,7 +208,7 @@
                                 x-model="weight"
                                 step="0.001"
                                 min="0"
-                                placeholder="Ej. 450"
+                                placeholder="Ingresa el valor"
                                 :disabled="isModel"
                                 :required="Boolean(selectedOrder) && !isModel"
                                 class="{{ \App\Support\Ui\Presets::get('field.control') }} num"
@@ -251,7 +251,7 @@
                                 name="minutos_estimados"
                                 x-model="minutes"
                                 min="1"
-                                placeholder="Ej. 180"
+                                placeholder="Ingresa el valor"
                                 required
                                 class="{{ \App\Support\Ui\Presets::get('field.control') }} num"
                             >

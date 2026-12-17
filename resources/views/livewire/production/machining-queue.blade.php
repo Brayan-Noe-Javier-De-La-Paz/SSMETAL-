@@ -55,7 +55,7 @@
                         name="search"
                         label="Buscar folio, cliente o producto"
                         wire:model.live.debounce.300ms="search"
-                        placeholder="Ej. SSMF-PF…"
+                        placeholder="Buscar por folio…"
                     />
                 </div>
             </div>

@@ -35,7 +35,7 @@
                         minlength="3"
                         maxlength="50"
                         data-input-mask="username"
-                        placeholder="ej. jperez"
+                        placeholder="Ingresa tu usuario"
                         pattern="[a-z0-9._\-]+"
                         title="Minúsculas, números, punto, guion y guion bajo; sin espacios"
                     />

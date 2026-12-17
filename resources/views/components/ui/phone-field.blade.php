@@ -70,7 +70,7 @@
             maxlength="15"
             x-model="localNumber"
             x-on:input="handleLocalInput()"
-            placeholder="Ej. 81 1234 5678"
+            placeholder="Ingresa el número telefónico"
             autocomplete="off"
             @if ($required) required @endif
             @if ($hasError) aria-invalid="true" aria-describedby="{{ $id }}-err" @elseif ($help) aria-describedby="{{ $id }}-help" @endif

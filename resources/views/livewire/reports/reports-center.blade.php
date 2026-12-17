@@ -28,7 +28,7 @@
                     name="search"
                     label="Buscar OT, pedido, cliente o pieza"
                     wire:model.live.debounce.350ms="search"
-                    placeholder="Ej. SSMF-OTI…"
+                    placeholder="Buscar por folio…"
                 />
                 <x-ui.field name="companyId" label="Empresa" :options="$companies" wire:model.live="companyId" />
                 <x-ui.field name="from" label="Terminada desde" type="date" wire:model.live="from" />

@@ -100,7 +100,7 @@
                     inputmode="numeric"
                     data-input-mask="integer"
                     wire:model.live="cantidad"
-                    placeholder="Ej. 10"
+                    placeholder="Ingresa la cantidad"
                     autocomplete="off"
                     required
                 />
@@ -114,7 +114,7 @@
                     inputmode="decimal"
                     data-input-mask="decimal"
                     wire:model.live="peso_unitario_kg"
-                    placeholder="Ej. 25.5"
+                    placeholder="Ingresa el peso en kg"
                     autocomplete="off"
                     required
                 />
@@ -148,7 +148,7 @@
                 inputmode="numeric"
                 data-input-mask="integer"
                 wire:model.live="cantidad"
-                placeholder="Ej. 10"
+                placeholder="Ingresa la cantidad"
                 autocomplete="off"
                 required
             />
@@ -217,7 +217,7 @@
         label="Observaciones del pedido"
         type="textarea"
         wire:model.blur="observaciones"
-        placeholder="Ej. Empaque especial, acabado requerido o indicaciones de entrega…"
+        placeholder="Agrega observaciones o indicaciones del pedido"
         autocomplete="off"
     />
 </div>
