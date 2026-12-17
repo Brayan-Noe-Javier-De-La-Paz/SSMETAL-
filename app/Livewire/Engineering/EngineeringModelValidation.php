@@ -325,8 +325,8 @@ class EngineeringModelValidation extends Component
                 'engValidated' => $engValidated,
                 'qualityReleased' => $qualityReleased,
                 'hasOpenCar' => $hasOpenCar,
-                'hasModelDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => $a->categoria === 'dibujo_modelo'),
-                'hasTechnicalDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => in_array($a->categoria, ['dibujo_modelo', 'plano'], true)),
+                'hasModelDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => in_array($a->categoria, ['dibujo_modelo', 'dibujo_tecnico', 'plano'], true)),
+                'hasTechnicalDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => in_array($a->categoria, ['dibujo_modelo', 'dibujo_tecnico', 'plano'], true)),
                 'attachments' => $orderAttachments,
                 'priority' => $priority,
             ];

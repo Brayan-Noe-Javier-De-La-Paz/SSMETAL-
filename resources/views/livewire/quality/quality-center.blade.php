@@ -1,6 +1,14 @@
 @php
     use App\Support\Modules;
     use App\Support\Ui\Presets;
+
+    $gate1Chips = [
+        ['key' => 'all', 'label' => 'Todos', 'count' => $gate1Counts['all'] ?? 0],
+        ['key' => 'ready', 'label' => 'Listos para liberar', 'count' => $gate1Counts['ready'] ?? 0],
+        ['key' => 'engineering', 'label' => 'En 1ª Validación Ing.', 'count' => $gate1Counts['engineering'] ?? 0],
+        ['key' => 'car', 'label' => 'Incidencias abiertas', 'count' => $gate1Counts['car'] ?? 0],
+        ['key' => 'released', 'label' => 'Liberados', 'count' => $gate1Counts['released'] ?? 0],
+    ];
 @endphp
 
 <div class="min-w-0 w-full lg:h-full flex flex-col">
@@ -14,19 +22,19 @@
                 'Liberación de modelo: si apruebas, el pedido pasa a Hoja de Proceso en Ingeniería; si rechazas, se genera un CAR o SCAR y regresa a Dibujos y modelos.',
             ]"
         >
-            <div class="{{ Presets::get('tabs.list') }}" role="tablist">
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected="{{ $tab === 'modelos' ? 'true' : 'false' }}"
-                    wire:click="setTab('modelos')"
-                    class="{{ Presets::get('tabs.tab') }} {{ $tab === 'modelos' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
-                >
-                    <x-ui.icon name="phase.model_release" size="sm" />
-                    <span>Liberación de modelo</span>
-                    <span class="{{ Presets::get('chip.count') }}">{{ $gate1Counts['ready'] ?? 0 }}</span>
-                </button>
-                @if (Modules::enabled('quality_gate2'))
+            @if (Modules::enabled('quality_gate2'))
+                <div class="{{ Presets::get('tabs.list') }}" role="tablist">
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected="{{ $tab === 'modelos' ? 'true' : 'false' }}"
+                        wire:click="setTab('modelos')"
+                        class="{{ Presets::get('tabs.tab') }} {{ $tab === 'modelos' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
+                    >
+                        <x-ui.icon name="phase.model_release" size="sm" />
+                        <span>Liberación de modelo</span>
+                        <span class="{{ Presets::get('chip.count') }}">{{ $gate1Counts['ready'] ?? 0 }}</span>
+                    </button>
                     <button
                         type="button"
                         role="tab"
@@ -37,8 +45,22 @@
                         <x-ui.icon name="phase.final_inspection" size="sm" />
                         <span>Inspección final</span>
                     </button>
-                @endif
-            </div>
+                </div>
+            @elseif ($tab === 'modelos')
+                <div class="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar liberación de modelo">
+                    @foreach ($gate1Chips as $chip)
+                        <button
+                            type="button"
+                            wire:key="g1-chip-{{ $chip['key'] }}"
+                            wire:click="$set('gate1Filter', '{{ $chip['key'] }}')"
+                            class="{{ Presets::get('chip.base') }} {{ $gate1Filter === $chip['key'] ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
+                        >
+                            <span>{{ $chip['label'] }}</span>
+                            <span class="{{ Presets::get('chip.count') }}">{{ $chip['count'] }}</span>
+                        </button>
+                    @endforeach
+                </div>
+            @endif
 
             <div class="w-full sm:w-64">
                 <input

@@ -261,21 +261,14 @@ class ModelWorkflowService
             }
 
             $trimmedNotes = trim((string) $notes);
-            $hasOpenCar = $order->carRequests()->where('estado', 'abierto')->exists();
-            if (! $hasOpenCar && mb_strlen($trimmedNotes) < 5) {
-                throw ValidationException::withMessages([
-                    'fabricationNotes' => 'Registra las notas técnicas de fabricación (mínimo 5 caracteres) antes de enviar a Calidad.',
-                ]);
-            }
-
             $attendedCar = $this->cars->markAttended($order, $carSolution, $user);
 
             $category = $attendedCar ? 'evidencia_car' : 'acreditacion_visual';
-            $this->attachments->store($photo, Order::class, $order->id, $category, $user, $notes);
+            $this->attachments->store($photo, Order::class, $order->id, $category, $user, $trimmedNotes !== '' ? $trimmedNotes : null);
 
             $fabNote = $attendedCar
                 ? "{$attendedCar->tipo} {$attendedCar->codigo} corregido: {$attendedCar->solucion_aplicada}"
-                : $trimmedNotes;
+                : ($trimmedNotes !== '' ? $trimmedNotes : 'Modelo fabricado y acreditado para validación de Ingeniería');
 
             $order->update([
                 'modelo_origen' => $origin,

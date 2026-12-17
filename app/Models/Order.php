@@ -199,13 +199,15 @@ class Order extends Model
     public function hasModelDrawing(): bool
     {
         if ($this->relationLoaded('attachments')) {
-            return $this->attachments->contains(static fn (Attachment $a): bool => $a->categoria === 'dibujo_modelo');
+            return $this->attachments->contains(
+                static fn (Attachment $a): bool => in_array($a->categoria, ['dibujo_modelo', 'dibujo_tecnico', 'plano'], true)
+            );
         }
 
         return Attachment::query()
             ->where('entidad_tipo', self::class)
             ->where('entidad_id', $this->id)
-            ->where('categoria', 'dibujo_modelo')
+            ->whereIn('categoria', ['dibujo_modelo', 'dibujo_tecnico', 'plano'])
             ->exists();
     }
 
@@ -213,14 +215,14 @@ class Order extends Model
     {
         if ($this->relationLoaded('attachments')) {
             return $this->attachments->contains(
-                static fn (Attachment $a): bool => in_array($a->categoria, ['dibujo_modelo', 'plano'], true)
+                static fn (Attachment $a): bool => in_array($a->categoria, ['dibujo_modelo', 'dibujo_tecnico', 'plano'], true)
             );
         }
 
         return Attachment::query()
             ->where('entidad_tipo', self::class)
             ->where('entidad_id', $this->id)
-            ->whereIn('categoria', ['dibujo_modelo', 'plano'])
+            ->whereIn('categoria', ['dibujo_modelo', 'dibujo_tecnico', 'plano'])
             ->exists();
     }
 

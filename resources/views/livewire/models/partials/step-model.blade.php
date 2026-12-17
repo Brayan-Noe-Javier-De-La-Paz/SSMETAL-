@@ -36,7 +36,7 @@
                 name="modelNotes"
                 label="Condiciones físicas del modelo (opcional)"
                 wire:model.blur="modelNotes"
-                placeholder="Ej. Completo, sin fisuras, incluye 2 cajas de corazones…"
+                placeholder="Describe el estado físico del modelo"
                 autocomplete="off"
             />
 
@@ -55,7 +55,7 @@
         @endif
     </div>
 @else
-    <div class="rounded-xl border {{ $openCar ? 'border-bad/45 bg-bad/10' : 'border-ember-500/35 bg-ember-500/10' }} p-4 space-y-4">
+    <div class="rounded-xl border {{ $openCar ? 'border-bad/45 bg-bad/10' : 'border-ember-500/35 bg-ember-500/10' }} p-3.5 space-y-3">
         <div class="flex items-start gap-3">
             <span class="h-10 w-10 rounded-xl border {{ $openCar ? 'border-bad/45 bg-bad/15 text-bad' : 'border-ember-500/40 bg-ember-500/15 text-ember-400' }} flex items-center justify-center shrink-0">
                 <x-ui.icon name="{{ $openCar ? 'state.car' : 'phase.model_fabrication' }}" size="md" />
@@ -90,22 +90,28 @@
         @if ($canFabricateModel)
             <div class="grid gap-3 sm:grid-cols-2">
                 <div class="min-w-0">
-                    <label class="{{ Presets::get('field.label') }}">{{ $openCar ? 'Responsable de la corrección' : 'Quién fabricó el modelo' }}</label>
-                    <select wire:model.live="fabricationOrigin" class="{{ Presets::cls('field.control') }}">
+                    <label class="{{ Presets::get('field.label') }}">
+                        {{ $openCar ? 'Responsable de la corrección' : 'Quién fabricó el modelo' }}
+                        <span class="text-ember-400" aria-hidden="true">*</span>
+                    </label>
+                    <select wire:model.live="fabricationOrigin" required class="{{ Presets::cls('field.control') }}">
+                        <option value="">Selecciona una…</option>
                         <option value="fabricacion_interna">{{ $openCar ? 'Reparación interna' : 'Fabricación interna' }}</option>
                         <option value="proveedor_externo">Proveedor externo</option>
                         @if ($order->flujo_entrada === 'con_modelo')
                             <option value="cliente">Modelo del cliente reparado</option>
                         @endif
                     </select>
+                    @error('modelo_origen')
+                        <p class="{{ Presets::get('field.error') }}" role="alert">{{ $message }}</p>
+                    @enderror
                 </div>
                 <x-ui.field
                     name="fabricationNotes"
-                    :label="$openCar ? 'Notas de la reparación (opcional)' : 'Notas de fabricación (mín. 5 caracteres)'"
+                    :label="$openCar ? 'Notas de la reparación (opcional)' : 'Notas de fabricación (opcional)'"
                     wire:model.live.debounce.250ms="fabricationNotes"
-                    placeholder="Ej. Modelo terminado con ángulos de salida verificados"
+                    placeholder="Agrega notas de fabricación del modelo"
                     autocomplete="off"
-                    :required="! $openCar"
                 />
             </div>
 
@@ -121,13 +127,14 @@
             @endif
 
             <x-ui.dropzone
-                name="fabricationPhotoFile"
-                :label="$openCar ? 'Evidencia fotográfica de la reparación' : 'Foto del modelo terminado'"
-                wire-model="fabricationPhotoFile"
-                :file="$fabricationPhotoFile"
+                name="fabricationPhotoFiles"
+                :label="$openCar ? 'Evidencia(s) fotográfica(s) de la reparación' : 'Foto(s) del modelo terminado'"
+                wire-model="fabricationPhotoFiles"
+                :file="$fabricationPhotoFiles"
                 accept=".jpg,.jpeg,.png,.webp,.pdf"
-                hint="Obligatorio: adjunta foto del modelo terminado o reparado (JPG, PNG, WEBP o PDF)."
-                clear-action="clearFabricationPhotoFile"
+                hint="Obligatorio: adjunta una o varias fotos del modelo terminado o reparado (JPG, PNG, WEBP o PDF)."
+                :multiple="true"
+                clear-action="$set('fabricationPhotoFiles', [])"
                 required
             />
 
@@ -144,10 +151,10 @@
             @enderror
 
             @php
-                $hasRequiredText = $openCar
-                    ? trim((string) $carSolution) !== ''
-                    : mb_strlen(trim((string) $fabricationNotes)) >= 5;
-                $canSendToQuality = $fabricationConfirmed && $fabricationPhotoFile && $hasRequiredText;
+                $hasOrigin = trim((string) $fabricationOrigin) !== '';
+                $hasRequiredText = ! $openCar || trim((string) $carSolution) !== '';
+                $hasFabPhotos = ! empty($fabricationPhotoFiles) || (bool) $fabricationPhotoFile;
+                $canSendToQuality = $hasOrigin && $fabricationConfirmed && $hasFabPhotos && $hasRequiredText;
             @endphp
 
             <div class="flex justify-end">

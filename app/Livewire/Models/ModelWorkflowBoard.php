@@ -59,7 +59,7 @@ class ModelWorkflowBoard extends Component
 
     public string $modelNotes = '';
 
-    public string $fabricationOrigin = 'fabricacion_interna';
+    public string $fabricationOrigin = '';
 
     public string $fabricationNotes = '';
 
@@ -258,7 +258,11 @@ class ModelWorkflowBoard extends Component
             return;
         }
 
-        $this->reset(['carSolution', 'fabricationNotes', 'fabricationPhotoFile', 'fabricationConfirmed']);
+        foreach ($files as $extraPhoto) {
+            $attachments->store($extraPhoto, Order::class, $orderId, 'acreditacion_visual', $user, $this->fabricationNotes ?: null);
+        }
+
+        $this->reset(['carSolution', 'fabricationNotes', 'fabricationPhotoFile', 'fabricationPhotoFiles', 'fabricationConfirmed']);
         $this->selectedOrderId = $orderId;
         $this->dispatch('order-360-updated');
         $this->dispatch('toast', type: 'success', message: 'Modelo enviado a Validación de Ingeniería.');
@@ -393,7 +397,7 @@ class ModelWorkflowBoard extends Component
             'fabricationNotes', 'carSolution', 'fabricationPhotoFile',
             'replaceAttachmentId', 'replaceFile', 'replaceNotes',
         ]);
-        $this->fabricationOrigin = 'fabricacion_interna';
+        $this->fabricationOrigin = '';
     }
 
     /** @param array<int, string> $allowed */

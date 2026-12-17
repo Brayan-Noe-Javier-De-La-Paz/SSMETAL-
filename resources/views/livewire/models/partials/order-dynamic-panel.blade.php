@@ -30,9 +30,9 @@
         ];
     @endphp
 
-    <x-ui.card wire:key="mwf-panel-{{ $order->id }}" variant="raised" class="space-y-5">
+    <x-ui.card wire:key="mwf-panel-{{ $order->id }}" variant="raised" class="flex-1 min-h-0 h-full overflow-y-auto flex flex-col gap-3.5 p-4! sm:p-5!">
         {{-- Cabecera de la orden seleccionada --}}
-        <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-white/10">
+        <div class="shrink-0 flex flex-wrap items-start justify-between gap-2 pb-2.5 border-b border-white/10">
             <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
                     <h2 class="text-h2 text-slate-50 num">{{ $order->codigo }}</h2>
