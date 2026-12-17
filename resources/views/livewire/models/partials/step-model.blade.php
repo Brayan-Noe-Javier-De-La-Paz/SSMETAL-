@@ -88,13 +88,25 @@
         @endif
 
         @if ($canFabricateModel)
+            @php
+                $hasFabPhotos = ! empty($fabricationPhotoFiles) || (bool) $fabricationPhotoFile;
+            @endphp
+            <div
+                class="space-y-3"
+                x-data="{
+                    origin: @js((string) $fabricationOrigin),
+                    carSolution: @js((string) $carSolution),
+                    confirmed: {{ $fabricationConfirmed ? 'true' : 'false' }},
+                    needsCar: {{ $openCar ? 'true' : 'false' }}
+                }"
+            >
             <div class="grid gap-3 sm:grid-cols-2">
                 <div class="min-w-0">
                     <label class="{{ Presets::get('field.label') }}">
                         {{ $openCar ? 'Responsable de la corrección' : 'Quién fabricó el modelo' }}
                         <span class="text-ember-400" aria-hidden="true">*</span>
                     </label>
-                    <select wire:model.live="fabricationOrigin" required class="{{ Presets::cls('field.control') }}">
+                    <select wire:model="fabricationOrigin" x-model="origin" required class="{{ Presets::cls('field.control') }}">
                         <option value="">Selecciona una…</option>
                         <option value="fabricacion_interna">{{ $openCar ? 'Reparación interna' : 'Fabricación interna' }}</option>
                         <option value="proveedor_externo">Proveedor externo</option>
@@ -109,7 +121,7 @@
                 <x-ui.field
                     name="fabricationNotes"
                     :label="$openCar ? 'Notas de la reparación (opcional)' : 'Notas de fabricación (opcional)'"
-                    wire:model.live.debounce.250ms="fabricationNotes"
+                    wire:model="fabricationNotes"
                     placeholder="Agrega notas de fabricación del modelo"
                     autocomplete="off"
                 />
@@ -119,7 +131,8 @@
                 <x-ui.field
                     name="carSolution"
                     label="Corrección aplicada para atender {{ $openCar->tipo }}"
-                    wire:model.live.debounce.200ms="carSolution"
+                    wire:model="carSolution"
+                    x-model="carSolution"
                     placeholder="Describe exactamente qué se corrigió en el modelo…"
                     autocomplete="off"
                     required
@@ -141,7 +154,8 @@
             <label class="flex items-start gap-2.5 rounded-xl border border-white/10 bg-ink-950/50 p-3 text-xs text-slate-200 cursor-pointer">
                 <input
                     type="checkbox"
-                    wire:model.live="fabricationConfirmed"
+                    wire:model="fabricationConfirmed"
+                    x-model="confirmed"
                     class="mt-0.5 rounded border-white/25 bg-ink-900 text-ember-500 focus:ring-ember-500/40"
                 />
                 <span>Confirmo que el modelo cumple con medidas, ángulos de salida y acabados para revisión de Calidad.</span>
@@ -150,13 +164,6 @@
                 <p class="text-xs text-bad">{{ $message }}</p>
             @enderror
 
-            @php
-                $hasOrigin = trim((string) $fabricationOrigin) !== '';
-                $hasRequiredText = ! $openCar || trim((string) $carSolution) !== '';
-                $hasFabPhotos = ! empty($fabricationPhotoFiles) || (bool) $fabricationPhotoFile;
-                $canSendToQuality = $hasOrigin && $fabricationConfirmed && $hasFabPhotos && $hasRequiredText;
-            @endphp
-
             <div class="flex justify-end">
                 <x-ui.btn
                     size="sm"
@@ -164,10 +171,11 @@
                     icon="action.check_off"
                     wire:click="sendFabricationToQuality({{ $order->id }})"
                     wire:loading.attr="disabled"
-                    :disabled="! $canSendToQuality"
+                    x-bind:disabled="origin.trim() === '' || !confirmed || {{ $hasFabPhotos ? 'false' : 'true' }} || (needsCar && carSolution.trim() === '')"
                 >
                     {{ $openCar ? 'Corregir y enviar a Ingeniería' : 'Terminar y enviar a Ingeniería' }}
                 </x-ui.btn>
+            </div>
             </div>
         @endif
     </div>

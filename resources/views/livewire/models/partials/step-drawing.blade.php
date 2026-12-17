@@ -104,7 +104,7 @@
                     name="surveyNotes"
                     label="Indicaciones para el levantamiento de Ingeniería"
                     type="textarea"
-                    wire:model.live.debounce.200ms="surveyNotes"
+                    wire:model="surveyNotes"
                     placeholder="Indica instrucciones para el levantamiento"
                     autocomplete="off"
                     required

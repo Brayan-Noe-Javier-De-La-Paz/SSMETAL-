@@ -190,15 +190,23 @@
 
                     @if ($canShowQualityForm)
                         @php
-                            $trimmedNotes = trim((string) ($notesByOrder[$order->id] ?? ''));
-                            $trimmedAction = trim((string) ($carActionByOrder[$order->id] ?? ''));
-                            $canRejectCar = mb_strlen($trimmedNotes) >= 5 && mb_strlen($trimmedAction) >= 5;
                             $selectedCarType = $carTypeByOrder[$order->id] ?? 'CAR';
                             $orderChecks = $modelChecksByOrder[$order->id] ?? [];
-                            $allChecksConfirmed = collect(array_keys(QualityGateService::REQUIRED_MODEL_CHECKS))
-                                ->every(static fn (string $key): bool => ! empty($orderChecks[$key]));
+                            $initialQualityChecks = [];
+                            foreach (array_keys(QualityGateService::REQUIRED_MODEL_CHECKS) as $ck) {
+                                $initialQualityChecks[$ck] = ! empty($orderChecks[$ck]);
+                            }
                         @endphp
-                        <div class="space-y-3 pt-2 border-t border-white/10" x-data="{ mode: 'approve' }">
+                        <div
+                            class="space-y-3 pt-2 border-t border-white/10"
+                            x-data="{
+                                mode: 'approve',
+                                checks: @js($initialQualityChecks),
+                                notes: @js((string) ($notesByOrder[$order->id] ?? '')),
+                                action: @js((string) ($carActionByOrder[$order->id] ?? '')),
+                                blocked: {{ $doubleReleaseBlocked ? 'true' : 'false' }}
+                            }"
+                        >
                             {{-- Selector exclusivo: Aprobar vs Rechazar --}}
                             <div class="grid grid-cols-2 gap-2">
                                 <button
@@ -229,7 +237,8 @@
                                         <label wire:key="g1-chk-{{ $order->id }}-{{ $checkKey }}" class="flex items-start gap-2 text-xs text-slate-200 cursor-pointer">
                                             <input
                                                 type="checkbox"
-                                                wire:model.live="modelChecksByOrder.{{ $order->id }}.{{ $checkKey }}"
+                                                wire:model="modelChecksByOrder.{{ $order->id }}.{{ $checkKey }}"
+                                                x-model="checks['{{ $checkKey }}']"
                                                 class="mt-0.5 rounded border-white/25 bg-ink-900 text-ember-500 focus:ring-ember-500/40"
                                             />
                                             <span>{{ $checkLabel }}</span>
@@ -241,7 +250,14 @@
                                 </div>
 
                                 <div class="flex justify-end">
-                                    <x-ui.btn size="sm" variant="primary" icon="state.approved" wire:click="releaseModel({{ $order->id }}, true)" :disabled="! $allChecksConfirmed || $doubleReleaseBlocked">
+                                    <x-ui.btn
+                                        size="sm"
+                                        variant="primary"
+                                        icon="state.approved"
+                                        wire:click="releaseModel({{ $order->id }}, true)"
+                                        wire:loading.attr="disabled"
+                                        x-bind:disabled="blocked || !Object.values(checks).every(Boolean)"
+                                    >
                                         {{ $order->isModelOnlyRoute() ? 'Liberar y finalizar pedido' : 'Liberar y enviar a Ingeniería' }}
                                     </x-ui.btn>
                                 </div>
@@ -258,12 +274,12 @@
                                     @if ($selectedCarType === 'SCAR')
                                         <input
                                             type="text"
-                                            wire:model.live.debounce.200ms="carSupplierByOrder.{{ $order->id }}"
+                                            wire:model="carSupplierByOrder.{{ $order->id }}"
                                             placeholder="Nombre del proveedor externo…"
                                             class="{{ Presets::cls('field.control') }} text-sm"
                                         />
                                     @else
-                                        <select wire:model.live="carOriginByOrder.{{ $order->id }}" class="{{ Presets::cls('field.control') }} text-xs">
+                                        <select wire:model="carOriginByOrder.{{ $order->id }}" class="{{ Presets::cls('field.control') }} text-xs">
                                             @foreach (CarService::CAR_ORIGIN_CATEGORIES as $originKey)
                                                 <option wire:key="g1-origin-{{ $order->id }}-{{ $originKey }}" value="{{ $originKey }}">
                                                     {{ Labels::get('car_origin_category', $originKey) }}
@@ -274,7 +290,8 @@
                                 </div>
                                 <input
                                     type="text"
-                                    wire:model.live.debounce.250ms="notesByOrder.{{ $order->id }}"
+                                    wire:model="notesByOrder.{{ $order->id }}"
+                                    x-model="notes"
                                     placeholder="Motivo técnico del rechazo (mín. 5 caracteres)…"
                                     class="{{ Presets::cls('field.control') }} text-sm"
                                 />
@@ -283,7 +300,8 @@
                                 @enderror
                                 <input
                                     type="text"
-                                    wire:model.live.debounce.250ms="carActionByOrder.{{ $order->id }}"
+                                    wire:model="carActionByOrder.{{ $order->id }}"
+                                    x-model="action"
                                     placeholder="Acción correctiva requerida (mín. 5 caracteres)…"
                                     class="{{ Presets::cls('field.control') }} text-sm"
                                 />
@@ -291,7 +309,14 @@
                                     <p class="text-xs text-bad">{{ $message }}</p>
                                 @enderror
                                 <div class="flex justify-end">
-                                    <x-ui.btn size="sm" variant="danger" icon="state.car" wire:click="releaseModel({{ $order->id }}, false)" :disabled="! $canRejectCar">
+                                    <x-ui.btn
+                                        size="sm"
+                                        variant="danger"
+                                        icon="state.car"
+                                        wire:click="releaseModel({{ $order->id }}, false)"
+                                        wire:loading.attr="disabled"
+                                        x-bind:disabled="notes.trim().length < 5 || action.trim().length < 5"
+                                    >
                                         Rechazar y devolver a Modelos
                                     </x-ui.btn>
                                 </div>

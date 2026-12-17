@@ -84,7 +84,7 @@
     <div class="rounded-xl border border-white/10 bg-white/3 p-3 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-label">Documentos y planos ({{ $attachments->count() }})</span>
-            @if ($canValidate)
+            @if ($canValidate && ($missingRequiredDrawing || $isUploadingHere))
                 <x-ui.btn size="sm" variant="secondary" icon="action.upload_file" wire:click="selectForUpload({{ $order->id }}, '{{ $isModelOnly ? 'dibujo_modelo' : 'plano' }}')" class="min-h-9 px-3 text-xs">
                     {{ $isUploadingHere ? 'Cerrar carga' : ($isModelOnly ? 'Adjuntar dibujo de modelo' : 'Adjuntar plano / dibujo') }}
                 </x-ui.btn>
@@ -224,14 +224,24 @@
         @endif
 
         @if (! $effectiveMissingDrawing)
-        <div class="space-y-2.5 pt-2 border-t border-white/10">
+        @php
+            $initialEngChecks = [];
+            foreach (array_keys(QualityGateService::REQUIRED_ENGINEERING_CHECKS) as $ck) {
+                $initialEngChecks[$ck] = ! empty($orderChecks[$ck]);
+            }
+        @endphp
+        <div
+            class="space-y-2.5 pt-2 border-t border-white/10"
+            x-data="{ checks: @js($initialEngChecks) }"
+        >
             <div class="rounded-xl border border-white/10 bg-ink-950/50 p-2.5 space-y-1.5">
                 <div class="text-label text-slate-300">1ª Validación técnica obligatoria de Ingeniería</div>
                 @foreach (QualityGateService::REQUIRED_ENGINEERING_CHECKS as $checkKey => $checkLabel)
                     <label wire:key="eng-chk-{{ $order->id }}-{{ $checkKey }}" class="flex items-start gap-2 text-xs text-slate-200 cursor-pointer">
                         <input
                             type="checkbox"
-                            wire:model.live="checksByOrder.{{ $order->id }}.{{ $checkKey }}"
+                            wire:model="checksByOrder.{{ $order->id }}.{{ $checkKey }}"
+                            x-model="checks['{{ $checkKey }}']"
                             class="mt-0.5 rounded border-white/25 bg-ink-900 text-ember-500 focus:ring-ember-500/40"
                         />
                         <span>{{ $checkLabel }}</span>
@@ -241,8 +251,8 @@
 
             <input
                 type="text"
-                wire:model.blur="notesByOrder.{{ $order->id }}"
-                placeholder="Observaciones técnicas de Ingeniería para Calidad (contracción, sobrematerial, cajas)…"
+                wire:model="notesByOrder.{{ $order->id }}"
+                placeholder="Agrega observaciones técnicas de Ingeniería para Calidad…"
                 class="{{ Presets::cls('field.control') }} text-sm"
             />
 
@@ -252,7 +262,8 @@
                     variant="primary"
                     icon="state.approved"
                     wire:click="validateAndSendToQuality({{ $order->id }})"
-                    :disabled="! $allChecksConfirmed || $effectiveMissingDrawing"
+                    wire:loading.attr="disabled"
+                    x-bind:disabled="!Object.values(checks).every(Boolean)"
                 >
                     Aprobar y enviar a Calidad
                 </x-ui.btn>

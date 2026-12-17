@@ -9,7 +9,7 @@
     ];
 @endphp
 
-<div class="min-w-0 w-full lg:h-full flex flex-col">
+<div wire:poll.visible.15s class="min-w-0 w-full lg:h-full flex flex-col">
     <x-ui.page class="max-w-none w-full py-0! pb-0! flex flex-col gap-3 lg:h-full lg:overflow-hidden">
         <x-ui.page-header
             title="Validación de Ingeniería"

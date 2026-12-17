@@ -96,7 +96,7 @@
                             </div>
 
                             @if ($openCar)
-                                <input type="text" wire:model.live.debounce.250ms="carSolutionByOrder.{{ $order->id }}"
+                                <input type="text" wire:model="carSolutionByOrder.{{ $order->id }}"
                                     placeholder="Acción correctiva aplicada para cerrar CAR (obligatorio)…"
                                     class="{{ Presets::cls('field.control') }} text-sm" />
                             @endif

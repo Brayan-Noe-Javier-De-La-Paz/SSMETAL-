@@ -23,11 +23,11 @@
 
             <div class="flex flex-wrap gap-5">
                 <label class="inline-flex items-center gap-2 text-sm text-slate-200 cursor-pointer min-h-11">
-                    <input type="checkbox" wire:model.live="porosidad" class="h-4 w-4 rounded border-white/20 bg-ink-900">
+                    <input type="checkbox" wire:model="porosidad" class="h-4 w-4 rounded border-white/20 bg-ink-900">
                     <span>Presenta porosidad</span>
                 </label>
                 <label class="inline-flex items-center gap-2 text-sm text-slate-200 cursor-pointer min-h-11">
-                    <input type="checkbox" wire:model.live="releaseFinalOrder" class="h-4 w-4 rounded border-white/20 bg-ink-900">
+                    <input type="checkbox" wire:model="releaseFinalOrder" class="h-4 w-4 rounded border-white/20 bg-ink-900">
                     <span>Liberar etapa 12 del pedido si resulta aprobado</span>
                 </label>
             </div>

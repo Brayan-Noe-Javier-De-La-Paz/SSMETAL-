@@ -6,7 +6,7 @@
     $isModelTab = $backlogType === 'modelo';
 @endphp
 
-<div class="space-y-5 min-w-0 w-full">
+<div wire:poll.visible.15s class="space-y-5 min-w-0 w-full">
     <x-ui.page>
         <x-ui.page-header
             title="Backlog de pedidos"

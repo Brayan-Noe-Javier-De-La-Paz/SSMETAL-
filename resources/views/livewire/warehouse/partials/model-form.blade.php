@@ -22,8 +22,8 @@
     @endif
 
     <div class="grid gap-3 sm:grid-cols-2">
-        <x-ui.field name="codigo_interno" label="Código interno" wire:model.live.debounce.250ms="codigo_interno" placeholder="Ingresa el código interno del modelo" required />
-        <x-ui.field name="nombre" label="Nombre del modelo" wire:model.live.debounce.250ms="nombre" placeholder="Ingresa el nombre del modelo" required />
+        <x-ui.field name="codigo_interno" label="Código interno" wire:model="codigo_interno" placeholder="Ingresa el código interno del modelo" required />
+        <x-ui.field name="nombre" label="Nombre del modelo" wire:model="nombre" placeholder="Ingresa el nombre del modelo" required />
         <x-ui.searchable-select
             name="cliente_id"
             label="Cliente (opcional)"
