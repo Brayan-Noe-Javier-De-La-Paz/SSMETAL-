@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Attachment;
 use App\Models\AuditLog;
 use App\Models\CastingLevel;
 use App\Models\Client;
@@ -133,10 +134,29 @@ class CatalogController extends Controller
             $orderedQuery->with(['company:id,codigo,nombre', 'client:id,nombre']);
         }
 
+        $records = $orderedQuery->paginate(30)->withQueryString();
+        $materialPdfById = $catalog === 'materiales'
+            ? Attachment::query()
+                ->where('entidad_tipo', Material::class)
+                ->where('categoria', 'especificacion')
+                ->whereIn('entidad_id', $records->getCollection()->pluck('id')->all())
+                ->orderByDesc('id')
+                ->get()
+                ->unique('entidad_id')
+                ->keyBy('entidad_id')
+            : collect();
+        $editingMaterialPdf = ($catalog === 'materiales' && $editing instanceof Material && $editing->exists)
+            ? Attachment::query()
+                ->where('entidad_tipo', Material::class)
+                ->where('entidad_id', $editing->id)
+                ->where('categoria', 'especificacion')
+                ->latest('id')
+                ->first()
+            : null;
+
         return view(
             'catalogs.index',
-            compact('catalog', 'title', 'fields', 'editing', 'q') + [
-                'records' => $orderedQuery->paginate(30)->withQueryString(),
+            compact('catalog', 'title', 'fields', 'editing', 'q', 'records', 'materialPdfById', 'editingMaterialPdf') + [
                 'empresas' => $catalog === 'purchases' ? Company::query()->orderBy('codigo')->get(['id', 'codigo', 'nombre']) : collect(),
                 'clientes' => $catalog === 'purchases' ? Client::query()->orderBy('nombre')->get(['id', 'nombre']) : collect(),
                 'materiales' => $catalog === 'productos' ? Material::query()->orderBy('nombre')->get(['id', 'nombre']) : collect(),
@@ -176,14 +196,79 @@ class CatalogController extends Controller
             : null;
         unset($data['constancia_fiscal']);
 
+        $materialSpecPdf = $catalog === 'materiales' && $r->hasFile('ficha_tecnica_pdf')
+            ? $r->file('ficha_tecnica_pdf')
+            : null;
+        unset($data['ficha_tecnica_pdf']);
+
         $data = $this->transformCatalogData($r, $catalog, $record, $data, $fiscalCertificateFile !== null, $id);
-        $this->persistCatalogSave($r, $catalog, $record, $data, $fiscalCertificateFile);
+        $this->persistCatalogSave($r, $catalog, $record, $data, $fiscalCertificateFile, $materialSpecPdf);
 
         if ($catalog === 'clientes') {
             FiscalAlerts::forget();
         }
 
         return redirect()->route('catalogs.index', $catalog)->with('success', 'Registro guardado.');
+    }
+
+    public function uploadMaterialPdf(Request $r, Material $material): RedirectResponse
+    {
+        abort_unless($r->user()->canManage(), 403);
+
+        $r->validate([
+            'ficha_tecnica_pdf' => ['required', 'file', 'mimes:pdf', 'max:20480'],
+        ], [
+            'ficha_tecnica_pdf.required' => 'Selecciona un archivo PDF para la ficha técnica.',
+            'ficha_tecnica_pdf.mimes' => 'La ficha técnica debe estar en formato PDF.',
+            'ficha_tecnica_pdf.max' => 'El archivo PDF no puede superar 20 MB.',
+        ]);
+
+        $file = $r->file('ficha_tecnica_pdf');
+        $existingPdf = Attachment::query()
+            ->where('entidad_tipo', Material::class)
+            ->where('entidad_id', $material->id)
+            ->where('categoria', 'especificacion')
+            ->latest('id')
+            ->first();
+
+        if ($existingPdf) {
+            app(AttachmentService::class)->replace(
+                $existingPdf,
+                $file,
+                $r->user(),
+                'Ficha técnica del material',
+                ['especificacion'],
+            );
+        } else {
+            app(AttachmentService::class)->store(
+                $file,
+                Material::class,
+                $material->id,
+                'especificacion',
+                $r->user(),
+                'Ficha técnica del material',
+            );
+        }
+
+        return back()->with('success', "Ficha técnica PDF guardada para {$material->nombre}.");
+    }
+
+    public function deleteMaterialPdf(Request $r, Material $material): RedirectResponse
+    {
+        abort_unless($r->user()->canManage(), 403);
+
+        $existingPdf = Attachment::query()
+            ->where('entidad_tipo', Material::class)
+            ->where('entidad_id', $material->id)
+            ->where('categoria', 'especificacion')
+            ->latest('id')
+            ->first();
+
+        if ($existingPdf) {
+            app(AttachmentService::class)->delete($existingPdf, $r->user());
+        }
+
+        return back()->with('success', "Ficha técnica PDF eliminada de {$material->nombre}.");
     }
 
     private function normalizeCatalogInput(Request $r, string $catalog): void
@@ -228,6 +313,7 @@ class CatalogController extends Controller
                 'familia_carga' => ['nullable', 'string', 'max:60'],
                 'nuevo_grupo_carga' => ['nullable', 'string', 'max:60'],
                 'descripcion' => 'nullable|string|max:3000',
+                'ficha_tecnica_pdf' => ['nullable', 'file', 'mimes:pdf', 'max:20480'],
             ],
             'productos' => $this->productCatalogRules($id),
             'hornos' => [
@@ -363,9 +449,15 @@ class CatalogController extends Controller
     }
 
     /** @param array<string, mixed> $data */
-    private function persistCatalogSave(Request $r, string $catalog, Model $record, array $data, ?UploadedFile $fiscalCertificateFile): void
-    {
-        DB::transaction(function () use ($record, $data, $catalog, $r, $fiscalCertificateFile): void {
+    private function persistCatalogSave(
+        Request $r,
+        string $catalog,
+        Model $record,
+        array $data,
+        ?UploadedFile $fiscalCertificateFile,
+        ?UploadedFile $materialSpecPdf = null,
+    ): void {
+        DB::transaction(function () use ($record, $data, $catalog, $r, $fiscalCertificateFile, $materialSpecPdf): void {
             if ($catalog === 'levels' && ! empty($data['es_predeterminado'])) {
                 CastingLevel::query()
                     ->when($record->exists, fn (Builder $q) => $q->where('id', '!=', $record->getKey()))
@@ -392,6 +484,34 @@ class CatalogController extends Controller
                     $r->user(),
                     $note,
                 );
+            }
+
+            if ($catalog === 'materiales' && $materialSpecPdf !== null && $record instanceof Material) {
+                $existingPdf = Attachment::query()
+                    ->where('entidad_tipo', Material::class)
+                    ->where('entidad_id', $record->id)
+                    ->where('categoria', 'especificacion')
+                    ->latest('id')
+                    ->first();
+
+                if ($existingPdf) {
+                    app(AttachmentService::class)->replace(
+                        $existingPdf,
+                        $materialSpecPdf,
+                        $r->user(),
+                        'Ficha técnica del material',
+                        ['especificacion'],
+                    );
+                } else {
+                    app(AttachmentService::class)->store(
+                        $materialSpecPdf,
+                        Material::class,
+                        $record->id,
+                        'especificacion',
+                        $r->user(),
+                        'Ficha técnica del material',
+                    );
+                }
             }
 
             AuditLog::create([

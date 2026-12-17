@@ -5,6 +5,7 @@ namespace App\Services\Engineering;
 use App\Models\Attachment;
 use App\Models\AuditLog;
 use App\Models\Client;
+use App\Models\Material;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\WarehouseModel;
@@ -67,7 +68,7 @@ class AttachmentService
         Validator::make(
             ['entidad_tipo' => $entityType, 'categoria' => $category, 'notas' => $notes],
             [
-                'entidad_tipo' => ['required', Rule::in([Order::class, WarehouseModel::class, Client::class])],
+                'entidad_tipo' => ['required', Rule::in([Order::class, WarehouseModel::class, Client::class, Material::class])],
                 'categoria' => ['required', Rule::in(array_keys(Labels::options('attachment_category')))],
                 'notas' => ['nullable', 'string', 'max:500'],
             ],
@@ -334,6 +335,7 @@ class AttachmentService
 
         return match ($entityType) {
             Client::class => $this->buildClientDirectory($entityId, $safeCategory),
+            Material::class => "materiales/{$entityId}/{$safeCategory}",
             Order::class => $this->buildOrderDirectory($entityId, $safeCategory),
             WarehouseModel::class => $this->buildModelDirectory($entityId, $safeCategory),
             default => "otros/{$entityId}/{$safeCategory}",

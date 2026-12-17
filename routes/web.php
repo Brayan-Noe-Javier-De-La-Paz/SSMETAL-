@@ -76,6 +76,12 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/catalogos/materiales/especificaciones/{specification}/autorizar', [MaterialSpecController::class, 'authorizeSpec'])
         ->whereNumber('specification')
         ->name('catalogs.materials.authorize-spec');
+    Route::post('/catalogos/materiales/{material}/ficha-pdf', [CatalogController::class, 'uploadMaterialPdf'])
+        ->whereNumber('material')
+        ->name('catalogs.materials.pdf.upload');
+    Route::delete('/catalogos/materiales/{material}/ficha-pdf', [CatalogController::class, 'deleteMaterialPdf'])
+        ->whereNumber('material')
+        ->name('catalogs.materials.pdf.delete');
     Route::get('/catalogos/{catalog}/plantilla', [CatalogImportController::class, 'template'])
         ->name('catalogs.template');
     Route::post('/catalogos/{catalog}/importar', [CatalogImportController::class, 'import'])

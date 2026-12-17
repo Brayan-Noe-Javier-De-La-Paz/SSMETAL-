@@ -3,13 +3,6 @@
 @section('title', 'Catálogos · ' . $title . ' · SSMF · SFS')
 
 @section('content')
-    <x-ui.page-header
-        eyebrow="Administración"
-        :title="'Catálogos · ' . $title"
-        subtitle="Clientes, materiales, productos, hornos, órdenes de compra y niveles de fundición."
-        icon="view.catalogs"
-    />
-
     @php
         use App\Support\Format;
         use App\Support\Ui\Presets;
@@ -25,38 +18,55 @@
         ];
     @endphp
 
-    <nav aria-label="Catálogos disponibles" class="flex flex-wrap gap-2">
-        @foreach ($tabs as $key => $tabLabel)
-            <a
-                href="{{ route('catalogs.index', $key) }}"
-                @class([
-                    Presets::get('chip.base'),
-                    Presets::get($catalog === $key ? 'chip.active' : 'chip.inactive'),
-                ])
-            >
-                <span>{{ $tabLabel }}</span>
-                <span class="{{ Presets::get('chip.count') }}">{{ Format::number($counts[$key] ?? 0, 0) }}</span>
-            </a>
-        @endforeach
-    </nav>
+    <div class="min-w-0 w-full flex-1 min-h-0 flex flex-col gap-3 lg:overflow-hidden">
+        <x-ui.page-header
+            eyebrow="Administración"
+            :title="'Catálogos · ' . $title"
+            subtitle="Clientes, materiales, productos, hornos, órdenes de compra y niveles de fundición."
+            icon="view.catalogs"
+        >
+            <div class="flex flex-wrap items-center gap-2">
+                <nav aria-label="Catálogos disponibles" class="flex flex-wrap gap-1.5">
+                    @foreach ($tabs as $key => $tabLabel)
+                        <a
+                            href="{{ route('catalogs.index', $key) }}"
+                            @class([
+                                Presets::get('chip.base'),
+                                Presets::get($catalog === $key ? 'chip.active' : 'chip.inactive'),
+                            ])
+                        >
+                            <span>{{ $tabLabel }}</span>
+                            <span class="{{ Presets::get('chip.count') }}">{{ Format::number($counts[$key] ?? 0, 0) }}</span>
+                        </a>
+                    @endforeach
+                </nav>
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
-        @if (in_array($catalog, ['clientes', 'materiales', 'productos'], true))
-            <div class="lg:col-span-12 min-w-0 space-y-4">
-                @include('catalogs.partials.excel-import-bar')
-                @if ($catalog === 'materiales')
-                    @include('catalogs.partials.material-spec-bar')
+                @if (in_array($catalog, ['clientes', 'materiales', 'productos'], true))
+                    <button
+                        type="button"
+                        x-data
+                        @click="$dispatch('open-excel-import')"
+                        class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-ember-400/35 bg-ember-500/15 px-3 text-xs font-semibold text-ember-200 transition hover:bg-ember-500/25 shrink-0"
+                    >
+                        <x-ui.icon name="action.download_excel" size="sm" />
+                        <span>Carga Excel</span>
+                    </button>
                 @endif
             </div>
+        </x-ui.page-header>
+
+        @if (in_array($catalog, ['clientes', 'materiales', 'productos'], true))
+            @include('catalogs.partials.excel-import-bar')
         @endif
 
         @if ($catalog === 'clientes' && ($fiscalAlerts['total_count'] ?? 0) > 0)
-            <div class="lg:col-span-12 min-w-0">
+            <div class="shrink-0 min-w-0">
                 @include('catalogs.partials.client-fiscal-alerts-banner')
             </div>
         @endif
 
-        <div class="lg:col-span-5 min-w-0">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch min-w-0 flex-1 min-h-0">
+            <div class="lg:col-span-4 min-w-0 min-h-0 lg:overflow-y-auto pr-1">
             <x-ui.card
                 variant="raised"
                 :title="$editing->exists ? 'Editar registro' : 'Nuevo registro'"
@@ -66,6 +76,8 @@
                     @csrf
                     @if ($catalog === 'clientes')
                         @include('catalogs.partials.client-form')
+                    @elseif ($catalog === 'materiales')
+                        @include('catalogs.partials.material-form')
                     @elseif ($catalog === 'levels')
                         @include('catalogs.partials.level-form')
                     @else
@@ -186,23 +198,26 @@
             </x-ui.card>
         </div>
 
-        <div class="lg:col-span-7 min-w-0 space-y-4">
-            <x-ui.card variant="flat">
-                <form method="get" action="{{ route('catalogs.index', $catalog) }}" class="flex flex-wrap items-end gap-2.5">
-                    <div class="flex-1 min-w-52">
-                        <x-ui.field
+        <div class="lg:col-span-8 min-w-0 min-h-0 flex flex-col gap-2.5 lg:overflow-hidden">
+            <x-ui.card variant="flat" class="p-2.5! shrink-0">
+                <form method="get" action="{{ route('catalogs.index', $catalog) }}" class="flex flex-wrap items-center gap-2">
+                    <div class="flex-1 min-w-48">
+                        <label for="f-catalog-search" class="sr-only">Buscar en {{ strtolower($title) }}</label>
+                        <input
+                            id="f-catalog-search"
+                            type="text"
                             name="q"
-                            :label="'Buscar en ' . strtolower($title)"
-                            :value="$q"
-                            placeholder="Filtra por nombre, código o referencia…"
+                            value="{{ $q }}"
+                            placeholder="Buscar en {{ strtolower($title) }} por nombre, código o referencia…"
                             autocomplete="off"
-                        />
+                            class="{{ Presets::get('field.control') }} min-h-9! py-1.5! text-sm"
+                        >
                     </div>
-                    <x-ui.btn type="submit" variant="secondary" icon="action.search">
+                    <x-ui.btn type="submit" size="sm" variant="secondary" icon="action.search" class="min-h-9 shrink-0">
                         Buscar
                     </x-ui.btn>
                     @if ($q !== '')
-                        <x-ui.btn variant="ghost" icon="action.close" :href="route('catalogs.index', $catalog)">
+                        <x-ui.btn size="sm" variant="ghost" icon="action.close" :href="route('catalogs.index', $catalog)" class="min-h-9 shrink-0">
                             Limpiar
                         </x-ui.btn>
                     @endif
@@ -210,13 +225,14 @@
             </x-ui.card>
 
             @if ($records->isEmpty())
-                <x-ui.card variant="flat">
+                <x-ui.card variant="flat" class="flex-1">
                     <x-ui.empty
                         :title="$q !== '' ? 'Sin coincidencias en este catálogo' : 'Sin registros en este catálogo'"
                         :hint="$q !== '' ? 'Prueba con otro término o limpia el filtro.' : 'Usa el formulario lateral para dar de alta el primer registro.'"
                     />
                 </x-ui.card>
             @else
+                <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1">
                 <x-ui.table>
                     <table>
                         <thead>
@@ -323,22 +339,80 @@
                                     @endforeach
                                     <td class="whitespace-nowrap">
                                         <div class="flex items-center gap-1.5">
-                                            @if ($catalog === 'materiales' && ($record->activeSpecification || $record->specifications->isNotEmpty()))
-                                                <x-ui.btn
-                                                    variant="secondary"
-                                                    size="sm"
-                                                    icon="action.download_pdf"
-                                                    :href="route('exports.pdf.material-spec', $record)"
-                                                    target="_blank"
+                                            @if ($catalog === 'materiales')
+                                                @php($directPdf = $materialPdfById->get($record->id))
+                                                @if ($directPdf)
+                                                    <x-ui.btn
+                                                        variant="secondary"
+                                                        size="sm"
+                                                        icon="action.view"
+                                                        :href="route('attachments.preview', $directPdf)"
+                                                        target="_blank"
+                                                        class="min-h-8 px-2.5 text-xs"
+                                                    >
+                                                        Ver PDF
+                                                    </x-ui.btn>
+                                                @elseif ($record->activeSpecification || $record->specifications->isNotEmpty())
+                                                    <x-ui.btn
+                                                        variant="secondary"
+                                                        size="sm"
+                                                        icon="action.download_pdf"
+                                                        :href="route('exports.pdf.material-spec', $record)"
+                                                        target="_blank"
+                                                        class="min-h-8 px-2.5 text-xs"
+                                                    >
+                                                        PDF Ficha
+                                                    </x-ui.btn>
+                                                @endif
+
+                                                <form
+                                                    method="post"
+                                                    enctype="multipart/form-data"
+                                                    action="{{ route('catalogs.materials.pdf.upload', $record) }}"
+                                                    class="inline-flex"
                                                 >
-                                                    PDF Ficha
-                                                </x-ui.btn>
+                                                    @csrf
+                                                    <label
+                                                        class="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-ember-400/30 bg-ember-500/10 px-2.5 text-xs font-semibold text-ember-200 transition hover:bg-ember-500/20"
+                                                        title="{{ $directPdf ? 'Reemplazar ficha técnica PDF' : 'Subir ficha técnica PDF' }}"
+                                                    >
+                                                        <x-ui.icon name="action.upload_file" size="sm" />
+                                                        <span>{{ $directPdf ? 'Reemplazar' : 'Subir PDF' }}</span>
+                                                        <input
+                                                            type="file"
+                                                            name="ficha_tecnica_pdf"
+                                                            accept=".pdf,application/pdf"
+                                                            class="sr-only"
+                                                            onchange="if (this.files.length) this.form.submit();"
+                                                        >
+                                                    </label>
+                                                </form>
+
+                                                @if ($directPdf)
+                                                    <form
+                                                        method="post"
+                                                        action="{{ route('catalogs.materials.pdf.delete', $record) }}"
+                                                        class="inline-flex"
+                                                        onsubmit="return confirm('¿Eliminar la ficha técnica PDF de {{ addslashes($record->nombre) }}?');"
+                                                    >
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button
+                                                            type="submit"
+                                                            class="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/10 px-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/20"
+                                                            title="Eliminar ficha técnica PDF"
+                                                        >
+                                                            <x-ui.icon name="action.delete" size="sm" />
+                                                        </button>
+                                                    </form>
+                                                @endif
                                             @endif
                                             <x-ui.btn
                                                 variant="ghost"
                                                 size="sm"
                                                 icon="action.edit"
                                                 :href="route('catalogs.index', array_filter([$catalog, 'edit' => $record->id, 'q' => $q ?: null]))"
+                                                class="min-h-8 px-2.5 text-xs"
                                             >
                                                 Editar
                                             </x-ui.btn>
@@ -430,11 +504,13 @@
                         @endforeach
                     </x-slot:cards>
                 </x-ui.table>
+                </div>
 
-                <div class="glass-1 px-4 py-3">
+                <div class="shrink-0 glass-1 rounded-xl px-3 py-2">
                     {{ $records->links() }}
                 </div>
             @endif
         </div>
+    </div>
     </div>
 @endsection
