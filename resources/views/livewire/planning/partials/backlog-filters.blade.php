@@ -11,60 +11,69 @@
     ], fn (array $chip): bool => $chip['visible']));
 @endphp
 
-<x-ui.card variant="flat" class="space-y-4">
-    {{-- Chips rápidos de 1 clic --}}
-    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Vistas rápidas de backlog">
-        @foreach ($chips as $chip)
-            @php $isActive = $quickView === $chip['key']; @endphp
+<x-ui.card variant="flat" class="p-4! space-y-3" x-data="{ showAdvanced: {{ $advancedFilterCount > 0 ? 'true' : 'false' }} }">
+    {{-- Barra principal equilibrada: chips a la izquierda + búsqueda, empresa y toggle de filtros a la derecha --}}
+    <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Vistas rápidas de backlog">
+            @foreach ($chips as $chip)
+                @php $isActive = $quickView === $chip['key']; @endphp
+                <button
+                    type="button"
+                    wire:key="qv-{{ $chip['key'] ?: 'all' }}"
+                    wire:click="setQuickView('{{ $chip['key'] }}')"
+                    class="{{ Presets::get('chip.base') }} {{ $isActive ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
+                >
+                    <span>{{ $chip['label'] }}</span>
+                    <span class="{{ Presets::get('chip.count') }}">{{ $chip['count'] }}</span>
+                </button>
+            @endforeach
+        </div>
+
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 xl:flex-1 xl:justify-end">
+            <div class="w-full sm:flex-1 xl:max-w-xs">
+                <input
+                    type="search"
+                    wire:model.live.debounce.350ms="search"
+                    placeholder="Buscar folio, OCI, cliente o pieza…"
+                    aria-label="Buscar folio, producto, cliente u OC"
+                    class="{{ Presets::cls('field.control') }} py-2 text-xs"
+                />
+            </div>
+            <div class="w-full sm:w-44 shrink-0">
+                <select
+                    wire:model.live="companyId"
+                    aria-label="Filtrar por empresa"
+                    class="{{ Presets::cls('field.control') }} py-2 text-xs"
+                >
+                    <option value="">Todas las empresas</option>
+                    @foreach ($companies as $cId => $cName)
+                        <option wire:key="bl-comp-{{ $cId }}" value="{{ $cId }}">{{ $cName }}</option>
+                    @endforeach
+                </select>
+            </div>
             <button
                 type="button"
-                wire:key="qv-{{ $chip['key'] ?: 'all' }}"
-                wire:click="setQuickView('{{ $chip['key'] }}')"
-                class="{{ Presets::get('chip.base') }} {{ $isActive ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
+                x-on:click="showAdvanced = ! showAdvanced"
+                class="{{ Presets::get('chip.base') }} shrink-0"
+                :class="showAdvanced || {{ $advancedFilterCount > 0 ? 'true' : 'false' }} ? '{{ Presets::get('chip.active') }}' : '{{ Presets::get('chip.inactive') }}'"
             >
-                <span>{{ $chip['label'] }}</span>
-                <span class="{{ Presets::get('chip.count') }}">{{ $chip['count'] }}</span>
+                <x-ui.icon name="action.filter" size="sm" />
+                <span>Filtros</span>
+                @if ($advancedFilterCount > 0)
+                    <span class="{{ Presets::get('chip.count') }}">{{ $advancedFilterCount }}</span>
+                @endif
             </button>
-        @endforeach
-    </div>
-
-    {{-- Buscador principal + empresa + toggle de filtros avanzados --}}
-    <div class="grid gap-3 md:grid-cols-12 items-end">
-        <div class="md:col-span-6">
-            <x-ui.field
-                name="search"
-                label="Buscar folio, producto, cliente u OC"
-                wire:model.live.debounce.350ms="search"
-                placeholder="Ej. SSMF-PF, OCI, cliente o pieza…"
-            />
-        </div>
-        <div class="md:col-span-3">
-            <x-ui.field
-                name="companyId"
-                label="Empresa"
-                :options="$companies"
-                wire:model.live="companyId"
-            />
-        </div>
-        <div class="md:col-span-3 flex flex-wrap items-center gap-2 md:justify-end">
             @if ($hasFilters)
-                <x-ui.btn size="sm" variant="ghost" icon="action.filter_clear" wire:click="clearFilters">
-                    Limpiar filtros
+                <x-ui.btn size="sm" variant="ghost" icon="action.filter_clear" wire:click="clearFilters" class="min-h-9 px-2.5 text-xs shrink-0">
+                    Limpiar
                 </x-ui.btn>
             @endif
         </div>
     </div>
 
-    <details @if ($advancedFilterCount > 0) open @endif class="pt-1 border-t border-white/10">
-        <summary class="text-meta font-semibold text-ember-400 cursor-pointer select-none inline-flex items-center gap-1.5 pt-2">
-            <x-ui.icon name="action.filter" size="sm" />
-            <span>Más filtros (flujo, material, proceso, fechas)</span>
-            @if ($advancedFilterCount > 0)
-                <x-ui.badge variant="ember">{{ $advancedFilterCount }}</x-ui.badge>
-            @endif
-        </summary>
-
-        <div class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] mt-3 items-end">
+    {{-- Filtros avanzados desplegables --}}
+    <div x-show="showAdvanced" x-cloak x-transition class="pt-3 border-t border-white/10">
+        <div class="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] items-end">
             <x-ui.field name="entryFlow" label="Flujo de entrada" :options="$entryFlows" wire:model.live="entryFlow" />
             <x-ui.field name="materialId" label="Material" :options="$materials" wire:model.live="materialId" />
             <x-ui.field name="statusId" label="Proceso" :options="$statuses" wire:model.live="statusId" />
@@ -79,5 +88,5 @@
             <x-ui.field name="from" label="Desde" type="date" wire:model.live="from" />
             <x-ui.field name="to" label="Hasta" type="date" wire:model.live="to" />
         </div>
-    </details>
+    </div>
 </x-ui.card>

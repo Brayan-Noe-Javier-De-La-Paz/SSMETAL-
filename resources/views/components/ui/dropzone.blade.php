@@ -89,13 +89,13 @@
         <div class="rounded-xl border border-ember-500/40 bg-white/5 p-3 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <span class="text-xs font-semibold text-ember-300">{{ count($fileList) }} {{ count($fileList) === 1 ? 'archivo seleccionado' : 'archivos seleccionados' }}</span>
-                <div class="flex flex-wrap items-center gap-2 shrink-0">
-                    <x-ui.btn size="sm" variant="ghost" x-on:click="uploadError = false; $refs.fileInput.value = ''; $refs.fileInput.click()">
-                        Cambiar selección
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <x-ui.btn size="sm" variant="ghost" icon="action.upload_file" x-on:click="uploadError = false; $refs.fileInput.value = ''; $refs.fileInput.click()" class="min-h-8 px-2.5 text-xs">
+                        Reemplazar
                     </x-ui.btn>
                     @if ($clearAction)
-                        <x-ui.btn size="sm" variant="danger" wire:click="{{ $clearAction }}">
-                            Limpiar
+                        <x-ui.btn size="sm" variant="danger" icon="action.delete" wire:click="{{ $clearAction }}" class="min-h-8 px-2.5 text-xs">
+                            Eliminar
                         </x-ui.btn>
                     @endif
                 </div>
@@ -104,13 +104,31 @@
                 @foreach ($fileList as $idx => $itemFile)
                     @php
                         $itemExt = strtolower((string) (pathinfo($itemFile->getClientOriginalName(), PATHINFO_EXTENSION) ?: $itemFile->getClientOriginalExtension()));
+                        $itemCanPreview = in_array($itemExt, ['pdf', 'jpg', 'jpeg', 'png', 'webp'], true);
+                        $itemViewUrl = null;
+                        if ($itemCanPreview && $itemFile instanceof TemporaryUploadedFile) {
+                            try {
+                                $itemViewUrl = URL::temporarySignedRoute(
+                                    'attachments.preview-temp',
+                                    now()->addMinutes(30),
+                                    ['filename' => $itemFile->getFilename()],
+                                );
+                            } catch (\Throwable) {
+                                $itemViewUrl = null;
+                            }
+                        }
                     @endphp
-                    <div wire:key="{{ $id }}-f-{{ $idx }}" class="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-ink-950/50 px-2.5 py-1.5 text-xs">
-                        <div class="flex items-center gap-2 min-w-0">
+                    <div wire:key="{{ $id }}-f-{{ $idx }}" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-ink-950/50 px-2.5 py-1.5 text-xs">
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
                             <x-ui.badge variant="info">{{ strtoupper($itemExt ?: 'DOC') }}</x-ui.badge>
-                            <span class="text-slate-100 truncate">{{ $itemFile->getClientOriginalName() }}</span>
+                            <span class="text-slate-100 truncate" title="{{ $itemFile->getClientOriginalName() }}">{{ $itemFile->getClientOriginalName() }}</span>
+                            <span class="text-meta num shrink-0">{{ number_format(((int) ($itemFile->getSize() ?? 0)) / 1024, 0) }} KB</span>
                         </div>
-                        <span class="text-meta num shrink-0">{{ number_format(((int) ($itemFile->getSize() ?? 0)) / 1024, 0) }} KB</span>
+                        @if ($itemViewUrl)
+                            <x-ui.btn size="sm" variant="secondary" icon="action.view" :href="$itemViewUrl" target="_blank" class="min-h-7 px-2.5 text-xs shrink-0">
+                                Ver
+                            </x-ui.btn>
+                        @endif
                     </div>
                 @endforeach
             </div>

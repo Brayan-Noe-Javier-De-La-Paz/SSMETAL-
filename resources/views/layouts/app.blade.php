@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" class="bg-ink-950" @if (auth()->user()?->modo_piso) data-density="floor" @endif>
+<html lang="es" class="bg-ink-950 lg:h-dvh lg:overflow-hidden" @if (auth()->user()?->modo_piso) data-density="floor" @endif>
 
 <head>
     <meta charset="utf-8">
@@ -20,18 +20,18 @@
             localStorage.setItem('ssmf_sidebar_collapsed', this.collapsed ? '1' : '0');
         }
     }"
-    class="bg-transparent text-slate-100 font-sans m-0 min-h-dvh w-full max-w-full overflow-x-clip flex flex-row"
+    class="bg-transparent text-slate-100 font-sans m-0 min-h-dvh lg:h-dvh lg:overflow-hidden w-full max-w-full overflow-x-clip flex flex-row"
 >
     @auth
         <x-nav.sidebar />
     @endauth
 
-    <div class="flex-1 min-w-0 w-full flex flex-col min-h-dvh">
+    <div class="flex-1 min-w-0 w-full flex flex-col min-h-dvh lg:h-dvh lg:overflow-hidden">
         @auth
             <x-nav.topbar />
         @endauth
 
-        <main class="@container/page flex-1 min-w-0 w-full px-4 py-6 pb-24 sm:px-6 lg:px-8 space-y-6 lg:space-y-7">
+        <main class="@container/page flex-1 min-h-0 min-w-0 w-full lg:overflow-y-auto px-4 py-4 sm:px-6 lg:px-8 flex flex-col gap-4">
             @if (session('success'))
                 <div class="glass-1 border-ok/35 px-4 py-3 text-sm text-ok flex items-center gap-2.5" role="status">
                     <x-ui.icon name="state.success" size="md" />
@@ -56,7 +56,7 @@
             @yield('content')
         </main>
 
-        <footer class="px-4 sm:px-6 py-4 border-t border-white/10 text-meta flex flex-wrap items-center justify-between gap-2 no-print">
+        <footer class="shrink-0 px-4 sm:px-6 py-2.5 border-t border-white/10 text-meta flex flex-wrap items-center justify-between gap-2 no-print">
             <span>Steel Fused Solutions and SS Metal Foundry · {{ now()->year }}</span>
             <span>Registro manual de producción · <time class="num">{{ now()->format('d/m/Y H:i') }}</time></span>
         </footer>

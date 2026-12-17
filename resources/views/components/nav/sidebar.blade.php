@@ -228,15 +228,6 @@
                     'count' => 0,
                     'visible' => Modules::enabled('admin') && ($user?->canManageUsers() ?? false),
                 ],
-                [
-                    'label' => 'Sistema UI',
-                    'route' => 'ui.showcase',
-                    'href' => \Illuminate\Support\Facades\Route::has('ui.showcase') ? route('ui.showcase') : '#',
-                    'active' => request()->routeIs('ui.showcase'),
-                    'icon' => 'action.density',
-                    'count' => 0,
-                    'visible' => app()->environment('local') && \Illuminate\Support\Facades\Route::has('ui.showcase'),
-                ],
             ], fn (array $item): bool => $item['visible'])),
         ],
     ];
@@ -328,8 +319,10 @@
 
 {{-- Sidebar escritorio (lg+) en capa superior fija --}}
 <aside
-    :class="collapsed ? 'w-20' : 'w-72 xl:w-80 shadow-2xl'"
-    x-on:keydown.escape.window="if (! collapsed) collapsed = true"
+    :class="collapsed ? 'w-20 cursor-pointer' : 'w-72 xl:w-80 shadow-2xl'"
+    x-on:click="if (collapsed && ! $event.target.closest('a, button')) { collapsed = false; localStorage.setItem('ssmf_sidebar_collapsed', '0'); }"
+    x-on:click.outside="if (! collapsed) { collapsed = true; localStorage.setItem('ssmf_sidebar_collapsed', '1'); }"
+    x-on:keydown.escape.window="if (! collapsed) { collapsed = true; localStorage.setItem('ssmf_sidebar_collapsed', '1'); }"
     class="hidden lg:flex flex-col fixed inset-y-0 left-0 h-dvh glass-3 border-r border-white/10 transition-[width] duration-200 z-40 no-print"
     aria-label="Navegación principal"
 >
