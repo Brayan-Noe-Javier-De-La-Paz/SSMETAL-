@@ -12,6 +12,8 @@ use App\Models\Company;
 use App\Models\Material;
 use App\Models\Product;
 use App\Models\User;
+use App\Models\ValidationForm;
+use Tests\Concerns\SignsValidationForms;
 use App\Notifications\InternalCommercialDigestNotification;
 use App\Services\Planning\OrderIntakeService;
 use Database\Seeders\DatabaseSeeder;
@@ -28,6 +30,7 @@ use Tests\TestCase;
 class MeetingImprovementsTest extends TestCase
 {
     use RefreshDatabase;
+    use SignsValidationForms;
 
     protected function setUp(): void
     {
@@ -198,7 +201,8 @@ class MeetingImprovementsTest extends TestCase
             ->call('validateAndSendToQuality', $order->id)
             ->assertHasErrors('liberacion_ingenieria');
 
-        // 3) Ingeniería adjunta el Dibujo de modelo (contracción y sobrematerial) y aprueba 1ª validación
+        // 3) Ingeniería adjunta el Dibujo de modelo (contracción y sobrematerial), sube F-ING-RDM firmado y aprueba 1ª validación
+        $this->signValidationForm($order, ValidationForm::TYPE_ING_RDM, $engineer);
         $modelDrawing = UploadedFile::fake()->create('plano_modelo_contraccion.pdf', 150, 'application/pdf');
         Livewire::test(EngineeringModelValidation::class, ['filter' => 'pending'])
             ->call('selectForUpload', $order->id, 'dibujo_modelo')
@@ -215,7 +219,8 @@ class MeetingImprovementsTest extends TestCase
         $this->assertTrue($order->hasEngineeringModelRelease());
         $this->assertSame($engineer->id, $order->modelo_ingenieria_liberado_por);
 
-        // 4) Ahora Calidad sí puede confirmar la 2ª liberación definitiva
+        // 4) Ahora Calidad sube F-CCL-RDM firmado y confirma la 2ª liberación definitiva
+        $this->signValidationForm($order, ValidationForm::TYPE_CCL_RDM, $quality);
         $this->actingAs($quality);
         Livewire::test(QualityCenter::class)
             ->set("modelChecksByOrder.{$order->id}", $checks)

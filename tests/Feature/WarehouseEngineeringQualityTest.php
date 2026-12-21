@@ -18,7 +18,9 @@ use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\QualityInspection;
 use App\Models\User;
+use App\Models\ValidationForm;
 use App\Models\WarehouseModel;
+use Tests\Concerns\SignsValidationForms;
 use App\Models\WorkOrder;
 use App\Services\Engineering\AttachmentService;
 use App\Services\Floor\ChecklistService;
@@ -34,6 +36,7 @@ use Tests\TestCase;
 class WarehouseEngineeringQualityTest extends TestCase
 {
     use RefreshDatabase;
+    use SignsValidationForms;
 
     protected function setUp(): void
     {
@@ -227,7 +230,8 @@ class WarehouseEngineeringQualityTest extends TestCase
         $this->assertSame('completado', $order->checklistSteps()->where('numero', 2)->value('estado'));
         $this->assertSame('en_curso', $order->checklistSteps()->where('numero', 4)->value('estado'));
 
-        // 2.5) Ingeniería adjunta plano/dibujo obligatorio y aprueba 1ª validación para turnar a Control de calidad
+        // 2.5) Ingeniería adjunta plano/dibujo obligatorio, sube F-ING-RDM firmado y aprueba 1ª validación
+        $this->signValidationForm($order, ValidationForm::TYPE_ING_RDM, $engineer);
         $engChecks = ['geometria_dibujo' => true, 'contraccion_angulos' => true, 'cajas_particion' => true];
         $this->actingAs($engineer);
         Livewire::test(EngineeringModelValidation::class)
@@ -290,6 +294,7 @@ class WarehouseEngineeringQualityTest extends TestCase
             ->assertHasNoErrors();
 
         // 6) Calidad no puede liberar sin confirmar los 3 puntos de verificación técnica
+        $this->signValidationForm($order, ValidationForm::TYPE_CCL_RDM, $quality);
         $this->actingAs($quality);
         Livewire::test(QualityCenter::class)
             ->set("notesByOrder.{$order->id}", 'Corregido y liberado')
@@ -371,7 +376,8 @@ class WarehouseEngineeringQualityTest extends TestCase
             ->get(route('attachments.preview', $attachment))
             ->assertOk();
 
-        // Ingeniería adjunta plano obligatorio, aprueba 1ª validación y envía a Calidad
+        // Ingeniería adjunta plano obligatorio, sube F-ING-RDM firmado y envía a Calidad
+        $this->signValidationForm($order, ValidationForm::TYPE_ING_RDM, $engineer);
         $this->actingAs($engineer);
         Livewire::test(EngineeringModelValidation::class)
             ->call('selectForUpload', $order->id, 'plano')
@@ -383,6 +389,7 @@ class WarehouseEngineeringQualityTest extends TestCase
             ->assertHasNoErrors();
 
         // Calidad inspecciona acreditación visual (2ª validación) y libera directo a Hoja de Proceso
+        $this->signValidationForm($order, ValidationForm::TYPE_CCL_RDM, $quality);
         $this->actingAs($quality);
         Livewire::test(QualityCenter::class)
             ->set("notesByOrder.{$order->id}", 'Acreditación visual aceptada')
@@ -429,6 +436,7 @@ class WarehouseEngineeringQualityTest extends TestCase
             'terminado_a_tiempo' => true,
         ]);
 
+        $this->signValidationForm($order, ValidationForm::TYPE_CCL_MTL, $quality, $wo->id);
         $this->actingAs($quality);
         Livewire::test(QualityCenter::class, ['tab' => 'inspecciones'])
             ->call('openInspection', $wo->id)
@@ -490,6 +498,7 @@ class WarehouseEngineeringQualityTest extends TestCase
             ->call('sendFabricationToQuality', $order->id)
             ->assertHasNoErrors();
 
+        $this->signValidationForm($order, ValidationForm::TYPE_ING_RDM, $engineer);
         $this->actingAs($engineer);
         Livewire::test(EngineeringModelValidation::class)
             ->call('selectForUpload', $order->id, 'dibujo_modelo')
@@ -500,6 +509,7 @@ class WarehouseEngineeringQualityTest extends TestCase
             ->call('validateAndSendToQuality', $order->id)
             ->assertHasNoErrors();
 
+        $this->signValidationForm($order, ValidationForm::TYPE_CCL_RDM, $quality);
         $this->actingAs($quality);
         Livewire::test(QualityCenter::class)
             ->assertSee('Liberar y finalizar pedido')
@@ -558,6 +568,7 @@ class WarehouseEngineeringQualityTest extends TestCase
         $this->assertSame(1, $countsBefore['engineering_validation']);
         $this->assertSame(0, $countsBefore['quality']);
 
+        $this->signValidationForm($order, ValidationForm::TYPE_ING_RDM, $engineer);
         $this->actingAs($engineer);
         Livewire::test(EngineeringModelValidation::class)
             ->call('selectForUpload', $order->id, 'plano')

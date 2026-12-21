@@ -15,7 +15,9 @@ use App\Models\ProcessStatus;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\User;
+use App\Models\ValidationForm;
 use App\Models\WorkOrder;
+use Tests\Concerns\SignsValidationForms;
 use App\Services\Engineering\AttachmentService;
 use App\Services\Floor\ChecklistService;
 use App\Services\Quality\QualityGateService;
@@ -29,6 +31,7 @@ use Tests\TestCase;
 class OrderProgressTest extends TestCase
 {
     use RefreshDatabase;
+    use SignsValidationForms;
 
     protected function setUp(): void
     {
@@ -245,12 +248,14 @@ class OrderProgressTest extends TestCase
             $eng,
         );
 
+        $this->signValidationForm($order, ValidationForm::TYPE_ING_RDM, $eng);
         $this->actingAs($eng);
         Livewire::test(OrderProgress::class, ['order' => $order])
             ->call('executeNextAction')
             ->assertHasNoErrors();
         $this->assertTrue($order->fresh()->hasEngineeringModelRelease());
 
+        $this->signValidationForm($order, ValidationForm::TYPE_CCL_RDM, $quality);
         $this->actingAs($quality);
         Livewire::test(OrderProgress::class, ['order' => $order, 'activeTab' => 'planos'])
             ->assertSee('plano_prog.pdf')
@@ -263,6 +268,7 @@ class OrderProgressTest extends TestCase
             ->whereBetween('numero', [5, 11])
             ->update(['estado' => 'completado', 'completado_en' => now()]);
 
+        $this->signValidationForm($order, ValidationForm::TYPE_CCL_MTL, $quality, $wo->id);
         app(QualityGateService::class)->inspectAndRelease(
             $wo->id,
             ['dictamen' => 'aprobado', 'observaciones' => 'Lote aprobado progreso'],

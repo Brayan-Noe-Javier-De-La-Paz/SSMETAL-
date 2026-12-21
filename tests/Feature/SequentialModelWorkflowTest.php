@@ -15,6 +15,8 @@ use App\Models\Company;
 use App\Models\Material;
 use App\Models\Product;
 use App\Models\User;
+use App\Models\ValidationForm;
+use Tests\Concerns\SignsValidationForms;
 use App\Services\Planning\OrderIntakeService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,6 +28,7 @@ use Tests\TestCase;
 class SequentialModelWorkflowTest extends TestCase
 {
     use RefreshDatabase;
+    use SignsValidationForms;
 
     protected function setUp(): void
     {
@@ -150,7 +153,8 @@ class SequentialModelWorkflowTest extends TestCase
             ->assertDontSee('Rechazar · Generar')
             ->assertDontSee('Liberar → Hoja de Proceso');
 
-        // 4.5) Ingeniería adjunta plano/dibujo obligatorio, realiza la 1ª validación técnica y envía a Control de calidad
+        // 4.5) Ingeniería adjunta plano/dibujo obligatorio, sube F-ING-RDM firmado y envía a Control de calidad
+        $this->signValidationForm($order, ValidationForm::TYPE_ING_RDM, $engineer);
         $engChecks = ['geometria_dibujo' => true, 'contraccion_angulos' => true, 'cajas_particion' => true];
         $this->actingAs($engineer);
         Livewire::test(EngineeringModelValidation::class, ['filter' => 'pending'])
@@ -213,6 +217,7 @@ class SequentialModelWorkflowTest extends TestCase
             ->call('validateAndSendToQuality', $order->id)
             ->assertHasNoErrors();
 
+        $this->signValidationForm($order, ValidationForm::TYPE_CCL_RDM, $quality);
         $this->actingAs($quality);
         Livewire::test(QualityCenter::class, ['gate1Filter' => 'ready'])
             ->set("notesByOrder.{$order->id}", 'Dimensiones conformes tras SCAR')
@@ -285,6 +290,7 @@ class SequentialModelWorkflowTest extends TestCase
         $this->assertSame('acreditado', $order->fresh()->modelo_estado);
 
         // 1ª Validación de Ingeniería antes de pasar a Calidad
+        $this->signValidationForm($order, ValidationForm::TYPE_ING_RDM, $engineer);
         $engChecks = ['geometria_dibujo' => true, 'contraccion_angulos' => true, 'cajas_particion' => true];
         $this->actingAs($engineer);
         Livewire::test(EngineeringModelValidation::class, ['filter' => 'pending'])
@@ -356,6 +362,7 @@ class SequentialModelWorkflowTest extends TestCase
             ->call('validateAndSendToQuality', $order->id)
             ->assertHasNoErrors();
 
+        $this->signValidationForm($order, ValidationForm::TYPE_CCL_RDM, $quality);
         $this->actingAs($quality);
         Livewire::test(QualityCenter::class, ['gate1Filter' => 'ready'])
             ->set("notesByOrder.{$order->id}", 'Reparación aprobada')

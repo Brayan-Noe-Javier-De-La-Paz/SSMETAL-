@@ -29,9 +29,9 @@ class EsquemaEspanolTest extends TestCase
                 }
             }
         }
-        $this->assertSame(15, count($this->app['migration.repository']->getRan()));
+        $this->assertSame(17, count($this->app['migration.repository']->getRan()));
 
-        foreach (['codigos_postales', 'especificaciones_material', 'modelos_almacen', 'fusiones', 'solicitudes_car', 'archivos_adjuntos', 'checklist_procesos'] as $tabla) {
+        foreach (['codigos_postales', 'especificaciones_material', 'formatos_validacion', 'modelos_almacen', 'fusiones', 'solicitudes_car', 'archivos_adjuntos', 'checklist_procesos'] as $tabla) {
             $this->assertTrue(Schema::hasTable($tabla), $tabla);
         }
 

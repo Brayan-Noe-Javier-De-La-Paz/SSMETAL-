@@ -11,6 +11,8 @@ use App\Models\Company;
 use App\Models\Material;
 use App\Models\Product;
 use App\Models\User;
+use App\Models\ValidationForm;
+use Tests\Concerns\SignsValidationForms;
 use App\Services\Floor\ChecklistService;
 use App\Services\Planning\OrderIntakeService;
 use App\Services\Quality\QualityGateService;
@@ -23,6 +25,7 @@ use Tests\TestCase;
 class SequentialStepLockAndMasterOverrideTest extends TestCase
 {
     use RefreshDatabase;
+    use SignsValidationForms;
 
     protected function setUp(): void
     {
@@ -138,6 +141,7 @@ class SequentialStepLockAndMasterOverrideTest extends TestCase
         ]);
 
         // 5) Calidad libera normalmente ahora que 1ª validación de Ingeniería ya está completada
+        $this->signValidationForm($order, ValidationForm::TYPE_CCL_RDM, $quality);
         $this->actingAs($quality);
         Livewire::test(QualityCenter::class)
             ->set("modelChecksByOrder.{$order->id}", $qualChecks)
