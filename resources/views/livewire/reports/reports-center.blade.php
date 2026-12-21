@@ -44,7 +44,11 @@
             @endif
         </x-ui.card>
 
+        {{-- Skeleton al filtrar reportes --}}
+        <x-ui.skeleton variant="table" :count="6" :columns="6" wire:loading wire:target="search,companyId,from,to,clearFilters" />
+
         {{-- Tabla responsiva de OTs terminadas e inspecciones --}}
+        <div wire:loading.remove wire:target="search,companyId,from,to,clearFilters" class="space-y-4">
         @if ($workOrders->isEmpty())
             <x-ui.empty
                 icon="view.reports"
@@ -171,6 +175,7 @@
 
             <div class="pt-2">{{ $workOrders->links() }}</div>
         @endif
+        </div>
     </x-ui.page>
 </div>
 

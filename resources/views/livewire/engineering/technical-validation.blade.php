@@ -68,6 +68,14 @@
             </div>
         </x-ui.card>
 
+        <div wire:loading.grid wire:target="statusFilter,search" class="gap-4 lg:grid-cols-2" aria-busy="true" role="status">
+            <x-ui.skeleton variant="engineering-card" />
+            <x-ui.skeleton variant="engineering-card" />
+            <x-ui.skeleton variant="engineering-card" />
+            <x-ui.skeleton variant="engineering-card" />
+        </div>
+
+        <div wire:loading.remove wire:target="statusFilter,search">
         @if ($rows === [])
             <x-ui.empty
                 icon="phase.process_sheet"
@@ -81,6 +89,7 @@
                 @endforeach
             </div>
         @endif
+        </div>
     </x-ui.page>
 
     @if ($checklistOrderId)

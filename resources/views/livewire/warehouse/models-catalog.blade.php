@@ -76,6 +76,9 @@
             </div>
         </x-ui.card>
 
+        <x-ui.skeleton variant="table" :count="6" :columns="5" wire:loading wire:target="setTab,statusFilter,search" />
+
+        <div wire:loading.remove wire:target="setTab,statusFilter,search" class="space-y-4">
         @if ($tab === 'embarques' && Modules::enabled('warehouse_shipping'))
             @include('livewire.warehouse.partials.shipping-tab')
         @else
@@ -160,6 +163,7 @@
                 @endif
             </div>
         @endif
+        </div>
     </x-ui.page>
 
     @if ($checklistOrderId)

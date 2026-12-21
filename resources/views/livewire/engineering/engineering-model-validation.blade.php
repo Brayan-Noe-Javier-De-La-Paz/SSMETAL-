@@ -2,10 +2,30 @@
     use App\Support\Ui\Presets;
 
     $chips = [
-        ['key' => 'pending', 'label' => 'Por validar', 'count' => $counts['pending']],
-        ['key' => 'waiting_model', 'label' => 'En Dibujos y modelos', 'count' => $counts['waiting_model']],
-        ['key' => 'validated', 'label' => 'Enviados a Calidad', 'count' => $counts['validated']],
-        ['key' => 'all', 'label' => 'Todos', 'count' => $counts['all']],
+        [
+            'key' => 'pending',
+            'label' => 'Por validar',
+            'title' => 'Pedidos listos para 1ª validación de Ingeniería',
+            'count' => $counts['pending'],
+        ],
+        [
+            'key' => 'waiting_model',
+            'label' => 'Esperando modelo',
+            'title' => 'Pedidos aún en etapa previa: acreditación, fabricación o corrección del modelo',
+            'count' => $counts['waiting_model'],
+        ],
+        [
+            'key' => 'validated',
+            'label' => 'Enviados a Calidad',
+            'title' => 'Pedidos ya aprobados por Ingeniería y enviados a Control de calidad',
+            'count' => $counts['validated'],
+        ],
+        [
+            'key' => 'all',
+            'label' => 'Todos',
+            'title' => 'Mostrar todos los pedidos',
+            'count' => $counts['all'],
+        ],
     ];
 @endphp
 
@@ -17,7 +37,7 @@
             icon="view.engineering_validation"
             subtitle="Ingeniería realiza aquí la 1ª validación técnica del modelo y lo envía a Control de calidad para la 2ª validación"
             :help-steps="[
-                '1. Dibujos y modelos acredita la foto física o termina la fabricación del modelo y lo envía aquí.',
+                '1. Flujo de modelos acredita la foto física o termina la fabricación del modelo y lo envía aquí.',
                 '2. Ingeniería adjunta plano/dibujo si falta, revisa contracción, ángulos y sobrematerial.',
                 '3. Al aprobar la 1ª validación, el pedido pasa automáticamente a Control de calidad para la 2ª validación definitiva.',
             ]"
@@ -28,6 +48,7 @@
                         type="button"
                         wire:key="engval-chip-{{ $chip['key'] }}"
                         wire:click="setFilter('{{ $chip['key'] }}')"
+                        title="{{ $chip['title'] }}"
                         class="{{ Presets::get('chip.base') }} {{ $filter === $chip['key'] ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
                     >
                         <span>{{ $chip['label'] }}</span>
@@ -59,48 +80,117 @@
             </div>
         @endif
 
-        <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-5">
+        <div wire:loading.grid wire:target="setFilter,search" class="flex-1 min-h-0 grid-cols-1 lg:grid-cols-2 gap-4" aria-busy="true" role="status">
+            <span class="sr-only">Cargando pedidos de validación…</span>
+            @for ($col = 0; $col < 2; $col++)
+                <section class="flex flex-col min-h-0 rounded-2xl border border-white/10 bg-white/2 p-3.5 gap-3">
+                    <div class="shrink-0 space-y-2 border-b border-white/10 pb-2.5">
+                        <div class="flex items-center gap-2">
+                            <div class="h-5 w-48 rounded-md ssmf-skeleton"></div>
+                            <div class="h-5 w-7 rounded-full ssmf-skeleton"></div>
+                        </div>
+                        <div class="h-3 w-72 max-w-full rounded-md ssmf-skeleton"></div>
+                    </div>
+                    <div class="glass-solid rounded-2xl border border-white/10 p-4 space-y-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="space-y-1.5 min-w-0">
+                                <div class="h-5 w-36 rounded-md ssmf-skeleton"></div>
+                                <div class="h-3 w-44 rounded-md ssmf-skeleton"></div>
+                                <div class="h-3.5 w-52 rounded-md ssmf-skeleton"></div>
+                            </div>
+                            <div class="flex flex-col items-end gap-1.5 shrink-0">
+                                <div class="h-6 w-32 rounded-full ssmf-skeleton"></div>
+                                <div class="h-5 w-24 rounded-full ssmf-skeleton"></div>
+                            </div>
+                        </div>
+                        <div class="rounded-xl border border-white/10 bg-white/3 p-3 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="h-3 w-36 rounded-md ssmf-skeleton"></div>
+                                <div class="h-9 w-36 rounded-xl ssmf-skeleton"></div>
+                            </div>
+                            <div class="flex items-center justify-between gap-3 rounded-xl border border-white/8 bg-ink-900/60 px-3 py-2.5">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <div class="h-6 w-10 rounded-md ssmf-skeleton shrink-0"></div>
+                                    <div class="h-3.5 w-44 rounded-md ssmf-skeleton"></div>
+                                </div>
+                                <div class="h-8 w-16 rounded-lg ssmf-skeleton shrink-0"></div>
+                            </div>
+                            <div class="flex items-center justify-between gap-3 rounded-xl border border-white/8 bg-ink-900/60 px-3 py-2.5">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <div class="h-6 w-10 rounded-md ssmf-skeleton shrink-0"></div>
+                                    <div class="h-3.5 w-52 rounded-md ssmf-skeleton"></div>
+                                </div>
+                                <div class="h-8 w-16 rounded-lg ssmf-skeleton shrink-0"></div>
+                            </div>
+                        </div>
+                        <div class="h-20 w-full rounded-xl ssmf-skeleton"></div>
+                    </div>
+                </section>
+            @endfor
+        </div>
+
+        <div wire:loading.remove wire:target="setFilter,search" class="flex-1 min-h-0 flex flex-col">
             @if ($rows === [])
                 <x-ui.empty
                     icon="view.engineering_validation"
                     title="Sin pedidos en este filtro de Validación de Ingeniería"
-                    hint="Cuando Dibujos y modelos acredite o fabrique un modelo, aparecerá en «Por validar» para realizar la 1ª validación de Ingeniería."
+                    hint="Cuando Flujo de modelos acredite o fabrique un modelo, aparecerá en «Por validar» para realizar la 1ª validación de Ingeniería."
                 />
             @else
-                <div class="space-y-6 pb-2">
-                    @if ($foundryRows !== [])
-                        <section class="space-y-3" aria-label="Pedidos de fundición">
-                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
-                                <div class="flex items-center gap-2">
-                                    <h2 class="text-section font-semibold text-slate-50">Pedidos de fundición (PF)</h2>
+                <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <section
+                        class="flex flex-col min-h-0 rounded-2xl border border-white/10 bg-white/2 p-3.5 gap-3"
+                        aria-label="Pedidos de fundición"
+                    >
+                        <div class="shrink-0 space-y-1 border-b border-white/10 pb-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <h2 class="text-section font-semibold text-slate-50 truncate">Pedidos de fundición (PF)</h2>
                                     <x-ui.badge variant="ember">{{ count($foundryRows) }}</x-ui.badge>
                                 </div>
-                                <span class="text-meta">Acepta Plano de pieza y/o Dibujo de modelo (al menos 1 obligatorio para validar)</span>
                             </div>
-                            <div class="grid gap-4 md:grid-cols-2">
-                                @foreach ($foundryRows as $row)
-                                    @include('livewire.engineering.partials.model-validation-card', ['row' => $row])
-                                @endforeach
-                            </div>
-                        </section>
-                    @endif
+                            <p class="text-meta">Acepta Plano de pieza y/o Dibujo de modelo (al menos 1 obligatorio para validar)</p>
+                        </div>
 
-                    @if ($modelOnlyRows !== [])
-                        <section class="space-y-3" aria-label="Pedidos de solo modelo">
-                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
-                                <div class="flex items-center gap-2">
-                                    <h2 class="text-section font-semibold text-slate-50">Pedidos de solo modelo (PM)</h2>
+                        <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-3">
+                            @forelse ($foundryRows as $row)
+                                @include('livewire.engineering.partials.model-validation-card', ['row' => $row])
+                            @empty
+                                <x-ui.empty
+                                    icon="view.engineering_validation"
+                                    title="Sin pedidos de fundición en este filtro"
+                                    hint="Los pedidos PF en esta etapa aparecerán en esta columna."
+                                />
+                            @endforelse
+                        </div>
+                    </section>
+
+                    <section
+                        class="flex flex-col min-h-0 rounded-2xl border border-white/10 bg-white/2 p-3.5 gap-3"
+                        aria-label="Pedidos de solo modelo"
+                    >
+                        <div class="shrink-0 space-y-1 border-b border-white/10 pb-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <h2 class="text-section font-semibold text-slate-50 truncate">Pedidos de solo modelo (PM)</h2>
                                     <x-ui.badge variant="info">{{ count($modelOnlyRows) }}</x-ui.badge>
                                 </div>
-                                <span class="text-meta">Requiere Dibujo de modelo (1 archivo obligatorio para validar)</span>
                             </div>
-                            <div class="grid gap-4 md:grid-cols-2">
-                                @foreach ($modelOnlyRows as $row)
-                                    @include('livewire.engineering.partials.model-validation-card', ['row' => $row])
-                                @endforeach
-                            </div>
-                        </section>
-                    @endif
+                            <p class="text-meta">Requiere Dibujo de modelo (1 archivo obligatorio para validar)</p>
+                        </div>
+
+                        <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-3">
+                            @forelse ($modelOnlyRows as $row)
+                                @include('livewire.engineering.partials.model-validation-card', ['row' => $row])
+                            @empty
+                                <x-ui.empty
+                                    icon="view.engineering_validation"
+                                    title="Sin pedidos de solo modelo en este filtro"
+                                    hint="Los pedidos PM en esta etapa aparecerán en esta columna."
+                                />
+                            @endforelse
+                        </div>
+                    </section>
                 </div>
             @endif
         </div>

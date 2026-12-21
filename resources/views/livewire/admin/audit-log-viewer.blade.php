@@ -54,6 +54,9 @@
             @endif
         </x-ui.card>
 
+        <x-ui.skeleton variant="table" :count="7" :columns="5" wire:loading wire:target="search,entity,from,to,perPage,clearFilters" />
+
+        <div wire:loading.remove wire:target="search,entity,from,to,perPage,clearFilters" class="space-y-4">
         @if ($logs->isEmpty())
             <x-ui.empty
                 icon="nav.audit"
@@ -178,5 +181,6 @@
                 @endif
             </div>
         @endif
+        </div>
     </x-ui.page>
 </div>

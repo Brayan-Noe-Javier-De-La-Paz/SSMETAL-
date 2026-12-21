@@ -109,6 +109,16 @@
             </div>
         </x-ui.card>
 
+        <div wire:loading.grid wire:target="setTab,scope,search" class="gap-4 md:grid-cols-2 xl:grid-cols-3" aria-busy="true" role="status">
+            <x-ui.skeleton variant="floor-card" />
+            <x-ui.skeleton variant="floor-card" />
+            <x-ui.skeleton variant="floor-card" />
+            <x-ui.skeleton variant="floor-card" />
+            <x-ui.skeleton variant="floor-card" />
+            <x-ui.skeleton variant="floor-card" />
+        </div>
+
+        <div wire:loading.remove wire:target="setTab,scope,search">
         @if ($items->isEmpty())
             <x-ui.empty
                 icon="nav.molding"
@@ -126,6 +136,7 @@
                 @endforeach
             </div>
         @endif
+        </div>
     </x-ui.page>
 
     <div x-on:confirmed-same-day-molding-warning.window="$wire.confirmSameDayMolding($event.detail.reason)">

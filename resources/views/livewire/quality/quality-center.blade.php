@@ -85,12 +85,23 @@
             </div>
         @endif
 
-        <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-4">
-            @if ($tab === 'modelos')
+        <div wire:loading.grid wire:target="setTab,gate1Filter,search" class="flex-1 min-h-0 grid-cols-1 lg:grid-cols-2 gap-4" aria-busy="true" role="status">
+            <x-ui.skeleton variant="quality-card" />
+            <x-ui.skeleton variant="quality-card" />
+            <x-ui.skeleton variant="quality-card" />
+            <x-ui.skeleton variant="quality-card" />
+        </div>
+
+        <div wire:loading.remove wire:target="setTab,gate1Filter,search" class="flex-1 min-h-0 flex flex-col">
+        @if ($tab === 'modelos')
+            <div class="flex-1 min-h-0 flex flex-col">
                 @include('livewire.quality.partials.gate1-models')
-            @else
+            </div>
+        @else
+            <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-4">
                 @include('livewire.quality.partials.gate2-inspections')
-            @endif
+            </div>
+        @endif
         </div>
     </x-ui.page>
 

@@ -89,7 +89,8 @@
         </x-ui.card>
 
         {{-- Indicadores principales (2 filas de 4) --}}
-        <section class="grid gap-5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" wire:loading.class="opacity-70">
+        <x-ui.skeleton variant="kpi" :count="8" wire:loading />
+        <section class="grid gap-5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" wire:loading.remove>
             <x-ui.kpi
                 label="Kg pendientes por fundir"
                 icon="kpi.pending_kg"

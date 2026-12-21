@@ -51,7 +51,8 @@
         </x-ui.card>
 
         {{-- Indicadores operativos del día --}}
-        <section class="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]" wire:loading.class="opacity-70">
+        <x-ui.skeleton variant="kpi" :count="4" wire:loading />
+        <section class="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]" wire:loading.remove>
             <x-ui.kpi
                 label="Hornos activos"
                 icon="kpi.furnaces"
