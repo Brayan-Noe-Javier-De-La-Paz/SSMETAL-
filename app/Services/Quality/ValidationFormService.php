@@ -1,0 +1,432 @@
+<?php
+
+namespace App\Services\Quality;
+
+use App\Models\AuditLog;
+use App\Models\Order;
+use App\Models\User;
+use App\Models\ValidationForm;
+use App\Services\DocumentCode;
+use App\Services\Engineering\AttachmentService;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Gestión integral de los 5 formatos oficiales de validación (Ingeniería y Control de Calidad).
+ */
+class ValidationFormService
+{
+    /** @var list<string> */
+    public const MOLD_MODEL_KEYS = ['A', 'A1', 'B', 'C', 'D1', 'D2', 'E1', 'E2', 'G1', 'G2'];
+
+    /** @var list<string> */
+    public const MOLD_TEMPLATE_KEYS = ['V', 'W', 'x1', 'x2', 'y1', 'y2', 'y3', 'z1', 'z2'];
+
+    public function __construct(
+        private readonly DimensionalEvaluator $evaluator,
+        private readonly AttachmentService $attachments,
+    ) {}
+
+    /**
+     * Guarda o actualiza un formato dimensional (F-ING-RDM o F-CCL-RDM).
+     * Nunca bloquea por cotas fuera de tolerancia; calcula y almacena el aviso.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function saveDimensional(
+        int $orderId,
+        string $type,
+        array $payload,
+        User $user,
+        ?int $formId = null,
+    ): ValidationForm {
+        $this->authorizeType($type, $user);
+        if (! in_array($type, [ValidationForm::TYPE_ING_RDM, ValidationForm::TYPE_CCL_RDM], true)) {
+            throw ValidationException::withMessages(['tipo_formato' => 'Tipo de formato dimensional inválido.']);
+        }
+
+        $defaultTol = is_numeric($payload['tolerancia_default'] ?? null)
+            ? max(0.001, (float) $payload['tolerancia_default'])
+            : DimensionalEvaluator::DEFAULT_TOLERANCE;
+
+        if (is_array($payload['cotas_lista'] ?? null)) {
+            $eval = $this->evaluator->evaluateDynamic($payload['cotas_lista'], $defaultTol);
+            $cotasLista = $eval['cotas_lista'];
+        } else {
+            $eval = $this->evaluator->evaluate(is_array($payload['cotas'] ?? null) ? $payload['cotas'] : [], $defaultTol);
+            $cotasLista = array_values(array_filter(
+                $eval['cotas'],
+                static fn (array $c): bool => $c['estado'] !== 'vacio',
+            ));
+        }
+
+        $datos = [
+            'descripcion' => trim((string) ($payload['descripcion'] ?? '')),
+            'codigo' => trim((string) ($payload['codigo'] ?? '')),
+            'rev_dibujo' => trim((string) ($payload['rev_dibujo'] ?? '00')),
+            'prototipo' => (bool) ($payload['prototipo'] ?? false),
+            'no_colada' => trim((string) ($payload['no_colada'] ?? '')),
+            'tolerancia_default' => $defaultTol,
+            'operador' => trim((string) ($payload['operador'] ?? '')),
+            'linea' => trim((string) ($payload['linea'] ?? '')),
+            'inspecciono' => trim((string) ($payload['inspecciono'] ?? '')),
+            'cotas_lista' => $cotasLista,
+            'cotas' => $eval['cotas'],
+            'resumen_fuera' => $eval['summary'],
+        ];
+
+        $observaciones = trim((string) ($payload['observaciones'] ?? ''));
+
+        return $this->upsertForm(
+            orderId: $orderId,
+            workOrderId: null,
+            type: $type,
+            fechaInspeccion: (string) ($payload['fecha_inspeccion'] ?? now()->toDateString()),
+            datos: $datos,
+            observaciones: $observaciones !== '' ? $observaciones : null,
+            outOfTolerance: $eval['has_out_of_tolerance'],
+            outCotas: $eval['out_of_tolerance'],
+            user: $user,
+            formId: $formId,
+        );
+    }
+
+    /**
+     * Guarda o actualiza Liberación de Molde (F-CCL-LDM).
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function saveMoldRelease(
+        int $orderId,
+        array $payload,
+        User $user,
+        ?int $workOrderId = null,
+        ?int $formId = null,
+    ): ValidationForm {
+        $this->authorizeType(ValidationForm::TYPE_CCL_LDM, $user);
+
+        $macho = [];
+        $hembra = [];
+        foreach (self::MOLD_MODEL_KEYS as $key) {
+            $macho[$key] = trim((string) ($payload['macho'][$key] ?? ''));
+            $hembra[$key] = trim((string) ($payload['hembra'][$key] ?? ''));
+        }
+
+        $plantilla = [];
+        foreach (self::MOLD_TEMPLATE_KEYS as $key) {
+            $plantilla[$key] = trim((string) ($payload['plantilla'][$key] ?? ''));
+        }
+
+        $datos = [
+            'moldura' => trim((string) ($payload['moldura'] ?? '')),
+            'ot_codigo' => trim((string) ($payload['ot_codigo'] ?? '')),
+            'inspecciono' => trim((string) ($payload['inspecciono'] ?? $user->nombre)),
+            'macho' => $macho,
+            'hembra' => $hembra,
+            'plantilla' => $plantilla,
+        ];
+
+        return $this->upsertForm(
+            orderId: $orderId,
+            workOrderId: $workOrderId,
+            type: ValidationForm::TYPE_CCL_LDM,
+            fechaInspeccion: (string) ($payload['fecha_inspeccion'] ?? now()->toDateString()),
+            datos: $datos,
+            observaciones: trim((string) ($payload['observaciones'] ?? '')) ?: null,
+            outOfTolerance: false,
+            outCotas: [],
+            user: $user,
+            formId: $formId,
+        );
+    }
+
+    /**
+     * Guarda o actualiza Material Liberado (F-CCL-MTL).
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function saveMaterialRelease(
+        int $orderId,
+        array $payload,
+        User $user,
+        ?int $workOrderId = null,
+        ?int $formId = null,
+    ): ValidationForm {
+        $this->authorizeType(ValidationForm::TYPE_CCL_MTL, $user);
+
+        $rawItems = is_array($payload['partidas'] ?? null) ? $payload['partidas'] : [];
+        $partidas = [];
+        foreach ($rawItems as $item) {
+            $desc = trim((string) ($item['descripcion'] ?? ''));
+            $pzas = trim((string) ($item['pzas'] ?? ''));
+            if ($desc === '' && $pzas === '') {
+                continue;
+            }
+            $docs = is_array($item['documentos'] ?? null) ? $item['documentos'] : [];
+            $partidas[] = [
+                'pzas' => $pzas,
+                'descripcion' => $desc,
+                'oc' => trim((string) ($item['oc'] ?? '')),
+                'material' => trim((string) ($item['material'] ?? '')),
+                'peso' => trim((string) ($item['peso'] ?? '')),
+                'documentos' => [
+                    'CMTR' => ! empty($docs['CMTR']),
+                    'VT' => ! empty($docs['VT']),
+                    'MT' => ! empty($docs['MT']),
+                    'PT' => ! empty($docs['PT']),
+                    'RD' => ! empty($docs['RD']),
+                ],
+            ];
+        }
+
+        if ($partidas === []) {
+            throw ValidationException::withMessages([
+                'partidas' => 'Agrega al menos una partida de material liberado.',
+            ]);
+        }
+
+        $datos = [
+            'cliente' => trim((string) ($payload['cliente'] ?? '')),
+            'inspecciono' => trim((string) ($payload['inspecciono'] ?? $user->nombre)),
+            'recibio_ventas' => trim((string) ($payload['recibio_ventas'] ?? '')),
+            'partidas' => $partidas,
+        ];
+
+        return $this->upsertForm(
+            orderId: $orderId,
+            workOrderId: $workOrderId,
+            type: ValidationForm::TYPE_CCL_MTL,
+            fechaInspeccion: (string) ($payload['fecha_inspeccion'] ?? now()->toDateString()),
+            datos: $datos,
+            observaciones: trim((string) ($payload['observaciones'] ?? '')) ?: null,
+            outOfTolerance: false,
+            outCotas: [],
+            user: $user,
+            formId: $formId,
+        );
+    }
+
+    /**
+     * Guarda o actualiza Reporte de Rechazo Interno (F-CCL-RRI).
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function saveInternalRejection(
+        int $orderId,
+        array $payload,
+        User $user,
+        ?int $workOrderId = null,
+        ?int $formId = null,
+    ): ValidationForm {
+        $this->authorizeType(ValidationForm::TYPE_CCL_RRI, $user);
+
+        $causa = trim((string) ($payload['causa'] ?? ''));
+        if (mb_strlen($causa) < 5) {
+            throw ValidationException::withMessages([
+                'causa' => 'Describe la causa del rechazo interno (mínimo 5 caracteres).',
+            ]);
+        }
+
+        $datos = [
+            'cliente' => trim((string) ($payload['cliente'] ?? '')),
+            'detectado_en' => trim((string) ($payload['detectado_en'] ?? 'Laboratorio')),
+            'nombre_inspector' => trim((string) ($payload['nombre_inspector'] ?? $user->nombre)),
+            'descripcion' => trim((string) ($payload['descripcion'] ?? '')),
+            'material' => trim((string) ($payload['material'] ?? '')),
+            'cantidad' => trim((string) ($payload['cantidad'] ?? '')),
+            'causa' => $causa,
+            'desviacion' => (bool) ($payload['desviacion'] ?? false),
+            'reparacion' => (bool) ($payload['reparacion'] ?? false),
+            'autorizo' => trim((string) ($payload['autorizo'] ?? '')),
+        ];
+
+        return $this->upsertForm(
+            orderId: $orderId,
+            workOrderId: $workOrderId,
+            type: ValidationForm::TYPE_CCL_RRI,
+            fechaInspeccion: (string) ($payload['fecha_inspeccion'] ?? now()->toDateString()),
+            datos: $datos,
+            observaciones: trim((string) ($payload['observaciones'] ?? '')) ?: null,
+            outOfTolerance: false,
+            outCotas: [],
+            user: $user,
+            formId: $formId,
+        );
+    }
+
+    /**
+     * Sube y vincula el archivo PDF/imagen firmado al formato, marcándolo como "firmado".
+     */
+    public function attachSignedFile(
+        int $formId,
+        UploadedFile $file,
+        User $user,
+        ?string $notes = null,
+    ): ValidationForm {
+        $form = ValidationForm::query()->findOrFail($formId);
+        $this->authorizeType($form->tipo_formato, $user);
+
+        $category = ValidationForm::attachmentCategoryFor($form->tipo_formato);
+        $attachment = $this->attachments->store(
+            $file,
+            Order::class,
+            $form->pedido_id,
+            $category,
+            $user,
+            $notes ?: "Formato {$form->tipo_formato} ({$form->folio}) firmado",
+        );
+
+        return DB::transaction(function () use ($form, $attachment, $user): ValidationForm {
+            $locked = ValidationForm::query()->lockForUpdate()->findOrFail($form->id);
+            $locked->update([
+                'adjunto_firmado_id' => $attachment->id,
+                'estatus' => ValidationForm::STATUS_SIGNED,
+                'actualizado_por' => $user->id,
+            ]);
+
+            AuditLog::create([
+                'usuario_id' => $user->id,
+                'accion' => 'formato.firmado_subido',
+                'entidad' => 'formatos_validacion',
+                'entidad_id' => $locked->id,
+                'detalles' => [
+                    'tipo' => $locked->tipo_formato,
+                    'folio' => $locked->folio,
+                    'pedido_id' => $locked->pedido_id,
+                    'adjunto_id' => $attachment->id,
+                    'archivo' => $attachment->nombre_original,
+                ],
+            ]);
+
+            return $locked->fresh(['signedAttachment']);
+        }, 3);
+    }
+
+    /**
+     * Verifica si existe un formato firmado subido para el pedido (y opcionalmente OT).
+     */
+    public function hasSignedForm(int $orderId, string $type, ?int $workOrderId = null): bool
+    {
+        return ValidationForm::query()
+            ->where('pedido_id', $orderId)
+            ->where('tipo_formato', $type)
+            ->where('estatus', ValidationForm::STATUS_SIGNED)
+            ->whereNotNull('adjunto_firmado_id')
+            ->when($workOrderId !== null, static fn ($q) => $q->where(function ($sub) use ($workOrderId): void {
+                $sub->where('orden_trabajo_id', $workOrderId)->orWhereNull('orden_trabajo_id');
+            }))
+            ->exists();
+    }
+
+    public function latestFor(int $orderId, string $type, ?int $workOrderId = null): ?ValidationForm
+    {
+        return ValidationForm::query()
+            ->with('signedAttachment')
+            ->where('pedido_id', $orderId)
+            ->where('tipo_formato', $type)
+            ->when($workOrderId !== null, static fn ($q) => $q->where('orden_trabajo_id', $workOrderId))
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * @param  array<string, mixed>  $datos
+     * @param  list<array<string, mixed>>  $outCotas
+     */
+    private function upsertForm(
+        int $orderId,
+        ?int $workOrderId,
+        string $type,
+        string $fechaInspeccion,
+        array $datos,
+        ?string $observaciones,
+        bool $outOfTolerance,
+        array $outCotas,
+        User $user,
+        ?int $formId,
+    ): ValidationForm {
+        return DB::transaction(function () use (
+            $orderId,
+            $workOrderId,
+            $type,
+            $fechaInspeccion,
+            $datos,
+            $observaciones,
+            $outOfTolerance,
+            $outCotas,
+            $user,
+            $formId,
+        ): ValidationForm {
+            $order = Order::query()->with('purchaseOrder')->findOrFail($orderId);
+            $companyId = (int) ($order->purchaseOrder?->empresa_id ?? 1);
+            $meta = ValidationForm::metaFor($type);
+
+            /** @var ValidationForm|null $existing */
+            $existing = $formId !== null
+                ? ValidationForm::query()->lockForUpdate()->where('pedido_id', $order->id)->find($formId)
+                : null;
+
+            if ($existing) {
+                $existing->update([
+                    'orden_trabajo_id' => $workOrderId ?? $existing->orden_trabajo_id,
+                    'fecha_inspeccion' => $fechaInspeccion ?: now()->toDateString(),
+                    'fuera_de_tolerancia' => $outOfTolerance,
+                    'cotas_fuera_json' => $outCotas,
+                    'datos_json' => $datos,
+                    'observaciones' => $observaciones,
+                    'estatus' => $existing->isSigned() ? ValidationForm::STATUS_SIGNED : ValidationForm::STATUS_GENERATED,
+                    'actualizado_por' => $user->id,
+                ]);
+                $form = $existing->refresh();
+            } else {
+                $folio = DocumentCode::next($companyId, $meta['series']);
+                $form = ValidationForm::create([
+                    'empresa_id' => $companyId,
+                    'pedido_id' => $order->id,
+                    'orden_trabajo_id' => $workOrderId,
+                    'tipo_formato' => $type,
+                    'version_formato' => $meta['version'],
+                    'fecha_revision' => $meta['revision'],
+                    'folio' => $folio,
+                    'fecha_inspeccion' => $fechaInspeccion ?: now()->toDateString(),
+                    'estatus' => ValidationForm::STATUS_GENERATED,
+                    'fuera_de_tolerancia' => $outOfTolerance,
+                    'cotas_fuera_json' => $outCotas,
+                    'datos_json' => $datos,
+                    'observaciones' => $observaciones,
+                    'creado_por' => $user->id,
+                    'actualizado_por' => $user->id,
+                ]);
+            }
+
+            AuditLog::create([
+                'usuario_id' => $user->id,
+                'accion' => 'formato.guardado',
+                'entidad' => 'formatos_validacion',
+                'entidad_id' => $form->id,
+                'detalles' => [
+                    'tipo' => $type,
+                    'folio' => $form->folio,
+                    'pedido' => $order->codigo,
+                    'fuera_de_tolerancia' => $outOfTolerance,
+                    'cotas_fuera' => count($outCotas),
+                ],
+            ]);
+
+            return $form->load('signedAttachment');
+        }, 3);
+    }
+
+    private function authorizeType(string $type, User $user): void
+    {
+        if ($type === ValidationForm::TYPE_ING_RDM) {
+            abort_unless($user->canValidateEngineering(), 403);
+
+            return;
+        }
+
+        abort_unless($user->canInspect(), 403);
+    }
+}
+

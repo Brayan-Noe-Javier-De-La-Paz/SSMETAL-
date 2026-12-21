@@ -116,6 +116,11 @@ class Order extends Model
         return $this->hasMany(WorkOrder::class, 'pedido_id');
     }
 
+    public function validationForms()
+    {
+        return $this->hasMany(ValidationForm::class, 'pedido_id');
+    }
+
     public function warehouseModel()
     {
         return $this->belongsTo(WarehouseModel::class, 'modelo_almacen_id');

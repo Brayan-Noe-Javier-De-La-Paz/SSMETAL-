@@ -155,7 +155,24 @@ final class Labels
             'simulacion' => 'Simulación',
             'certificado' => 'Certificado de calidad',
             'constancia_situacion_fiscal' => 'Constancia de Situación Fiscal',
+            'formato_f_ing_rdm_firmado' => 'F-ING-RDM firmado (Ingeniería)',
+            'formato_f_ccl_rdm_firmado' => 'F-CCL-RDM firmado (Calidad)',
+            'formato_f_ccl_ldm_firmado' => 'F-CCL-LDM firmado (Liberación de molde)',
+            'formato_f_ccl_mtl_firmado' => 'F-CCL-MTL firmado (Material liberado)',
+            'formato_f_ccl_rri_firmado' => 'F-CCL-RRI firmado (Rechazo interno)',
             'otro' => 'Otro documento',
+        ],
+        'validation_form_status' => [
+            'borrador' => 'Borrador',
+            'generado' => 'PDF listo · Falta firma',
+            'firmado' => 'Firmado y cargado',
+        ],
+        'validation_form_type' => [
+            'F-ING-RDM' => 'F-ING-RDM · Dimensional Ingeniería',
+            'F-CCL-RDM' => 'F-CCL-RDM · Dimensional Calidad',
+            'F-CCL-LDM' => 'F-CCL-LDM · Liberación de Molde',
+            'F-CCL-MTL' => 'F-CCL-MTL · Material Liberado',
+            'F-CCL-RRI' => 'F-CCL-RRI · Rechazo Interno',
         ],
         'cfdi_use' => [
             'G01' => 'G01 · Adquisición de mercancías',
@@ -289,6 +306,11 @@ final class Labels
             'por_vencer' => 'warn',
             'vencida' => 'bad',
             'sin_constancia' => 'neutral',
+        ],
+        'validation_form_status' => [
+            'borrador' => 'neutral',
+            'generado' => 'warn',
+            'firmado' => 'ok',
         ],
     ];
 
