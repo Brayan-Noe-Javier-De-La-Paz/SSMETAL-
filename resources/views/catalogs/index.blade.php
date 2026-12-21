@@ -374,7 +374,7 @@
                                                 >
                                                     @csrf
                                                     <label
-                                                        class="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-ember-400/30 bg-ember-500/10 px-2.5 text-xs font-semibold text-ember-200 transition hover:bg-ember-500/20"
+                                                        class="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition {{ $directPdf ? 'border-info/40 bg-info/12 text-info hover:bg-info/22' : 'border-ember-400/30 bg-ember-500/10 text-ember-200 hover:bg-ember-500/20' }}"
                                                         title="{{ $directPdf ? 'Reemplazar ficha técnica PDF' : 'Subir ficha técnica PDF' }}"
                                                     >
                                                         <x-ui.icon name="action.upload_file" size="sm" />

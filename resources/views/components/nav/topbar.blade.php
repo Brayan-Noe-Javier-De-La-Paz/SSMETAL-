@@ -4,7 +4,7 @@
     $resolvedTitle = $title ?: (View::hasSection('topbar_title') ? trim((string) View::yieldContent('topbar_title')) : \App\Support\Ui\ViewMeta::title());
     $resolvedIcon = $icon ?: (View::hasSection('topbar_icon') ? trim((string) View::yieldContent('topbar_icon')) : \App\Support\Ui\ViewMeta::icon());
 @endphp
-<header class="sticky top-0 z-30 glass-3 border-b border-white/10 @container/topbar min-w-0 w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 shrink-0 no-print">
+<header class="sticky top-0 z-30 glass-3 border-0! border-b! border-white/10! @container/topbar min-w-0 w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 shrink-0 no-print">
     <div class="flex items-center gap-3 min-w-0">
         <button
             type="button"
