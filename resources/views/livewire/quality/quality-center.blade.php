@@ -22,19 +22,19 @@
                 'Liberación de modelo: si apruebas, el pedido pasa a Hoja de Proceso en Ingeniería; si rechazas, se genera un CAR o SCAR y regresa a Dibujos y modelos.',
             ]"
         >
-            @if (Modules::enabled('quality_gate2'))
-                <div class="{{ Presets::get('tabs.list') }}" role="tablist">
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected="{{ $tab === 'modelos' ? 'true' : 'false' }}"
-                        wire:click="setTab('modelos')"
-                        class="{{ Presets::get('tabs.tab') }} {{ $tab === 'modelos' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
-                    >
-                        <x-ui.icon name="phase.model_release" size="sm" />
-                        <span>Liberación de modelo</span>
-                        <span class="{{ Presets::get('chip.count') }}">{{ $gate1Counts['ready'] ?? 0 }}</span>
-                    </button>
+            <div class="{{ Presets::get('tabs.list') }}" role="tablist">
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected="{{ $tab === 'modelos' ? 'true' : 'false' }}"
+                    wire:click="setTab('modelos')"
+                    class="{{ Presets::get('tabs.tab') }} {{ $tab === 'modelos' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
+                >
+                    <x-ui.icon name="phase.model_release" size="sm" />
+                    <span>Liberación de modelo</span>
+                    <span class="{{ Presets::get('chip.count') }}">{{ $gate1Counts['ready'] ?? 0 }}</span>
+                </button>
+                @if (Modules::enabled('quality_gate2'))
                     <button
                         type="button"
                         role="tab"
@@ -45,22 +45,18 @@
                         <x-ui.icon name="phase.final_inspection" size="sm" />
                         <span>Inspección final</span>
                     </button>
-                </div>
-            @elseif ($tab === 'modelos')
-                <div class="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar liberación de modelo">
-                    @foreach ($gate1Chips as $chip)
-                        <button
-                            type="button"
-                            wire:key="g1-chip-{{ $chip['key'] }}"
-                            wire:click="$set('gate1Filter', '{{ $chip['key'] }}')"
-                            class="{{ Presets::get('chip.base') }} {{ $gate1Filter === $chip['key'] ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
-                        >
-                            <span>{{ $chip['label'] }}</span>
-                            <span class="{{ Presets::get('chip.count') }}">{{ $chip['count'] }}</span>
-                        </button>
-                    @endforeach
-                </div>
-            @endif
+                @endif
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected="{{ $tab === 'formatos' ? 'true' : 'false' }}"
+                    wire:click="setTab('formatos')"
+                    class="{{ Presets::get('tabs.tab') }} {{ $tab === 'formatos' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
+                >
+                    <x-ui.icon name="action.inspect" size="sm" />
+                    <span>Formatos oficiales</span>
+                </button>
+            </div>
 
             <div class="w-full sm:w-64">
                 <input
@@ -92,14 +88,47 @@
             <x-ui.skeleton variant="quality-card" />
         </div>
 
-        <div wire:loading.remove wire:target="setTab,gate1Filter,search" class="flex-1 min-h-0 flex flex-col">
-        @if ($tab === 'modelos')
+        <div wire:loading.flex wire:target="openValidationForm,closeValidationForm,createFormatForSelectedOrder" class="flex-1 min-h-0 flex-col gap-3" aria-busy="true" role="status">
+            <span class="sr-only">Cargando formato de calidad…</span>
+            <div class="glass-solid rounded-2xl border border-white/10 p-5 space-y-5">
+                <div class="flex items-start justify-between gap-3 border-b border-white/10 pb-4">
+                    <div class="space-y-2">
+                        <div class="h-6 w-36 rounded-full ssmf-skeleton"></div>
+                        <div class="h-6 w-72 max-w-full rounded-md ssmf-skeleton"></div>
+                    </div>
+                    <div class="h-11 w-40 rounded-xl ssmf-skeleton"></div>
+                </div>
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    @for ($i = 0; $i < 4; $i++)
+                        <div class="h-11 w-full rounded-xl ssmf-skeleton"></div>
+                    @endfor
+                </div>
+                <div class="space-y-2.5">
+                    @for ($r = 0; $r < 4; $r++)
+                        <div class="h-10 w-full rounded-lg ssmf-skeleton"></div>
+                    @endfor
+                </div>
+            </div>
+        </div>
+
+        <div wire:loading.remove wire:target="setTab,gate1Filter,search,openValidationForm,closeValidationForm,createFormatForSelectedOrder" class="flex-1 min-h-0 flex flex-col">
+        @if ($modalOrderId && $modalFormType === 'F-CCL-RDM')
+            <livewire:shared.dimensional-report-modal
+                :order-id="$modalOrderId"
+                form-type="F-CCL-RDM"
+                :key="'dim-ccl-' . $modalOrderId"
+            />
+        @elseif ($tab === 'modelos')
             <div class="flex-1 min-h-0 flex flex-col">
                 @include('livewire.quality.partials.gate1-models')
             </div>
-        @else
+        @elseif ($tab === 'inspecciones')
             <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-4">
                 @include('livewire.quality.partials.gate2-inspections')
+            </div>
+        @else
+            <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-4">
+                @include('livewire.quality.partials.quality-formats-panel')
             </div>
         @endif
         </div>
@@ -107,6 +136,29 @@
 
     @if ($checklistOrderId)
         <livewire:production.order-checklist-drawer :order-id="$checklistOrderId" :key="'chk-qual-' . $checklistOrderId" />
+    @endif
+
+    @if ($modalOrderId && $modalFormType === 'F-CCL-LDM')
+        <livewire:quality.mold-release-modal
+            :order-id="$modalOrderId"
+            :work-order-id="$modalWorkOrderId"
+            :form-id="$modalFormId"
+            :key="'ldm-' . $modalOrderId . '-' . ($modalFormId ?? 'new')"
+        />
+    @elseif ($modalOrderId && $modalFormType === 'F-CCL-MTL')
+        <livewire:quality.material-release-modal
+            :order-id="$modalOrderId"
+            :work-order-id="$modalWorkOrderId"
+            :form-id="$modalFormId"
+            :key="'mtl-' . $modalOrderId . '-' . ($modalFormId ?? 'new')"
+        />
+    @elseif ($modalOrderId && $modalFormType === 'F-CCL-RRI')
+        <livewire:quality.internal-rejection-modal
+            :order-id="$modalOrderId"
+            :work-order-id="$modalWorkOrderId"
+            :form-id="$modalFormId"
+            :key="'rri-' . $modalOrderId . '-' . ($modalFormId ?? 'new')"
+        />
     @endif
 </div>
 

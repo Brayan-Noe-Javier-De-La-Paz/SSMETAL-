@@ -8,6 +8,8 @@
     $order = $row['order'];
     $step = $row['step'];
     $attachments = $row['attachments'];
+    $cclRdmForm = $row['cclRdmForm'] ?? null;
+    $hasSignedCclRdm = (bool) ($row['hasSignedCclRdm'] ?? false);
     $released = $step?->estado === 'completado';
     $openCar = $order->carRequests->firstWhere('estado', 'abierto');
     $accent = match (true) {
@@ -112,6 +114,69 @@
         </div>
     @endif
 
+    {{-- Formato de verificación de Calidad (obligatorio firmado para liberar modelo) + rechazo interno --}}
+    <div
+        x-data="{ hasLocalDraft: Boolean(localStorage.getItem('ssmf_draft_F-CCL-RDM_order_{{ $order->id }}')) }"
+        x-on:validation-form-updated.window="hasLocalDraft = Boolean(localStorage.getItem('ssmf_draft_F-CCL-RDM_order_{{ $order->id }}'))"
+        class="rounded-xl border {{ $hasSignedCclRdm ? 'border-ok/35 bg-ok/8' : 'border-ember-500/35 bg-ember-500/8' }} p-3 space-y-2"
+    >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <span class="text-label text-slate-200">Formato de verificación de Calidad</span>
+                @if ($cclRdmForm)
+                    <x-ui.badge group="validation_form_status" :value="$cclRdmForm->estatus" />
+                    @if ($cclRdmForm->fuera_de_tolerancia)
+                        <x-ui.badge variant="warn">Cotas fuera de tol.</x-ui.badge>
+                    @endif
+                @else
+                    <span x-show="hasLocalDraft" x-cloak>
+                        <x-ui.badge variant="warn">Borrador pendiente</x-ui.badge>
+                    </span>
+                    <span x-show="!hasLocalDraft">
+                        <x-ui.badge variant="neutral">Pendiente</x-ui.badge>
+                    </span>
+                @endif
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+                @if ($cclRdmForm)
+                    <a
+                        href="{{ route('exports.pdf.validation-form', $cclRdmForm) }}"
+                        target="_blank"
+                        rel="noopener"
+                        class="{{ Presets::cls('btn.base') }} {{ Presets::get('btn.ghost') }} min-h-11 px-3 text-xs"
+                    >
+                        <x-ui.icon name="action.download" size="sm" />
+                        <span>Descargar PDF</span>
+                    </a>
+                @endif
+                @if ($canInspect)
+                    <x-ui.btn
+                        :variant="$hasSignedCclRdm ? 'secondary' : 'primary'"
+                        icon="action.inspect"
+                        wire:click="openValidationForm({{ $order->id }}, 'F-CCL-RDM')"
+                        class="min-h-11 px-3.5 text-xs"
+                    >
+                        @if ($hasSignedCclRdm)
+                            Ver verificación de Calidad
+                        @elseif ($cclRdmForm)
+                            Subir formato firmado
+                        @else
+                            <span x-text="hasLocalDraft ? 'Continuar borrador · Verificación' : 'Llenar verificación de Calidad'"></span>
+                        @endif
+                    </x-ui.btn>
+                    <x-ui.btn variant="ghost" wire:click="openValidationForm({{ $order->id }}, 'F-CCL-RRI')" class="min-h-11 px-3 text-xs text-bad">
+                        Rechazo interno
+                    </x-ui.btn>
+                @endif
+            </div>
+        </div>
+        @if ($cclRdmForm?->fuera_de_tolerancia && filled($cclRdmForm->datos_json['resumen_fuera'] ?? null))
+            <p class="text-xs text-warn">{{ $cclRdmForm->datos_json['resumen_fuera'] }}</p>
+        @elseif (! $hasSignedCclRdm && ! $released)
+            <p class="text-xs text-slate-300" x-text="hasLocalDraft ? 'Tienes un borrador iniciado de la verificación. Retómalo, descarga el PDF y súbelo firmado.' : 'Llena la verificación de Calidad, descarga el PDF, recaba firmas y súbelo para poder liberar el modelo.'"></p>
+        @endif
+    </div>
+
     @php
         $isReadyForQuality = $step?->estado === 'en_curso' && $openCar === null && $order->hasEngineeringModelRelease();
         $waitingEngValidation = $step?->estado === 'en_curso' && $openCar === null && ! $order->hasEngineeringModelRelease();
@@ -155,20 +220,14 @@
     @if ($canShowQualityForm)
         @php
             $selectedCarType = $carTypeByOrder[$order->id] ?? 'CAR';
-            $orderChecks = $modelChecksByOrder[$order->id] ?? [];
-            $initialQualityChecks = [];
-            foreach (array_keys(QualityGateService::REQUIRED_MODEL_CHECKS) as $ck) {
-                $initialQualityChecks[$ck] = ! empty($orderChecks[$ck]);
-            }
+            $canApproveQuality = ! $doubleReleaseBlocked && ($hasSignedCclRdm || $masterOverrideChecked);
         @endphp
         <div
             class="space-y-3 pt-2 border-t border-white/10"
             x-data="{
                 mode: 'approve',
-                checks: @js($initialQualityChecks),
                 notes: @js((string) ($notesByOrder[$order->id] ?? '')),
-                action: @js((string) ($carActionByOrder[$order->id] ?? '')),
-                blocked: {{ $doubleReleaseBlocked ? 'true' : 'false' }}
+                action: @js((string) ($carActionByOrder[$order->id] ?? ''))
             }"
         >
             {{-- Selector exclusivo: Aprobar vs Rechazar --}}
@@ -176,7 +235,7 @@
                 <button
                     type="button"
                     x-on:click="mode = 'approve'"
-                    class="rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5"
+                    class="min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5"
                     :class="mode === 'approve' ? 'border-ok/60 bg-ok/15 text-ok' : 'border-white/10 bg-white/3 text-slate-300 hover:bg-white/6'"
                 >
                     <x-ui.icon name="state.approved" size="sm" />
@@ -185,7 +244,7 @@
                 <button
                     type="button"
                     x-on:click="mode = 'reject'"
-                    class="rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5"
+                    class="min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5"
                     :class="mode === 'reject' ? 'border-bad/60 bg-bad/15 text-bad' : 'border-white/10 bg-white/3 text-slate-300 hover:bg-white/6'"
                 >
                     <x-ui.icon name="state.car" size="sm" />
@@ -193,34 +252,28 @@
                 </button>
             </div>
 
-            {{-- Formulario 1: Aprobar y liberar --}}
+            {{-- Formulario 1: Aprobar y liberar (respaldado por F-CCL-RDM firmado) --}}
             <div x-show="mode === 'approve'" class="space-y-2.5">
-                <div class="rounded-xl border border-white/10 bg-ink-950/50 p-2.5 space-y-1.5">
-                    <div class="text-label text-slate-300">Verificación técnica obligatoria para liberar</div>
-                    @foreach (QualityGateService::REQUIRED_MODEL_CHECKS as $checkKey => $checkLabel)
-                        <label wire:key="g1-chk-{{ $order->id }}-{{ $checkKey }}" class="flex items-start gap-2 text-xs text-slate-200 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                wire:model="modelChecksByOrder.{{ $order->id }}.{{ $checkKey }}"
-                                x-model="checks['{{ $checkKey }}']"
-                                class="mt-0.5 rounded border-white/25 bg-ink-900 text-ember-500 focus:ring-ember-500/40"
-                            />
-                            <span>{{ $checkLabel }}</span>
-                        </label>
-                    @endforeach
-                    @error('quality_checks')
-                        <p class="text-xs text-bad">{{ $message }}</p>
-                    @enderror
-                </div>
+                <input
+                    type="text"
+                    wire:model="notesByOrder.{{ $order->id }}"
+                    placeholder="Observaciones de liberación de Calidad (opcional)…"
+                    class="{{ Presets::cls('field.control') }} text-sm"
+                />
 
-                <div class="flex justify-end">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    @if (! $canApproveQuality)
+                        <span class="text-xs text-warn">Sube primero el formato F-CCL-RDM firmado para habilitar la liberación.</span>
+                    @else
+                        <span class="text-xs text-ok">Formato F-CCL-RDM firmado listo para liberar.</span>
+                    @endif
                     <x-ui.btn
-                        size="sm"
                         variant="primary"
                         icon="state.approved"
                         wire:click="releaseModel({{ $order->id }}, true)"
+                        wire:target="releaseModel({{ $order->id }}, true)"
                         wire:loading.attr="disabled"
-                        x-bind:disabled="blocked || !Object.values(checks).every(Boolean)"
+                        :disabled="! $canApproveQuality"
                     >
                         {{ $order->isModelOnlyRoute() ? 'Liberar y finalizar pedido' : 'Liberar y enviar a Ingeniería' }}
                     </x-ui.btn>

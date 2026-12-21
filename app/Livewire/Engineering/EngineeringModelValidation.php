@@ -6,6 +6,7 @@ use App\Models\Attachment;
 use App\Models\Order;
 use App\Models\ProcessChecklistStep;
 use App\Models\User;
+use App\Models\ValidationForm;
 use App\Services\Engineering\AttachmentService;
 use App\Services\Floor\ChecklistService;
 use App\Services\Quality\QualityGateService;
@@ -64,6 +65,8 @@ class EngineeringModelValidation extends Component
     public array $masterOverrideByOrder = [];
 
     public ?int $checklistOrderId = null;
+
+    public ?int $dimensionalOrderId = null;
 
     public function mount(): void
     {
@@ -226,7 +229,7 @@ class EngineeringModelValidation extends Component
     {
         $user = $this->currentUser();
         abort_unless($user && $user->canValidateEngineering(), 403);
-        $this->resetErrorBag(['liberacion_ingenieria', 'engineering_checks', 'master_override']);
+        $this->resetErrorBag(['liberacion_ingenieria', 'engineering_checks', 'master_override', 'formato_firmado']);
 
         try {
             $quality->releaseModelByEngineering(
@@ -247,6 +250,18 @@ class EngineeringModelValidation extends Component
         $this->dispatch('toast', type: 'success', message: '1ª validación de Ingeniería aprobada. Pedido enviado a Control de calidad para 2ª validación.');
     }
 
+    public function openDimensionalForm(int $orderId): void
+    {
+        abort_unless($this->currentUser()?->activo, 403);
+        $this->dimensionalOrderId = $orderId;
+    }
+
+    #[On('close-validation-form-modal')]
+    public function closeDimensionalForm(): void
+    {
+        $this->dimensionalOrderId = null;
+    }
+
     public function openChecklist(int $orderId): void
     {
         abort_unless($this->currentUser()?->activo, 403);
@@ -261,6 +276,7 @@ class EngineeringModelValidation extends Component
 
     #[On('checklist-updated')]
     #[On('order-360-updated')]
+    #[On('validation-form-updated')]
     public function refreshBoard(): void {}
 
     public function render(ChecklistService $checklist): View
@@ -269,8 +285,19 @@ class EngineeringModelValidation extends Component
         abort_unless($user && $user->activo, 403);
 
         $orders = $this->loadOrders();
-        $attachmentsByOrder = $this->loadAttachmentsByOrder($orders->pluck('id')->all());
-        [$rows, $counts] = $this->buildBoardRows($orders, $attachmentsByOrder, $checklist);
+        $orderIds = $orders->pluck('id')->all();
+        $attachmentsByOrder = $this->loadAttachmentsByOrder($orderIds);
+        $ingFormsByOrder = $orderIds === []
+            ? collect()
+            : ValidationForm::query()
+                ->with('signedAttachment')
+                ->whereIn('pedido_id', $orderIds)
+                ->where('tipo_formato', ValidationForm::TYPE_ING_RDM)
+                ->orderByDesc('id')
+                ->get()
+                ->groupBy('pedido_id')
+                ->map(static fn ($group) => $group->first());
+        [$rows, $counts] = $this->buildBoardRows($orders, $attachmentsByOrder, $ingFormsByOrder, $checklist);
 
         $foundryRows = array_values(array_filter(
             $rows,
@@ -346,11 +373,13 @@ class EngineeringModelValidation extends Component
     /**
      * @param  \Illuminate\Database\Eloquent\Collection<int, Order>  $orders
      * @param  \Illuminate\Support\Collection<int, \Illuminate\Support\Collection<int, Attachment>>  $attachmentsByOrder
+     * @param  \Illuminate\Support\Collection<int, ValidationForm>  $ingFormsByOrder
      * @return array{0: array<int, array<string, mixed>>, 1: array{pending: int, waiting_model: int, validated: int, all: int}}
      */
     private function buildBoardRows(
         \Illuminate\Database\Eloquent\Collection $orders,
         \Illuminate\Support\Collection $attachmentsByOrder,
+        \Illuminate\Support\Collection $ingFormsByOrder,
         ChecklistService $checklist,
     ): array {
         $counts = [
@@ -401,6 +430,8 @@ class EngineeringModelValidation extends Component
                 default => 4,
             };
 
+            $ingForm = $ingFormsByOrder[$order->id] ?? null;
+
             $rows[] = [
                 'order' => $order,
                 'step' => $gateStep,
@@ -411,6 +442,8 @@ class EngineeringModelValidation extends Component
                 'hasModelDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => in_array($a->categoria, ['dibujo_modelo', 'dibujo_tecnico', 'plano'], true)),
                 'hasTechnicalDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => in_array($a->categoria, ['dibujo_modelo', 'dibujo_tecnico', 'plano'], true)),
                 'attachments' => $orderAttachments,
+                'ingRdmForm' => $ingForm,
+                'hasSignedIngRdm' => (bool) $ingForm?->isSigned(),
                 'priority' => $priority,
             ];
         }

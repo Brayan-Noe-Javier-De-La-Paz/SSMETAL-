@@ -13,6 +13,8 @@
     $hasModelDrawing = $row['hasModelDrawing'];
     $hasTechnicalDrawing = $row['hasTechnicalDrawing'];
     $attachments = $row['attachments'];
+    $ingRdmForm = $row['ingRdmForm'] ?? null;
+    $hasSignedIngRdm = (bool) ($row['hasSignedIngRdm'] ?? false);
     $isUploadingHere = $uploadOrderId === $order->id;
     $isModelOnly = $order->isModelOnlyRoute();
     $requiresModelDrawing = $order->requiresDoubleModelRelease();
@@ -196,6 +198,66 @@
         @endif
     </div>
 
+    {{-- Formato de validación de Ingeniería (obligatorio firmado para aprobar 1ª validación) --}}
+    <div
+        x-data="{ hasLocalDraft: Boolean(localStorage.getItem('ssmf_draft_F-ING-RDM_order_{{ $order->id }}')) }"
+        x-on:validation-form-updated.window="hasLocalDraft = Boolean(localStorage.getItem('ssmf_draft_F-ING-RDM_order_{{ $order->id }}'))"
+        class="rounded-xl border {{ $hasSignedIngRdm ? 'border-ok/35 bg-ok/8' : 'border-ember-500/35 bg-ember-500/8' }} p-3 space-y-2"
+    >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <span class="text-label text-slate-200">Formato de validación de Ingeniería</span>
+                @if ($ingRdmForm)
+                    <x-ui.badge group="validation_form_status" :value="$ingRdmForm->estatus" />
+                    @if ($ingRdmForm->fuera_de_tolerancia)
+                        <x-ui.badge variant="warn">Cotas fuera de tol.</x-ui.badge>
+                    @endif
+                @else
+                    <span x-show="hasLocalDraft" x-cloak>
+                        <x-ui.badge variant="warn">Borrador pendiente</x-ui.badge>
+                    </span>
+                    <span x-show="!hasLocalDraft">
+                        <x-ui.badge variant="neutral">Pendiente</x-ui.badge>
+                    </span>
+                @endif
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+                @if ($ingRdmForm)
+                    <a
+                        href="{{ route('exports.pdf.validation-form', $ingRdmForm) }}"
+                        target="_blank"
+                        rel="noopener"
+                        class="{{ Presets::cls('btn.base') }} {{ Presets::get('btn.ghost') }} min-h-11 px-3 text-xs"
+                    >
+                        <x-ui.icon name="action.download" size="sm" />
+                        <span>Descargar PDF</span>
+                    </a>
+                @endif
+                @if ($canValidate)
+                    <x-ui.btn
+                        :variant="$hasSignedIngRdm ? 'secondary' : 'primary'"
+                        icon="action.inspect"
+                        wire:click="openDimensionalForm({{ $order->id }})"
+                        class="min-h-11 px-3.5 text-xs"
+                    >
+                        @if ($hasSignedIngRdm)
+                            Ver formato de Ingeniería
+                        @elseif ($ingRdmForm)
+                            Subir formato firmado
+                        @else
+                            <span x-text="hasLocalDraft ? 'Continuar borrador · Validación' : 'Llenar formato de validación'"></span>
+                        @endif
+                    </x-ui.btn>
+                @endif
+            </div>
+        </div>
+        @if ($ingRdmForm?->fuera_de_tolerancia && filled($ingRdmForm->datos_json['resumen_fuera'] ?? null))
+            <p class="text-xs text-warn">{{ $ingRdmForm->datos_json['resumen_fuera'] }}</p>
+        @elseif (! $hasSignedIngRdm && $readyForEng)
+            <p class="text-xs text-slate-300" x-text="hasLocalDraft ? 'Tienes un borrador iniciado de este formato. Retómalo, descarga el PDF y súbelo firmado.' : 'Llena el formato de validación de Ingeniería, descarga el PDF, recaba firmas y súbelo para poder aprobar.'"></p>
+        @endif
+    </div>
+
     @php
         $masterOverrideChecked = $isMaster && ! empty($masterOverrideByOrder[$order->id]);
         $canShowEngValidationForm = $canValidate && ($readyForEng || ($isMaster && ! $engValidated && $masterOverrideChecked));
@@ -237,45 +299,29 @@
 
         @if (! $effectiveMissingDrawing)
         @php
-            $initialEngChecks = [];
-            foreach (array_keys(QualityGateService::REQUIRED_ENGINEERING_CHECKS) as $ck) {
-                $initialEngChecks[$ck] = ! empty($orderChecks[$ck]);
-            }
+            $canApproveEng = $hasSignedIngRdm || $masterOverrideChecked;
         @endphp
-        <div
-            class="space-y-2.5 pt-2 border-t border-white/10"
-            x-data="{ checks: @js($initialEngChecks) }"
-        >
-            <div class="rounded-xl border border-white/10 bg-ink-950/50 p-2.5 space-y-1.5">
-                <div class="text-label text-slate-300">1ª Validación técnica obligatoria de Ingeniería</div>
-                @foreach (QualityGateService::REQUIRED_ENGINEERING_CHECKS as $checkKey => $checkLabel)
-                    <label wire:key="eng-chk-{{ $order->id }}-{{ $checkKey }}" class="flex items-start gap-2 text-xs text-slate-200 cursor-pointer">
-                        <input
-                            type="checkbox"
-                            wire:model="checksByOrder.{{ $order->id }}.{{ $checkKey }}"
-                            x-model="checks['{{ $checkKey }}']"
-                            class="mt-0.5 rounded border-white/25 bg-ink-900 text-ember-500 focus:ring-ember-500/40"
-                        />
-                        <span>{{ $checkLabel }}</span>
-                    </label>
-                @endforeach
-            </div>
-
+        <div class="space-y-2.5 pt-2 border-t border-white/10">
             <input
                 type="text"
                 wire:model="notesByOrder.{{ $order->id }}"
-                placeholder="Agrega observaciones técnicas de Ingeniería para Calidad…"
+                placeholder="Observaciones técnicas de Ingeniería para Calidad (opcional)…"
                 class="{{ Presets::cls('field.control') }} text-sm"
             />
 
-            <div class="flex justify-end">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                @if (! $canApproveEng)
+                    <span class="text-xs text-warn">Sube primero el formato F-ING-RDM firmado para habilitar la aprobación.</span>
+                @else
+                    <span class="text-xs text-ok">Formato F-ING-RDM firmado listo para turnar a Calidad.</span>
+                @endif
                 <x-ui.btn
-                    size="sm"
                     variant="primary"
                     icon="state.approved"
                     wire:click="validateAndSendToQuality({{ $order->id }})"
+                    wire:target="validateAndSendToQuality({{ $order->id }})"
                     wire:loading.attr="disabled"
-                    x-bind:disabled="!Object.values(checks).every(Boolean)"
+                    :disabled="! $canApproveEng"
                 >
                     Aprobar y enviar a Calidad
                 </x-ui.btn>

@@ -129,8 +129,51 @@
             @endfor
         </div>
 
-        <div wire:loading.remove wire:target="setFilter,search" class="flex-1 min-h-0 flex flex-col">
-            @if ($rows === [])
+        <div wire:loading.flex wire:target="openDimensionalForm,closeDimensionalForm" class="flex-1 min-h-0 flex-col gap-3" aria-busy="true" role="status">
+            <span class="sr-only">Cargando formato dimensional…</span>
+            <div class="glass-solid rounded-2xl border border-white/10 p-5 space-y-5">
+                <div class="flex items-start justify-between gap-3 border-b border-white/10 pb-4">
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2">
+                            <div class="h-8 w-32 rounded-xl ssmf-skeleton"></div>
+                            <div class="h-6 w-28 rounded-full ssmf-skeleton"></div>
+                        </div>
+                        <div class="h-6 w-80 max-w-full rounded-md ssmf-skeleton"></div>
+                        <div class="h-3.5 w-64 max-w-full rounded-md ssmf-skeleton"></div>
+                    </div>
+                    <div class="flex gap-2">
+                        <div class="h-11 w-32 rounded-xl ssmf-skeleton"></div>
+                        <div class="h-11 w-44 rounded-xl ssmf-skeleton"></div>
+                    </div>
+                </div>
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    @for ($i = 0; $i < 8; $i++)
+                        <div class="space-y-1.5">
+                            <div class="h-3 w-20 rounded ssmf-skeleton"></div>
+                            <div class="h-11 w-full rounded-xl ssmf-skeleton"></div>
+                        </div>
+                    @endfor
+                </div>
+                <div class="rounded-xl border border-white/10 p-3 space-y-2.5">
+                    @for ($r = 0; $r < 5; $r++)
+                        <div class="grid grid-cols-6 gap-2">
+                            @for ($c = 0; $c < 6; $c++)
+                                <div class="h-9 rounded-lg ssmf-skeleton"></div>
+                            @endfor
+                        </div>
+                    @endfor
+                </div>
+            </div>
+        </div>
+
+        <div wire:loading.remove wire:target="setFilter,search,openDimensionalForm,closeDimensionalForm" class="flex-1 min-h-0 flex flex-col">
+            @if ($dimensionalOrderId)
+                <livewire:shared.dimensional-report-modal
+                    :order-id="$dimensionalOrderId"
+                    form-type="F-ING-RDM"
+                    :key="'dim-ing-' . $dimensionalOrderId"
+                />
+            @elseif ($rows === [])
                 <x-ui.empty
                     icon="view.engineering_validation"
                     title="Sin pedidos en este filtro de Validación de Ingeniería"

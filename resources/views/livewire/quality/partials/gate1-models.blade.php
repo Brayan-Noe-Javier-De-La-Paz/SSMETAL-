@@ -20,21 +20,19 @@
 @endphp
 
 <section class="flex-1 min-h-0 flex flex-col gap-3">
-    @if (\App\Support\Modules::enabled('quality_gate2'))
-        <div class="shrink-0 flex flex-wrap gap-2" role="group" aria-label="Filtrar liberación de modelo">
-            @foreach ($chips as $chip)
-                <button
-                    type="button"
-                    wire:key="g1-chip-{{ $chip['key'] }}"
-                    wire:click="$set('gate1Filter', '{{ $chip['key'] }}')"
-                    class="{{ Presets::get('chip.base') }} {{ $gate1Filter === $chip['key'] ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
-                >
-                    <span>{{ $chip['label'] }}</span>
-                    <span class="{{ Presets::get('chip.count') }}">{{ $chip['count'] }}</span>
-                </button>
-            @endforeach
-        </div>
-    @endif
+    <div class="shrink-0 flex flex-wrap gap-2" role="group" aria-label="Filtrar liberación de modelo">
+        @foreach ($chips as $chip)
+            <button
+                type="button"
+                wire:key="g1-chip-{{ $chip['key'] }}"
+                wire:click="$set('gate1Filter', '{{ $chip['key'] }}')"
+                class="{{ Presets::get('chip.base') }} {{ $gate1Filter === $chip['key'] ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
+            >
+                <span>{{ $chip['label'] }}</span>
+                <span class="{{ Presets::get('chip.count') }}">{{ $chip['count'] }}</span>
+            </button>
+        @endforeach
+    </div>
 
     @if ($gate1Rows === [])
         <x-ui.empty

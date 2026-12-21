@@ -6,6 +6,7 @@ use App\Models\Attachment;
 use App\Models\Order;
 use App\Models\ProcessChecklistStep;
 use App\Models\User;
+use App\Models\ValidationForm;
 use App\Models\WorkOrder;
 use App\Services\Floor\ChecklistService;
 use App\Services\Quality\QualityGateService;
@@ -75,10 +76,23 @@ class QualityCenter extends Component
 
     public ?int $checklistOrderId = null;
 
+    public ?int $modalOrderId = null;
+
+    public ?int $modalWorkOrderId = null;
+
+    public ?int $modalFormId = null;
+
+    public ?string $modalFormType = null;
+
+    #[Url(as: 'tipo', except: 'all')]
+    public string $formatTypeFilter = 'all';
+
+    public ?int $newFormatOrderId = null;
+
     public function mount(): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        if (!in_array($this->tab, ['modelos', 'inspecciones'], true)) {
+        if (! in_array($this->tab, ['modelos', 'inspecciones', 'formatos'], true)) {
             $this->tab = 'modelos';
         }
         if (! in_array($this->gate1Filter, ['all', 'ready', 'engineering', 'car', 'released'], true)) {
@@ -89,16 +103,43 @@ class QualityCenter extends Component
     public function setTab(string $tab): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        if (in_array($tab, ['modelos', 'inspecciones'], true)) {
+        if (in_array($tab, ['modelos', 'inspecciones', 'formatos'], true)) {
             $this->tab = $tab;
         }
+    }
+
+    public function openValidationForm(int $orderId, string $formType, ?int $workOrderId = null, ?int $formId = null): void
+    {
+        abort_unless($this->currentUser()?->canInspect(), 403);
+        $this->modalOrderId = $orderId;
+        $this->modalFormType = $formType;
+        $this->modalWorkOrderId = $workOrderId;
+        $this->modalFormId = $formId;
+    }
+
+    public function createFormatForSelectedOrder(string $formType): void
+    {
+        abort_unless($this->currentUser()?->canInspect(), 403);
+        if ($this->newFormatOrderId === null) {
+            $this->addError('newFormatOrderId', 'Selecciona un pedido antes de crear el formato.');
+
+            return;
+        }
+        $this->resetErrorBag('newFormatOrderId');
+        $this->openValidationForm($this->newFormatOrderId, $formType);
+    }
+
+    #[On('close-validation-form-modal')]
+    public function closeValidationForm(): void
+    {
+        $this->reset(['modalOrderId', 'modalWorkOrderId', 'modalFormId', 'modalFormType']);
     }
 
     public function releaseModel(int $orderId, bool $approved, QualityGateService $service): void
     {
         $user = $this->currentUser();
         abort_unless($user && $user->canInspect(), 403);
-        $this->resetErrorBag(['notas', 'accion_requerida', 'quality_checks', 'proveedor_externo', 'tipo_car', 'master_override']);
+        $this->resetErrorBag(['notas', 'accion_requerida', 'quality_checks', 'proveedor_externo', 'tipo_car', 'master_override', 'formato_firmado']);
 
         try {
             $order = $service->releaseModel(
@@ -196,6 +237,7 @@ class QualityCenter extends Component
     }
 
     #[On('checklist-updated')]
+    #[On('validation-form-updated')]
     public function refreshQuality(): void
     {
     }
@@ -207,11 +249,36 @@ class QualityCenter extends Component
 
         $like = trim($this->search) !== '' ? '%'.trim($this->search).'%' : null;
         $gate1 = $this->buildGate1Data($like, $checklist);
+        $workOrders = $this->tab === 'inspecciones' ? $this->loadGate2WorkOrders($like) : collect();
+
+        $mtlByOrder = $workOrders->isEmpty()
+            ? collect()
+            : ValidationForm::query()
+                ->with('signedAttachment')
+                ->whereIn('pedido_id', $workOrders->pluck('pedido_id')->unique()->all())
+                ->where('tipo_formato', ValidationForm::TYPE_CCL_MTL)
+                ->orderByDesc('id')
+                ->get()
+                ->groupBy('pedido_id')
+                ->map(static fn ($g) => $g->first());
+
+        $qualityForms = $this->tab === 'formatos' ? $this->loadQualityForms($like) : collect();
+        $orderOptions = $this->tab === 'formatos'
+            ? Order::query()
+                ->with(['product:id,nombre', 'purchaseOrder.client:id,nombre'])
+                ->whereNull('pedido_padre_id')
+                ->orderByDesc('id')
+                ->limit(80)
+                ->get()
+            : collect();
 
         return view('livewire.quality.quality-center', [
             'gate1Rows' => $this->tab === 'modelos' ? $gate1['rows'] : [],
             'gate1Counts' => $gate1['counts'],
-            'workOrders' => $this->tab === 'inspecciones' ? $this->loadGate2WorkOrders($like) : collect(),
+            'workOrders' => $workOrders,
+            'mtlByOrder' => $mtlByOrder,
+            'qualityForms' => $qualityForms,
+            'orderOptions' => $orderOptions,
             'canInspect' => $user->canInspect(),
             'isMaster' => $user->isMaster(),
         ]);
@@ -253,6 +320,17 @@ class QualityCenter extends Component
                 ->orderByDesc('creado_en')
                 ->get()
                 ->groupBy('entidad_id');
+
+        $cclRdmByOrder = $orderIds === []
+            ? collect()
+            : ValidationForm::query()
+                ->with('signedAttachment')
+                ->whereIn('pedido_id', $orderIds)
+                ->where('tipo_formato', ValidationForm::TYPE_CCL_RDM)
+                ->orderByDesc('id')
+                ->get()
+                ->groupBy('pedido_id')
+                ->map(static fn ($g) => $g->first());
 
         $counts = [
             'all' => $orders->count(),
@@ -312,10 +390,14 @@ class QualityCenter extends Component
                 default => 5,
             };
 
+            $cclRdmForm = $cclRdmByOrder[$order->id] ?? null;
+
             $gate1Rows[] = [
                 'order' => $order,
                 'step' => $gate1Step,
                 'attachments' => $attachmentsByOrder[$order->id] ?? collect(),
+                'cclRdmForm' => $cclRdmForm,
+                'hasSignedCclRdm' => (bool) $cclRdmForm?->isSigned(),
                 'readyForQuality' => $readyForQuality,
                 'waitingEngValidation' => $waitingEngValidation,
                 'priority' => $priority,
@@ -350,6 +432,31 @@ class QualityCenter extends Component
             })
             ->orderByDesc('terminado_en')
             ->limit(30)
+            ->get();
+    }
+
+    /** @return Collection<int, ValidationForm> */
+    private function loadQualityForms(?string $like): Collection
+    {
+        return ValidationForm::query()
+            ->with(['order.product:id,nombre', 'order.purchaseOrder.client:id,nombre', 'workOrder:id,codigo', 'signedAttachment'])
+            ->whereIn('tipo_formato', [
+                ValidationForm::TYPE_CCL_LDM,
+                ValidationForm::TYPE_CCL_MTL,
+                ValidationForm::TYPE_CCL_RRI,
+                ValidationForm::TYPE_CCL_RDM,
+            ])
+            ->when($this->formatTypeFilter !== 'all', fn ($q) => $q->where('tipo_formato', $this->formatTypeFilter))
+            ->when($like, function ($q) use ($like): void {
+                $q->where(function ($sub) use ($like): void {
+                    $sub->whereLike('folio', $like)
+                        ->orWhereHas('order', fn ($o) => $o->whereLike('codigo', $like))
+                        ->orWhereHas('order.product', fn ($p) => $p->whereLike('nombre', $like))
+                        ->orWhereHas('order.purchaseOrder.client', fn ($c) => $c->whereLike('nombre', $like));
+                });
+            })
+            ->orderByDesc('id')
+            ->limit(60)
             ->get();
     }
 

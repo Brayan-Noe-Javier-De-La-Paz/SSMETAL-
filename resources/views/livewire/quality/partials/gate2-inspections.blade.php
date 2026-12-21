@@ -55,6 +55,7 @@
                 @php
                     $latest = $wo->inspections->sortByDesc('id')->first();
                     $gate2Step = $wo->order?->checklistSteps->firstWhere('numero', 12);
+                    $mtlForm = $mtlByOrder[$wo->pedido_id] ?? null;
                 @endphp
                 <x-ui.card wire:key="gate2-wo-{{ $wo->id }}" variant="solid" class="space-y-3">
                     <div class="flex items-start justify-between gap-2">
@@ -75,6 +76,38 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 text-meta border-t border-white/10 pt-2">
                         <span class="num">Peso: <strong class="text-slate-100">{{ Format::kg($wo->peso_kg, 0) }}</strong></span>
                         <span>Etapa 12: <x-ui.badge group="checklist_status" :value="$gate2Step?->estado ?? 'pendiente'" /></span>
+                    </div>
+
+                    <div
+                        x-data="{ hasMtlDraft: Boolean(localStorage.getItem('ssmf_draft_F-CCL-MTL_order_{{ $wo->pedido_id }}')) }"
+                        x-on:validation-form-updated.window="hasMtlDraft = Boolean(localStorage.getItem('ssmf_draft_F-CCL-MTL_order_{{ $wo->pedido_id }}'))"
+                        class="rounded-lg border {{ $mtlForm?->isSigned() ? 'border-ok/35 bg-ok/8' : 'border-ember-500/35 bg-ember-500/8' }} px-2.5 py-2 flex flex-wrap items-center justify-between gap-2"
+                    >
+                        <div class="flex items-center gap-1.5 text-xs">
+                            <span class="font-semibold text-slate-200">Material liberado:</span>
+                            @if ($mtlForm)
+                                <x-ui.badge group="validation_form_status" :value="$mtlForm->estatus" />
+                            @else
+                                <span x-show="hasMtlDraft" x-cloak><x-ui.badge variant="warn">Borrador pendiente</x-ui.badge></span>
+                                <span x-show="!hasMtlDraft"><x-ui.badge variant="neutral">Pendiente</x-ui.badge></span>
+                            @endif
+                        </div>
+                        @if ($canInspect)
+                            <div class="flex items-center gap-1.5">
+                                <x-ui.btn :variant="$mtlForm?->isSigned() ? 'secondary' : 'primary'" wire:click="openValidationForm({{ $wo->pedido_id }}, 'F-CCL-MTL', {{ $wo->id }}, {{ $mtlForm?->id ?? 'null' }})" class="min-h-11 px-3 text-xs">
+                                    @if ($mtlForm?->isSigned())
+                                        Ver material liberado
+                                    @elseif ($mtlForm)
+                                        Subir formato firmado
+                                    @else
+                                        <span x-text="hasMtlDraft ? 'Continuar borrador · Material' : 'Llenar material liberado'"></span>
+                                    @endif
+                                </x-ui.btn>
+                                <x-ui.btn variant="ghost" wire:click="openValidationForm({{ $wo->pedido_id }}, 'F-CCL-RRI', {{ $wo->id }})" class="min-h-11 px-3 text-xs text-bad">
+                                    Rechazo interno
+                                </x-ui.btn>
+                            </div>
+                        @endif
                     </div>
 
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
