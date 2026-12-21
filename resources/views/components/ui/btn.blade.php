@@ -16,13 +16,8 @@
         @endif
     </a>
 @else
-    <button {{ $attributes->merge(['type' => $type])->twMerge($classes) }}>
-        @if ($wireTarget)
-            <x-ui.icon name="misc.loading" size="sm" class="animate-spin" wire:loading wire:target="{{ $wireTarget }}" />
-            @if ($icon)
-                <x-ui.icon :name="$icon" size="sm" wire:loading.remove wire:target="{{ $wireTarget }}" />
-            @endif
-        @elseif ($icon)
+    <button {{ $attributes->merge(['type' => $type])->twMerge($classes) }}@if ($wireTarget) wire:loading.class="ssmf-btn-loading" wire:loading.attr="disabled" wire:target="{{ $wireTarget }}"@endif>
+        @if ($icon)
             <x-ui.icon :name="$icon" size="sm" />
         @endif
         @if (!$slot->isEmpty())

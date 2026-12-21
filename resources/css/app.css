@@ -40,6 +40,7 @@
     --color-info: #60a5fa;
 
     --radius-glass: 1rem;
+    --ease-out-strong: cubic-bezier(0.22, 1, 0.36, 1);
     --shadow-glass:
         0 8px 32px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
     --shadow-glow: 0 0 24px rgb(255 122 26 / 0.35);
@@ -64,6 +65,11 @@
     ::view-transition-new(root) {
         animation-duration: 0ms;
     }
+}
+
+/* Oculta cualquier barra superior de progreso de Livewire/NProgress: usamos skeletons de vista */
+#nprogress {
+    display: none !important;
 }
 
 /* ---------- Vidrio (máx. 3 capas con blur visibles a la vez) ---------- */
@@ -256,6 +262,161 @@
     50% {
         opacity: 0.45;
         transform: scale(0.86);
+    }
+}
+
+@keyframes ssmf-skeleton-shimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+@keyframes ssmf-confirm-pulse {
+    0%,
+    100% {
+        box-shadow:
+            0 0 0 0 rgb(255 122 26 / 0.42),
+            0 0 20px rgb(255 122 26 / 0.28);
+    }
+    50% {
+        box-shadow:
+            0 0 0 6px rgb(255 122 26 / 0),
+            0 0 28px rgb(255 122 26 / 0.46);
+    }
+}
+
+@keyframes ssmf-danger-pulse {
+    0%,
+    100% {
+        box-shadow: 0 0 0 0 rgb(248 113 113 / 0.38);
+    }
+    50% {
+        box-shadow: 0 0 0 6px rgb(248 113 113 / 0);
+    }
+}
+
+@utility ssmf-skeleton {
+    background: linear-gradient(
+        105deg,
+        rgb(255 255 255 / 0.05) 25%,
+        rgb(255 255 255 / 0.12) 50%,
+        rgb(255 255 255 / 0.05) 75%
+    );
+    background-size: 200% 100%;
+    animation: ssmf-skeleton-shimmer 1.4s var(--ease-out-strong) infinite;
+}
+
+@utility ssmf-btn-loading {
+    position: relative;
+    overflow: hidden;
+    pointer-events: none;
+    background-image: linear-gradient(
+        105deg,
+        transparent 25%,
+        rgb(255 255 255 / 0.22) 50%,
+        transparent 75%
+    );
+    background-size: 200% 100%;
+    animation: ssmf-skeleton-shimmer 1.15s linear infinite;
+}
+
+@utility ssmf-btn-confirm {
+    animation: ssmf-confirm-pulse 2.2s ease-in-out infinite;
+    transition:
+        transform 100ms var(--ease-out-strong),
+        filter 150ms ease,
+        background-color 150ms ease,
+        box-shadow 150ms ease;
+    &:hover:not(:disabled) {
+        transform: translateY(-1px);
+    }
+    &:active:not(:disabled) {
+        transform: scale(0.96);
+    }
+    &:disabled {
+        animation: none;
+    }
+}
+
+@utility ssmf-btn-danger {
+    animation: ssmf-danger-pulse 2.4s ease-in-out infinite;
+    transition:
+        transform 100ms var(--ease-out-strong),
+        background-color 150ms ease,
+        border-color 150ms ease;
+    &:active:not(:disabled) {
+        transform: scale(0.96);
+    }
+    &:disabled {
+        animation: none;
+    }
+}
+
+@utility ssmf-btn-cancel {
+    transition:
+        transform 150ms var(--ease-out-strong),
+        background-color 150ms ease,
+        border-color 150ms ease,
+        color 150ms ease;
+    &:hover:not(:disabled) {
+        transform: translateX(-2px);
+    }
+    &:active:not(:disabled) {
+        transform: translateX(-4px) scale(0.97);
+    }
+}
+
+/* ---------- Menú y navegación (Hacerlo Fino §16) ---------- */
+.ssmf-nav {
+    position: relative;
+    transition:
+        background-color 150ms ease,
+        color 150ms ease,
+        border-color 150ms ease,
+        scale 100ms var(--ease-out-strong);
+}
+
+.ssmf-nav::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--color-ember-500);
+    scale: 1 0;
+    transition: scale 200ms var(--ease-out-strong);
+}
+
+.ssmf-nav[aria-current="page"]::before,
+.ssmf-nav[data-current]::before,
+.ssmf-nav[data-nav-pending]::before {
+    scale: 1 1;
+}
+
+.ssmf-nav[data-nav-pending] {
+    background: rgb(255 122 26 / 0.14);
+    color: var(--color-slate-50);
+    font-weight: 600;
+}
+
+.ssmf-nav:active {
+    scale: 0.98;
+}
+
+.ssmf-nav:focus-visible {
+    outline: 2px solid var(--color-ember-400);
+    outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ssmf-nav,
+    .ssmf-nav::before {
+        transition: none;
     }
 }
 

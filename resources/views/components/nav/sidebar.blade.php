@@ -254,14 +254,14 @@
 <aside
     x-show="mobileMenu"
     x-cloak
-    x-transition:enter="transition ease-out duration-250"
+    x-transition:enter="transition ease-out duration-[240ms]"
     x-transition:enter-start="-translate-x-full"
     x-transition:enter-end="translate-x-0"
-    x-transition:leave="transition ease-in duration-200"
+    x-transition:leave="transition ease-in duration-[160ms]"
     x-transition:leave-start="translate-x-0"
     x-transition:leave-end="-translate-x-full"
     x-on:keydown.escape.window="mobileMenu = false"
-    class="fixed inset-y-0 left-0 z-50 w-80 max-w-[85vw] glass-modal border-r border-white/10 flex flex-col lg:hidden no-print"
+    class="fixed inset-y-0 left-0 z-50 w-80 max-w-[85vw] glass-modal bg-ink-950/90! border-0! border-r! border-white/10! flex flex-col lg:hidden no-print"
     aria-label="Navegación principal móvil"
 >
     <div class="flex items-center justify-between gap-3 px-4 h-16 border-b border-white/10 shrink-0">
@@ -282,7 +282,7 @@
         </button>
     </div>
 
-    <nav class="flex-1 overflow-y-auto px-3.5 py-5 space-y-5">
+    <nav wire:navigate:scroll class="flex-1 overflow-y-auto px-3.5 py-5 space-y-5">
         @foreach ($sections as $section)
             <div class="space-y-1.5">
                 <div class="px-3 pb-1 flex items-center gap-2 text-label">
@@ -295,16 +295,21 @@
                     @foreach ($section['items'] as $item)
                         <a
                             href="{{ $item['href'] }}"
-                            wire:navigate
-                            x-on:click="mobileMenu = false"
-                            class="flex items-center justify-between gap-2 px-3 min-h-11 floor:min-h-12 rounded-xl text-body font-medium transition-colors {{ $item['active'] ? 'bg-ember-500/15 text-ember-400 border border-ember-500/30' : 'text-slate-300 hover:text-slate-50 hover:bg-white/5 border border-transparent' }}"
+                            @if ($item['active'])
+                                aria-current="page"
+                                x-on:click.prevent="mobileMenu = false; window.ssmfToast ? window.ssmfToast('Ya te encuentras en {{ addslashes($item['label']) }}.', 'info') : $dispatch('toast', { type: 'info', message: 'Ya te encuentras en {{ addslashes($item['label']) }}.' })"
+                            @else
+                                wire:navigate
+                                x-on:click="mobileMenu = false"
+                            @endif
+                            class="ssmf-nav group flex items-center justify-between gap-2 px-3 min-h-11 floor:min-h-12 rounded-xl text-body font-medium {{ $item['active'] ? 'bg-linear-135 from-ember-500 to-ember-600 text-slate-50 font-semibold border border-ember-400/70 shadow-glow' : 'text-slate-300 hover:text-ember-400 hover:bg-ember-500/8 hover:border-ember-500/15 border border-transparent' }}"
                         >
                             <span class="flex items-center gap-3 min-w-0">
-                                <x-ui.icon :name="$item['icon']" size="md" class="{{ $item['active'] ? 'text-ember-400' : 'text-slate-400' }}" />
+                                <x-ui.icon :name="$item['icon']" size="md" class="{{ $item['active'] ? 'text-slate-50' : 'text-slate-400 group-hover:text-ember-400/80 transition-colors' }}" />
                                 <span class="min-w-0 truncate">{{ $item['label'] }}</span>
                             </span>
                             @if (($item['count'] ?? 0) > 0)
-                                <span class="rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-200">{{ $item['count'] }}</span>
+                                <span class="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums {{ $item['active'] ? 'bg-ink-950/30 text-slate-50' : 'bg-white/10 text-slate-200' }}">{{ $item['count'] }}</span>
                             @endif
                         </a>
                     @endforeach
@@ -325,7 +330,7 @@
     x-on:click="if (collapsed && ! $event.target.closest('a, button')) { collapsed = false; }"
     x-on:click.outside="if (! collapsed) { collapsed = true; }"
     x-on:keydown.escape.window="if (! collapsed) { collapsed = true; }"
-    class="hidden lg:flex flex-col fixed inset-y-0 left-0 h-dvh glass-3 border-r border-white/10 transition-[width] duration-200 ease-out z-40 no-print"
+    class="hidden lg:flex flex-col fixed inset-y-0 left-0 h-dvh glass-3 bg-ink-950/80! border-0! border-r! border-white/10! transition-[width] duration-200 ease-out z-40 no-print"
     aria-label="Navegación principal"
 >
     <div
@@ -341,7 +346,7 @@
         </a>
     </div>
 
-    <nav class="flex-1 overflow-y-auto px-3 py-5 space-y-5">
+    <nav wire:navigate:scroll class="flex-1 overflow-y-auto px-3 py-5 space-y-5">
         @foreach ($sections as $section)
             <div class="space-y-1.5">
                 <div x-show="!collapsed" class="px-3 pb-1 flex items-center gap-2 text-label">
@@ -354,17 +359,23 @@
                     @foreach ($section['items'] as $item)
                         <a
                             href="{{ $item['href'] }}"
-                            wire:navigate.hover
+                            @if ($item['active'])
+                                aria-current="page"
+                                x-on:click.prevent="window.ssmfToast ? window.ssmfToast('Ya te encuentras en {{ addslashes($item['label']) }}.', 'info') : $dispatch('toast', { type: 'info', message: 'Ya te encuentras en {{ addslashes($item['label']) }}.' })"
+                            @else
+                                wire:navigate.hover
+                                x-on:click="collapsed = true"
+                            @endif
                             :title="collapsed ? '{{ $item['label'] }}' : ''"
-                            class="flex items-center justify-between gap-2 px-3 min-h-11 floor:min-h-12 rounded-xl text-body font-medium transition-colors {{ $item['active'] ? 'bg-ember-500/15 text-ember-400 border border-ember-500/30' : 'text-slate-300 hover:text-slate-50 hover:bg-white/5 border border-transparent' }}"
+                            class="ssmf-nav group flex items-center justify-between gap-2 px-3 min-h-11 floor:min-h-12 rounded-xl text-body font-medium {{ $item['active'] ? 'bg-linear-135 from-ember-500 to-ember-600 text-slate-50 font-semibold border border-ember-400/70 shadow-glow' : 'text-slate-300 hover:text-ember-400 hover:bg-ember-500/8 hover:border-ember-500/15 border border-transparent' }}"
                             :class="collapsed ? 'justify-center px-0' : ''"
                         >
                             <span class="flex items-center gap-3 min-w-0">
-                                <x-ui.icon :name="$item['icon']" size="md" class="{{ $item['active'] ? 'text-ember-400' : 'text-slate-400' }}" />
+                                <x-ui.icon :name="$item['icon']" size="md" class="{{ $item['active'] ? 'text-slate-50' : 'text-slate-400 group-hover:text-ember-400/80 transition-colors' }}" />
                                 <span x-show="!collapsed" class="min-w-0 truncate">{{ $item['label'] }}</span>
                             </span>
                             @if (($item['count'] ?? 0) > 0)
-                                <span x-show="!collapsed" class="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums {{ $item['active'] ? 'bg-ember-500/25 text-ember-400' : 'bg-white/10 text-slate-300' }}">
+                                <span x-show="!collapsed" class="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums {{ $item['active'] ? 'bg-ink-950/30 text-slate-50' : 'bg-white/10 text-slate-300' }}">
                                     {{ $item['count'] }}
                                 </span>
                             @endif

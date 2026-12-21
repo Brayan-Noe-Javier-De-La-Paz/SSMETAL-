@@ -18,11 +18,6 @@
     }"
     class="bg-transparent text-slate-100 font-sans m-0 min-h-dvh lg:h-dvh lg:overflow-hidden w-full max-w-full overflow-x-clip flex flex-row"
 >
-    {{-- Barra superior fina de carga para peticiones Livewire/navegación --}}
-    <div id="ssmf-top-loader" class="pointer-events-none fixed top-0 inset-x-0 z-50 h-0.5 opacity-0 transition-opacity duration-150 overflow-hidden no-print" aria-hidden="true">
-        <div class="ssmf-progress-bar"></div>
-    </div>
-
     @auth
         <x-nav.sidebar />
     @endauth
@@ -33,6 +28,8 @@
         @endauth
 
         <main class="@container/page flex-1 min-h-0 min-w-0 w-full lg:overflow-y-auto px-4 py-4 sm:px-6 lg:px-8 flex flex-col gap-4">
+            <x-ui.page-skeleton />
+            <div id="ssmf-page-content" class="flex flex-col gap-4">
             @if (session('success'))
                 <div class="glass-1 border-ok/35 px-4 py-3 text-sm text-ok flex items-center gap-2.5" role="status">
                     <x-ui.icon name="state.success" size="md" />
@@ -55,6 +52,7 @@
             @endif
 
             @yield('content')
+            </div>
         </main>
 
         <footer class="shrink-0 px-4 sm:px-6 py-2.5 border-t border-white/10 text-meta flex flex-wrap items-center justify-between gap-2 no-print">

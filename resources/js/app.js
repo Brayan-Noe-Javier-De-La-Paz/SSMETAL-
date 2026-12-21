@@ -82,9 +82,9 @@ window.ssmfConfirm = ({
         customClass: {
             popup: basePopupClass,
             confirmButton:
-                'inline-flex min-h-11 items-center justify-center rounded-xl bg-linear-135 from-ember-600 to-fire-700 px-4 text-sm font-semibold text-slate-50 shadow-glow hover:from-ember-500 hover:to-fire-600 cursor-pointer',
+                'ssmf-btn-confirm inline-flex min-h-11 items-center justify-center rounded-xl bg-linear-135 from-ember-600 to-fire-700 px-4 text-sm font-semibold text-slate-50 shadow-glow hover:from-ember-500 hover:to-fire-600 cursor-pointer',
             cancelButton:
-                'inline-flex min-h-11 items-center justify-center rounded-xl glass-1 px-4 text-sm font-medium text-slate-100 hover:bg-white/10 mr-2 cursor-pointer',
+                'ssmf-btn-cancel inline-flex min-h-11 items-center justify-center rounded-xl glass-1 px-4 text-sm font-medium text-slate-100 hover:bg-white/10 mr-2 cursor-pointer',
             input: 'mt-3 w-full rounded-xl border border-white/15 bg-ink-950/70 p-3 text-base text-slate-100',
         },
     });
@@ -137,38 +137,97 @@ function focusFirstValidationError(showToast = false, errorCount = 0, singleMess
     });
 }
 
-/** Barra de progreso superior discreta para navegaciones y peticiones Livewire lentas (> 180 ms). */
-function setupTopProgressBar() {
-    if (window.__ssmfProgressBound) return;
-    window.__ssmfProgressBound = true;
+/** Resuelve el esqueleto específico según la ruta destino para respetar su geometría real. */
+function resolveSkeletonVariant(urlLike) {
+    let path = '';
+    try {
+        path = new URL(urlLike, window.location.origin).pathname.toLowerCase();
+    } catch (_) {
+        path = String(urlLike || '').toLowerCase();
+    }
 
-    let timer = null;
-    const setVisible = (visible) => {
-        const bar = document.getElementById('ssmf-top-loader');
-        if (!bar) return;
-        bar.classList.toggle('opacity-0', !visible);
-        bar.classList.toggle('opacity-100', visible);
-    };
+    if (path.includes('/dashboard/ejecutivo')) return 'executive-dashboard';
+    if (path === '/' || path.includes('/dashboard/produccion') || path.includes('/dashboard')) return 'operations-dashboard';
+    if (path.includes('/fusiones')) return 'melting-planner';
+    if (path.includes('/piso')) return 'floor-board';
+    if (path.includes('/maquinados')) return 'machining-queue';
+    if (path.includes('/modelos/flujo')) return 'model-workflow';
+    if (path.includes('/ingenieria')) return 'engineering';
+    if (path.includes('/calidad') || path.includes('/almacen/modelos')) return 'quality-warehouse';
+    if (path.includes('/backlog')) return 'backlog';
+    if (/\/pedidos\/\d+\/progreso/.test(path)) return 'order-progress-detail';
+    if (path.includes('/pedidos/progreso')) return 'order-progress-index';
+    if (path.includes('/comercial/alta') || path.includes('/pedidos/nuevo') || path.includes('/ots/nueva')) return 'sales-intake';
+    if (path.includes('/comercial/editar') || /\/pedidos\/\d+\/editar/.test(path)) return 'order-editor';
+    if (path.includes('/catalogos') || path.includes('/usuarios')) return 'catalog-users';
 
-    const scheduleShow = () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => setVisible(true), 180);
-    };
+    return 'reports-audit';
+}
 
-    const hide = () => {
-        clearTimeout(timer);
-        setVisible(false);
-    };
+function showPageSkeleton(urlLike) {
+    const skeleton = document.getElementById('ssmf-page-skeleton');
+    const content = document.getElementById('ssmf-page-content');
+    if (!skeleton) return;
 
-    document.addEventListener('livewire:navigate', scheduleShow);
-    document.addEventListener('livewire:navigated', hide);
+    const variant = resolveSkeletonVariant(urlLike);
+    skeleton.querySelectorAll('[data-skeleton-view]').forEach((el) => {
+        el.hidden = el.getAttribute('data-skeleton-view') !== variant;
+    });
+    skeleton.hidden = false;
+    if (content) content.hidden = true;
+}
+
+function hidePageSkeleton() {
+    const skeleton = document.getElementById('ssmf-page-skeleton');
+    const content = document.getElementById('ssmf-page-content');
+    if (skeleton) skeleton.hidden = true;
+    if (content) content.hidden = false;
+    document.querySelectorAll('.ssmf-nav[data-nav-pending]').forEach((el) => el.removeAttribute('data-nav-pending'));
+}
+
+function setupNavigationSkeleton() {
+    if (window.__ssmfNavSkeletonBound) return;
+    window.__ssmfNavSkeletonBound = true;
+
+    document.addEventListener('livewire:navigate', (event) => {
+        showPageSkeleton(event.detail?.url || window.location.pathname);
+    });
+    document.addEventListener('livewire:navigated', hidePageSkeleton);
+    window.addEventListener('pageshow', hidePageSkeleton);
+
+    document.addEventListener('click', (event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+            return;
+        }
+        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+        if (!link) return;
+        if (link.hasAttribute('download') || link.target === '_blank') return;
+
+        const href = link.getAttribute('href') || '';
+        if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('mailto:') || href.startsWith('tel:')) {
+            return;
+        }
+
+        let targetUrl;
+        try {
+            targetUrl = new URL(href, window.location.origin);
+        } catch (_) {
+            return;
+        }
+
+        if (targetUrl.origin !== window.location.origin) return;
+        if (targetUrl.pathname === window.location.pathname && targetUrl.search === window.location.search) return;
+
+        if (link.classList.contains('ssmf-nav')) {
+            document.querySelectorAll('.ssmf-nav[data-nav-pending]').forEach((el) => el.removeAttribute('data-nav-pending'));
+            link.setAttribute('data-nav-pending', '1');
+        }
+
+        showPageSkeleton(targetUrl.href);
+    });
+
     document.addEventListener('livewire:init', () => {
         if (!window.Livewire?.hook) return;
-        window.Livewire.hook('request', ({ respond, fail }) => {
-            scheduleShow();
-            respond(() => hide());
-            fail(() => hide());
-        });
         window.Livewire.hook('commit', ({ succeed }) => {
             succeed(({ snapshot }) => {
                 try {
@@ -430,7 +489,7 @@ function setupInputRestrictions() {
 
 document.addEventListener('DOMContentLoaded', () => {
     startSsmfClock();
-    setupTopProgressBar();
+    setupNavigationSkeleton();
     setupModalScrollControl();
     setupInputRestrictions();
     if (document.querySelector('[aria-invalid="true"], [data-validation-alert]')) {
@@ -443,23 +502,24 @@ document.addEventListener('livewire:navigated', () => {
     window.__ssmfSyncModalScroll?.();
 });
 
-/** Evita doble envío en formularios clásicos POST/PUT/DELETE conservando el contenido y mostrando spinner. */
+/** Evita doble envío en formularios clásicos POST/PUT/DELETE con shimmer en el botón (sin spinner). */
 document.addEventListener('submit', (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || form.hasAttribute('wire:submit')) return;
     const button = form.querySelector('button[type="submit"]');
     if (button && !button.disabled) {
         button.disabled = true;
-        button.dataset.originalHtml = button.innerHTML;
-        button.innerHTML =
-            '<svg class="size-4 animate-spin shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>Procesando…</span>';
+        button.setAttribute('aria-busy', 'true');
+        button.classList.add('ssmf-btn-loading');
+        button.dataset.ssmfSubmitting = '1';
     }
 });
 
 window.addEventListener('pageshow', () => {
-    document.querySelectorAll('button[type="submit"][data-original-html]').forEach((button) => {
+    document.querySelectorAll('button[type="submit"][data-ssmf-submitting]').forEach((button) => {
         button.disabled = false;
-        button.innerHTML = button.dataset.originalHtml;
-        delete button.dataset.originalHtml;
+        button.removeAttribute('aria-busy');
+        button.classList.remove('ssmf-btn-loading');
+        delete button.dataset.ssmfSubmitting;
     });
 });
