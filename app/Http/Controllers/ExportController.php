@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Material;
 use App\Models\Order;
+use App\Models\ValidationForm;
 use App\Models\WarehouseModel;
 use App\Models\WorkOrder;
 use App\Services\Reports\ExcelExportService;
 use App\Services\Reports\PdfExportService;
+use App\Services\Reports\ValidationFormPdfService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -143,6 +145,19 @@ class ExportController extends Controller
         $document = $pdf->financialSummary($order);
 
         return $request->boolean('descargar')
+            ? $document->download($filename)
+            : $document->stream($filename);
+    }
+
+    public function validationFormPdf(Request $request, ValidationForm $validationForm, ValidationFormPdfService $pdf): Response
+    {
+        abort_unless($request->user()?->activo, 403);
+
+        $safeFolio = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $validationForm->folio) ?: (string) $validationForm->id;
+        $filename = "{$validationForm->tipo_formato}_{$safeFolio}.pdf";
+        $document = $pdf->render($validationForm);
+
+        return $request->boolean('descargar', true)
             ? $document->download($filename)
             : $document->stream($filename);
     }

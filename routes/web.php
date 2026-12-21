@@ -115,6 +115,9 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/exportar/pdf/fusiones', [ExportController::class, 'weeklyMeltsPdf'])->name('exports.pdf.weekly-melts');
     Route::get('/exportar/pdf/modelo/{model}', [ExportController::class, 'modelReceiptPdf'])->name('exports.pdf.model-receipt');
     Route::get('/exportar/pdf/calidad/{workOrder}', [ExportController::class, 'qualityInspectionPdf'])->name('exports.pdf.quality');
+    Route::get('/exportar/pdf/formato-validacion/{validationForm}', [ExportController::class, 'validationFormPdf'])
+        ->whereNumber('validationForm')
+        ->name('exports.pdf.validation-form');
 
     Route::post('/preferencias/modo-piso', [PreferenceController::class, 'toggleFloorMode'])
         ->name('preferences.floor-mode');
