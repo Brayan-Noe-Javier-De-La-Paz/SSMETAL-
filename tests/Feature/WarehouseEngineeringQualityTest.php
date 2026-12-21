@@ -607,6 +607,7 @@ class WarehouseEngineeringQualityTest extends TestCase
         ], $sales, $photo);
 
         $attachmentsService = app(AttachmentService::class);
+        /** @var Attachment $otherStageAttachment */
         $otherStageAttachment = $order->attachments()->firstOrFail();
         $drawingAttachment = $attachmentsService->store(
             UploadedFile::fake()->create('dibujo_v1.pdf', 60, 'application/pdf'),
@@ -616,18 +617,22 @@ class WarehouseEngineeringQualityTest extends TestCase
             $engineer,
         );
 
-        $this->assertFalse(method_exists(EngineeringModelValidation::class, 'deleteAttachment'));
+        $this->assertTrue(method_exists(EngineeringModelValidation::class, 'deleteAttachment'));
         $this->assertFalse(method_exists(TechnicalValidation::class, 'deleteAttachment'));
 
         $this->actingAs($engineer);
 
-        // En 1ª validación no aparece botón "Quitar" y no se puede reemplazar un documento de otra etapa (acreditación visual)
+        // En 1ª validación no se puede reemplazar ni eliminar un documento de otra etapa (acreditación visual)
         Livewire::test(EngineeringModelValidation::class)
-            ->assertDontSee('Quitar')
             ->assertSee('Reemplazar')
+            ->assertSee('Eliminar')
             ->call('selectForReplace', $order->id, $otherStageAttachment->id)
             ->assertHasErrors('archivo')
-            ->assertSet('replaceAttachmentId', null);
+            ->assertSet('replaceAttachmentId', null)
+            ->call('deleteAttachment', $order->id, $otherStageAttachment->id)
+            ->assertHasErrors('archivo');
+
+        $this->assertDatabaseHas($otherStageAttachment->getTable(), ['id' => $otherStageAttachment->id]);
 
         // Sí se puede reemplazar un documento propio (dibujo_modelo) y deja trazabilidad en bitácora
         Livewire::test(EngineeringModelValidation::class)
@@ -641,6 +646,18 @@ class WarehouseEngineeringQualityTest extends TestCase
         $this->assertSame('dibujo_v2.pdf', $drawingAttachment->fresh()->nombre_original);
         $this->assertDatabaseHas((new \App\Models\AuditLog)->getTable(), [
             'accion' => 'documento.reemplazado',
+            'entidad' => 'archivos_adjuntos',
+            'entidad_id' => $drawingAttachment->id,
+        ]);
+
+        // Y también se puede eliminar un documento propio antes de validar (dejando trazabilidad en bitácora)
+        Livewire::test(EngineeringModelValidation::class)
+            ->call('deleteAttachment', $order->id, $drawingAttachment->id)
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseMissing($drawingAttachment->getTable(), ['id' => $drawingAttachment->id]);
+        $this->assertDatabaseHas((new \App\Models\AuditLog)->getTable(), [
+            'accion' => 'documento.eliminado',
             'entidad' => 'archivos_adjuntos',
             'entidad_id' => $drawingAttachment->id,
         ]);

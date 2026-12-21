@@ -106,10 +106,11 @@
                                 <x-ui.btn size="sm" variant="secondary" icon="action.view" :href="route('attachments.preview', $att)" target="_blank" class="min-h-9 px-3 text-xs">
                                     Ver
                                 </x-ui.btn>
+                            @else
+                                <x-ui.btn size="sm" variant="ghost" icon="action.download" :href="route('attachments.download', $att)" class="min-h-9 px-3 text-xs border-white/20 bg-white/8 hover:bg-white/15">
+                                    Descargar
+                                </x-ui.btn>
                             @endif
-                            <x-ui.btn size="sm" variant="ghost" icon="action.download" :href="route('attachments.download', $att)" class="min-h-9 px-3 text-xs border-white/20 bg-white/8 hover:bg-white/15">
-                                Descargar
-                            </x-ui.btn>
                         </div>
                     </li>
                 @endforeach

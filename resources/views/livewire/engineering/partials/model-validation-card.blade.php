@@ -69,22 +69,30 @@
         </div>
     </div>
 
-    @if ($order->acreditacion_visual_notas || $order->medidas_bosquejo)
-        <div class="rounded-xl border border-white/10 bg-white/3 px-3 py-2 text-xs text-slate-200 space-y-0.5">
-            @if ($order->acreditacion_visual_notas)
-                <div><span class="text-meta">Acreditación:</span> {{ $order->acreditacion_visual_notas }}</div>
-            @endif
-            @if ($order->medidas_bosquejo)
-                <div><span class="text-meta">Medidas de referencia:</span> {{ $order->medidas_bosquejo }}</div>
-            @endif
+    @if (filled($order->acreditacion_visual_notas))
+        <div class="rounded-xl border border-info/25 bg-info/8 px-3 py-2 text-xs text-slate-200">
+            <span class="font-semibold text-info">Nota de Flujo de modelos:</span> {{ $order->acreditacion_visual_notas }}
+        </div>
+    @elseif (filled($order->medidas_bosquejo))
+        <div class="rounded-xl border border-info/25 bg-info/8 px-3 py-2 text-xs text-slate-200">
+            <span class="font-semibold text-info">Medidas de referencia (Flujo de modelos):</span> {{ $order->medidas_bosquejo }}
+        </div>
+    @elseif (filled($order->observaciones))
+        <div class="rounded-xl border border-info/25 bg-info/8 px-3 py-2 text-xs text-slate-200">
+            <span class="font-semibold text-info">Nota de Nuevo pedido:</span> {{ $order->observaciones }}
         </div>
     @endif
 
     {{-- Documentos y carga de planos --}}
+    @php
+        $hasSelectedFiles = $isUploadingHere && ($replaceAttachmentId
+            ? (bool) $archivo
+            : (! empty($planosFiles) || ! empty($dibujosFiles) || (bool) $archivo));
+    @endphp
     <div class="rounded-xl border border-white/10 bg-white/3 p-3 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-label">Documentos y planos ({{ $attachments->count() }})</span>
-            @if ($canValidate && ($missingRequiredDrawing || $isUploadingHere))
+            @if ($canValidate && ((! $engValidated && ! $qualityReleased) || $isUploadingHere) && ! ($isUploadingHere && $hasSelectedFiles))
                 <x-ui.btn size="sm" variant="secondary" icon="action.upload_file" wire:click="selectForUpload({{ $order->id }}, '{{ $isModelOnly ? 'dibujo_modelo' : 'plano' }}')" class="min-h-9 px-3 text-xs">
                     {{ $isUploadingHere ? 'Cerrar carga' : ($isModelOnly ? 'Adjuntar dibujo de modelo' : 'Adjuntar plano / dibujo') }}
                 </x-ui.btn>
@@ -92,18 +100,20 @@
         </div>
 
         @if ($attachments->isNotEmpty())
-            <div class="space-y-1.5">
+            <div class="space-y-1.5 max-h-60 overflow-y-auto pr-1">
                 @foreach ($attachments as $att)
                     @php
-                        $canReplaceAtt = $canValidate
-                            && ! $qualityReleased
-                            && in_array($att->categoria, \App\Livewire\Engineering\EngineeringModelValidation::OWN_ATTACHMENT_CATEGORIES, true);
+                        $isOwnCategory = in_array($att->categoria, \App\Livewire\Engineering\EngineeringModelValidation::OWN_ATTACHMENT_CATEGORIES, true);
+                        $canReplaceAtt = $canValidate && ! $qualityReleased && $isOwnCategory;
+                        $canDeleteAtt = $canValidate && ! $engValidated && ! $qualityReleased && $isOwnCategory;
                     @endphp
                     <x-ui.attachment-row
                         wire:key="engval-att-{{ $att->id }}"
                         :attachment="$att"
                         :can-replace="$canReplaceAtt"
                         :replace-action="'selectForReplace(' . $order->id . ', ' . $att->id . ')'"
+                        :can-delete="$canDeleteAtt"
+                        :delete-action="'deleteAttachment(' . $order->id . ', ' . $att->id . ')'"
                     />
                 @endforeach
             </div>
@@ -156,6 +166,7 @@
                             accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
                             hint="Uno o varios planos de pieza (opcional si subes dibujo)."
                             :multiple="true"
+                            :compact="true"
                             clear-action="$set('planosFiles', [])"
                         />
                         <x-ui.dropzone
@@ -167,6 +178,7 @@
                             accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
                             hint="Uno o varios dibujos de modelo (opcional si subes plano)."
                             :multiple="true"
+                            :compact="true"
                             clear-action="$set('dibujosFiles', [])"
                         />
                     </div>

@@ -69,6 +69,12 @@
             </div>
         </div>
 
+        @if (filled($order->observaciones))
+            <div class="shrink-0 rounded-xl border border-info/25 bg-info/8 px-3 py-2 text-xs text-slate-200">
+                <span class="font-semibold text-info">Nota de Nuevo pedido:</span> {{ $order->observaciones }}
+            </div>
+        @endif
+
         {{-- Línea de hitos secuenciales --}}
         <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2">
             @foreach ($milestones as $m)

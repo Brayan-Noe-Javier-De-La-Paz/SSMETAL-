@@ -188,6 +188,40 @@ class EngineeringModelValidation extends Component
         $this->dispatch('toast', type: 'success', message: $message);
     }
 
+    public function deleteAttachment(int $orderId, int $attachmentId, AttachmentService $attachments): void
+    {
+        $user = $this->currentUser();
+        abort_unless($user && $user->canValidateEngineering(), 403);
+        $this->resetErrorBag('archivo');
+
+        $order = Order::query()->findOrFail($orderId);
+        if ($order->hasEngineeringModelRelease() || $order->modelo_estado === 'liberado') {
+            $this->addError('archivo', 'No puedes eliminar documentos después de aprobar la validación de Ingeniería.');
+
+            return;
+        }
+
+        $attachment = Attachment::query()
+            ->where('id', $attachmentId)
+            ->where('entidad_tipo', Order::class)
+            ->where('entidad_id', $orderId)
+            ->firstOrFail();
+
+        if (! in_array($attachment->categoria, self::OWN_ATTACHMENT_CATEGORIES, true)) {
+            $this->addError('archivo', 'Este documento pertenece a una etapa anterior y no puede eliminarse desde esta vista.');
+
+            return;
+        }
+
+        $attachments->delete($attachment, $user);
+
+        if ($this->replaceAttachmentId === $attachmentId) {
+            $this->reset(['uploadOrderId', 'replaceAttachmentId', 'archivo', 'archivoNotas']);
+        }
+
+        $this->dispatch('toast', type: 'success', message: 'Documento técnico eliminado.');
+    }
+
     public function validateAndSendToQuality(int $orderId, QualityGateService $quality): void
     {
         $user = $this->currentUser();
@@ -234,9 +268,39 @@ class EngineeringModelValidation extends Component
         $user = $this->currentUser();
         abort_unless($user && $user->activo, 403);
 
+        $orders = $this->loadOrders();
+        $attachmentsByOrder = $this->loadAttachmentsByOrder($orders->pluck('id')->all());
+        [$rows, $counts] = $this->buildBoardRows($orders, $attachmentsByOrder, $checklist);
+
+        $foundryRows = array_values(array_filter(
+            $rows,
+            static fn (array $row): bool => ! $row['order']->isModelOnlyRoute(),
+        ));
+        $modelOnlyRows = array_values(array_filter(
+            $rows,
+            static fn (array $row): bool => $row['order']->isModelOnlyRoute(),
+        ));
+
+        return view('livewire.engineering.engineering-model-validation', [
+            'rows' => $rows,
+            'foundryRows' => $foundryRows,
+            'modelOnlyRows' => $modelOnlyRows,
+            'counts' => $counts,
+            'categoryOptions' => array_intersect_key(
+                Labels::options('attachment_category'),
+                array_flip(self::OWN_ATTACHMENT_CATEGORIES),
+            ),
+            'canValidate' => $user->canValidateEngineering(),
+            'isMaster' => $user->isMaster(),
+        ]);
+    }
+
+    /** @return \Illuminate\Database\Eloquent\Collection<int, Order> */
+    private function loadOrders(): \Illuminate\Database\Eloquent\Collection
+    {
         $like = trim($this->search) !== '' ? '%'.trim($this->search).'%' : null;
 
-        $orders = Order::query()
+        return Order::query()
             ->with([
                 'purchaseOrder.company:id,codigo',
                 'purchaseOrder.client:id,nombre',
@@ -259,17 +323,36 @@ class EngineeringModelValidation extends Component
             ->orderByDesc('actualizado_en')
             ->limit(60)
             ->get();
+    }
 
-        $orderIds = $orders->pluck('id')->all();
-        $attachmentsByOrder = $orderIds === []
-            ? collect()
-            : Attachment::query()
-                ->where('entidad_tipo', Order::class)
-                ->whereIn('entidad_id', $orderIds)
-                ->orderByDesc('creado_en')
-                ->get()
-                ->groupBy('entidad_id');
+    /**
+     * @param  array<int, int>  $orderIds
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Support\Collection<int, Attachment>>
+     */
+    private function loadAttachmentsByOrder(array $orderIds): \Illuminate\Support\Collection
+    {
+        if ($orderIds === []) {
+            return collect();
+        }
 
+        return Attachment::query()
+            ->where('entidad_tipo', Order::class)
+            ->whereIn('entidad_id', $orderIds)
+            ->orderByDesc('creado_en')
+            ->get()
+            ->groupBy('entidad_id');
+    }
+
+    /**
+     * @param  \Illuminate\Database\Eloquent\Collection<int, Order>  $orders
+     * @param  \Illuminate\Support\Collection<int, \Illuminate\Support\Collection<int, Attachment>>  $attachmentsByOrder
+     * @return array{0: array<int, array<string, mixed>>, 1: array{pending: int, waiting_model: int, validated: int, all: int}}
+     */
+    private function buildBoardRows(
+        \Illuminate\Database\Eloquent\Collection $orders,
+        \Illuminate\Support\Collection $attachmentsByOrder,
+        ChecklistService $checklist,
+    ): array {
         $counts = [
             'pending' => 0,
             'waiting_model' => 0,
@@ -334,27 +417,7 @@ class EngineeringModelValidation extends Component
 
         usort($rows, static fn (array $a, array $b): int => $a['priority'] <=> $b['priority']);
 
-        $foundryRows = array_values(array_filter(
-            $rows,
-            static fn (array $row): bool => ! $row['order']->isModelOnlyRoute(),
-        ));
-        $modelOnlyRows = array_values(array_filter(
-            $rows,
-            static fn (array $row): bool => $row['order']->isModelOnlyRoute(),
-        ));
-
-        return view('livewire.engineering.engineering-model-validation', [
-            'rows' => $rows,
-            'foundryRows' => $foundryRows,
-            'modelOnlyRows' => $modelOnlyRows,
-            'counts' => $counts,
-            'categoryOptions' => array_intersect_key(
-                Labels::options('attachment_category'),
-                array_flip(self::OWN_ATTACHMENT_CATEGORIES),
-            ),
-            'canValidate' => $user->canValidateEngineering(),
-            'isMaster' => $user->isMaster(),
-        ]);
+        return [$rows, $counts];
     }
 
     private function currentUser(): ?User

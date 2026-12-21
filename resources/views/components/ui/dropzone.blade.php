@@ -8,6 +8,7 @@
     'required' => false,
     'clearAction' => null,
     'multiple' => false,
+    'compact' => false,
 ])
 @php
     use App\Support\Ui\Presets;
@@ -61,7 +62,7 @@
 @endphp
 
 <div
-    x-data="{ dragging: false, uploading: false, progress: 0, uploadError: false }"
+    x-data="{ dragging: false, uploading: false, progress: 0, uploadError: false, replaceIndex: null }"
     x-on:livewire-upload-start="uploading = true; uploadError = false; progress = 0"
     x-on:livewire-upload-finish="uploading = false; progress = 100"
     x-on:livewire-upload-cancel="uploading = false; progress = 0"
@@ -85,50 +86,127 @@
         class="sr-only"
     />
 
+    @if ($multiple)
+        <input
+            x-ref="replaceInput"
+            type="file"
+            accept="{{ $normalizedAccept }}"
+            class="sr-only"
+            x-on:change="
+                const selectedFile = $event.target.files?.[0];
+                if (!selectedFile || replaceIndex === null) return;
+                const targetIndex = replaceIndex;
+                uploading = true;
+                uploadError = false;
+                progress = 0;
+                $wire.upload(
+                    '{{ $wireModel }}.' + targetIndex,
+                    selectedFile,
+                    () => { uploading = false; progress = 100; replaceIndex = null; },
+                    () => { uploading = false; uploadError = true; progress = 0; replaceIndex = null; },
+                    (event) => { progress = event.detail.progress; }
+                );
+            "
+        />
+    @endif
+
     @if ($hasMultipleFiles)
         <div class="rounded-xl border border-ember-500/40 bg-white/5 p-3 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <span class="text-xs font-semibold text-ember-300">{{ count($fileList) }} {{ count($fileList) === 1 ? 'archivo seleccionado' : 'archivos seleccionados' }}</span>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <x-ui.btn size="sm" variant="ghost" icon="action.upload_file" x-on:click="uploadError = false; $refs.fileInput.value = ''; $refs.fileInput.click()" class="min-h-8 px-2.5 text-xs">
-                        Reemplazar
+                    <x-ui.btn size="sm" variant="ghost" icon="action.upload_file" x-on:click="uploadError = false; $refs.fileInput.value = ''; $refs.fileInput.click()" class="min-h-8 px-2.5 text-xs border-info/40 bg-info/12 text-info hover:bg-info/22">
+                        Reemplazar todos
                     </x-ui.btn>
                     @if ($clearAction)
                         <x-ui.btn size="sm" variant="danger" icon="action.delete" wire:click="{{ $clearAction }}" class="min-h-8 px-2.5 text-xs">
-                            Eliminar
+                            Vaciar carga
                         </x-ui.btn>
                     @endif
                 </div>
             </div>
-            <div class="space-y-1.5">
+            @if ($compact)
+                <div class="flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-300 border-t border-white/10 pt-2">
+                    <span class="font-medium text-slate-400 mr-0.5">Nomenclatura:</span>
+                    <span class="inline-flex items-center gap-1 rounded-full border border-ember-500/40 bg-ember-500/12 px-2 py-0.5 text-ember-400">
+                        <x-ui.icon name="action.view" size="sm" />
+                        <strong>V</strong> = Ver
+                    </span>
+                    <span class="inline-flex items-center gap-1 rounded-full border border-info/40 bg-info/12 px-2 py-0.5 text-info">
+                        <x-ui.icon name="action.upload_file" size="sm" />
+                        <strong>R</strong> = Reemplazar
+                    </span>
+                    <span class="inline-flex items-center gap-1 rounded-full border border-bad/40 bg-bad/12 px-2 py-0.5 text-bad">
+                        <x-ui.icon name="action.delete" size="sm" />
+                        <strong>E</strong> = Eliminar
+                    </span>
+                </div>
+            @endif
+            <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                 @foreach ($fileList as $idx => $itemFile)
                     @php
                         $itemExt = strtolower((string) (pathinfo($itemFile->getClientOriginalName(), PATHINFO_EXTENSION) ?: $itemFile->getClientOriginalExtension()));
                         $itemCanPreview = in_array($itemExt, ['pdf', 'jpg', 'jpeg', 'png', 'webp'], true);
+                        $itemTempName = $itemFile instanceof TemporaryUploadedFile ? $itemFile->getFilename() : null;
                         $itemViewUrl = null;
-                        if ($itemCanPreview && $itemFile instanceof TemporaryUploadedFile) {
+                        if ($itemCanPreview && $itemTempName) {
                             try {
                                 $itemViewUrl = URL::temporarySignedRoute(
                                     'attachments.preview-temp',
                                     now()->addMinutes(30),
-                                    ['filename' => $itemFile->getFilename()],
+                                    ['filename' => $itemTempName],
                                 );
                             } catch (\Throwable) {
                                 $itemViewUrl = null;
                             }
                         }
                     @endphp
-                    <div wire:key="{{ $id }}-f-{{ $idx }}" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-ink-950/50 px-2.5 py-1.5 text-xs">
+                    <div wire:key="{{ $id }}-f-{{ $idx }}-{{ $itemTempName ?? $itemFile->getClientOriginalName() }}" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-ink-950/50 px-2.5 py-1.5 text-xs">
                         <div class="flex items-center gap-2 min-w-0 flex-1">
                             <x-ui.badge variant="info">{{ strtoupper($itemExt ?: 'DOC') }}</x-ui.badge>
                             <span class="text-slate-100 truncate" title="{{ $itemFile->getClientOriginalName() }}">{{ $itemFile->getClientOriginalName() }}</span>
                             <span class="text-meta num shrink-0">{{ number_format(((int) ($itemFile->getSize() ?? 0)) / 1024, 0) }} KB</span>
                         </div>
-                        @if ($itemViewUrl)
-                            <x-ui.btn size="sm" variant="secondary" icon="action.view" :href="$itemViewUrl" target="_blank" class="min-h-7 px-2.5 text-xs shrink-0">
-                                Ver
+                        <div class="flex flex-wrap items-center gap-1 shrink-0">
+                            @if ($itemViewUrl)
+                                <x-ui.btn
+                                    size="sm"
+                                    variant="secondary"
+                                    icon="action.view"
+                                    :href="$itemViewUrl"
+                                    target="_blank"
+                                    title="Ver"
+                                    aria-label="Ver"
+                                    class="{{ $compact ? 'min-h-7 px-2 text-xs' : 'min-h-7 px-2.5 text-xs' }}"
+                                >
+                                    {{ $compact ? 'V' : 'Ver' }}
+                                </x-ui.btn>
+                            @endif
+                            <x-ui.btn
+                                size="sm"
+                                variant="ghost"
+                                icon="action.upload_file"
+                                title="Reemplazar"
+                                aria-label="Reemplazar"
+                                x-on:click="uploadError = false; replaceIndex = {{ $idx }}; $refs.replaceInput.value = ''; $refs.replaceInput.click()"
+                                class="{{ $compact ? 'min-h-7 px-2 text-xs' : 'min-h-7 px-2.5 text-xs' }} border-info/40 bg-info/12 text-info hover:bg-info/22"
+                            >
+                                {{ $compact ? 'R' : 'Reemplazar' }}
                             </x-ui.btn>
-                        @endif
+                            @if ($itemTempName)
+                                <x-ui.btn
+                                    size="sm"
+                                    variant="danger"
+                                    icon="action.delete"
+                                    title="Eliminar"
+                                    aria-label="Eliminar"
+                                    x-on:click="uploadError = false; $wire.removeUpload('{{ $wireModel }}', @js($itemTempName))"
+                                    class="{{ $compact ? 'min-h-7 px-2 text-xs' : 'min-h-7 px-2.5 text-xs' }}"
+                                >
+                                    {{ $compact ? 'E' : 'Eliminar' }}
+                                </x-ui.btn>
+                            @endif
+                        </div>
                     </div>
                 @endforeach
             </div>
