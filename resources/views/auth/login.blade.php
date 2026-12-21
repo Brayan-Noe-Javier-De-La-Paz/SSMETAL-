@@ -3,13 +3,16 @@
 @section('title', 'SSMF · SFS | Iniciar sesión')
 
 @section('content')
-    <section class="glass-modal max-w-md w-full p-6 sm:p-8 space-y-6">
-        <div class="flex items-center gap-4">
-            <img src="{{ asset('Imagenes/Logo.png') }}" alt="SS Metal Foundry" class="h-12 w-auto object-contain shrink-0">
+    <section class="glass-modal max-w-lg w-full p-6 sm:p-8 space-y-6">
+        <div class="space-y-4">
+            <div class="flex items-center justify-around gap-4 rounded-2xl border border-white/10 bg-white/4 px-4 py-4">
+                <img src="{{ asset('Imagenes/logo-ssmf.png') }}" alt="SS Metal Foundry" class="h-16 sm:h-20 w-auto max-w-[47%] object-contain">
+                <span class="h-12 w-px bg-white/15 shrink-0" aria-hidden="true"></span>
+                <img src="{{ asset('Imagenes/logo-sfs.png') }}" alt="Steel Fused Solution" class="h-16 sm:h-20 w-auto max-w-[45%] object-contain">
+            </div>
             <div class="min-w-0">
                 <div class="text-label text-ember-400">Acceso al sistema</div>
-                <h1 class="text-h1">SSMF · SFS</h1>
-                <p class="text-meta">Control de producción</p>
+                <h1 class="text-h1">Control de producción</h1>
             </div>
         </div>
 

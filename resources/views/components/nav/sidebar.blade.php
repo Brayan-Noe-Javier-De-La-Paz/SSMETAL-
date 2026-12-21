@@ -252,6 +252,14 @@
 
 {{-- Drawer móvil (< lg) --}}
 <aside
+    x-data="{
+        navQuery: '',
+        norm(s) { return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); },
+        matches(text) {
+            const q = this.norm(this.navQuery.trim());
+            return q === '' || this.norm(text).includes(q);
+        }
+    }"
     x-show="mobileMenu"
     x-cloak
     x-transition:enter="transition ease-out duration-[240ms]"
@@ -264,13 +272,11 @@
     class="fixed inset-y-0 left-0 z-50 w-80 max-w-[85vw] glass-modal bg-ink-950/90! border-0! border-r! border-white/10! flex flex-col lg:hidden no-print"
     aria-label="Navegación principal móvil"
 >
-    <div class="flex items-center justify-between gap-3 px-4 h-16 border-b border-white/10 shrink-0">
-        <a href="{{ route('backlog') }}" wire:navigate class="flex items-center gap-3 min-w-0" title="SS Metal Foundry / Steel Fused Solutions">
-            <img src="{{ asset('Imagenes/Logo.png') }}" alt="SS Metal Foundry" class="h-8 w-auto object-contain shrink-0">
-            <div class="min-w-0">
-                <div class="text-sm font-bold tracking-wide text-slate-50 whitespace-nowrap">SSMF <span class="text-fire-500">/</span> SFS</div>
-                <div class="text-meta truncate">Control de producción</div>
-            </div>
+    <div class="flex items-center justify-between gap-2 px-4 h-16 border-b border-white/10 shrink-0">
+        <a href="{{ route('backlog') }}" wire:navigate class="flex items-center gap-2.5 min-w-0" title="SS Metal Foundry / Steel Fused Solutions">
+            <img src="{{ asset('Imagenes/icon-ssmf.png') }}" alt="SSMF" class="h-10 w-auto object-contain shrink-0">
+            <img src="{{ asset('Imagenes/icon-sfs.png') }}" alt="SFS" class="h-10 w-auto object-contain shrink-0">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Menú</span>
         </a>
         <button
             type="button"
@@ -282,9 +288,34 @@
         </button>
     </div>
 
-    <nav wire:navigate:scroll class="flex-1 overflow-y-auto px-3.5 py-5 space-y-5">
+    <div class="px-3.5 pt-3 pb-1 shrink-0">
+        <div class="relative">
+            <x-ui.icon name="nav.search" size="sm" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+                type="search"
+                x-model="navQuery"
+                placeholder="Buscar vista…"
+                aria-label="Buscar vista en el menú"
+                class="w-full min-h-11 rounded-xl border border-white/12 bg-white/5 pl-9 pr-11 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-ember-500/60 focus:outline-none transition-colors duration-150"
+            >
+            <button
+                type="button"
+                x-show="navQuery !== ''"
+                x-on:click="navQuery = ''"
+                aria-label="Limpiar búsqueda"
+                class="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-white/8 transition-colors duration-150 cursor-pointer"
+            >
+                <x-ui.icon name="action.close" size="sm" />
+            </button>
+        </div>
+    </div>
+
+    <nav wire:navigate:scroll class="flex-1 overflow-y-auto px-3.5 py-4 space-y-5">
         @foreach ($sections as $section)
-            <div class="space-y-1.5">
+            @php
+                $sectionSearchText = $section['title'].' '.implode(' ', array_column($section['items'], 'label'));
+            @endphp
+            <div x-show="matches(@js($sectionSearchText))" class="space-y-1.5">
                 <div class="px-3 pb-1 flex items-center gap-2 text-label">
                     @if ($section['step'])
                         <span class="inline-flex items-center justify-center rounded-md border border-ember-500/35 bg-ember-500/12 px-1.5 py-0.5 text-[11px] font-bold text-ember-400 tabular-nums">{{ $section['step'] }}</span>
@@ -294,6 +325,7 @@
                 <div @class(['space-y-1', 'border-l border-white/10 ml-3 pl-2' => (bool) $section['step']])>
                     @foreach ($section['items'] as $item)
                         <a
+                            x-show="matches(@js($item['label'].' '.$section['title']))"
                             href="{{ $item['href'] }}"
                             @if ($item['active'])
                                 aria-current="page"
@@ -324,31 +356,89 @@
 
 {{-- Sidebar escritorio (lg+) en capa superior fija: se despliega al pasar el mouse y se cierra al salir --}}
 <aside
+    x-data="{
+        navQuery: '',
+        searchFocused: false,
+        norm(s) { return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); },
+        matches(text) {
+            const q = this.norm(this.navQuery.trim());
+            return q === '' || this.norm(text).includes(q);
+        },
+        openFirstMatch() {
+            const first = this.$el.querySelector('nav a[href]:not([style*=\'display: none\'])');
+            if (first) { first.click(); }
+        }
+    }"
     :class="collapsed ? 'w-20 cursor-pointer' : 'w-72 xl:w-80 shadow-2xl'"
     x-on:mouseenter="collapsed = false"
-    x-on:mouseleave="collapsed = true"
+    x-on:mouseleave="if (! searchFocused) { collapsed = true; navQuery = ''; }"
     x-on:click="if (collapsed && ! $event.target.closest('a, button')) { collapsed = false; }"
-    x-on:click.outside="if (! collapsed) { collapsed = true; }"
-    x-on:keydown.escape.window="if (! collapsed) { collapsed = true; }"
+    x-on:click.outside="if (! collapsed) { collapsed = true; searchFocused = false; navQuery = ''; }"
+    x-on:keydown.escape.window="if (! collapsed) { collapsed = true; searchFocused = false; navQuery = ''; }"
     class="hidden lg:flex flex-col fixed inset-y-0 left-0 h-dvh glass-3 bg-ink-950/80! border-0! border-r! border-white/10! transition-[width] duration-200 ease-out z-40 no-print"
     aria-label="Navegación principal"
 >
     <div
         class="flex items-center gap-2 h-16 border-b border-white/10 shrink-0"
-        :class="collapsed ? 'justify-center px-2' : 'justify-start px-4'"
+        :class="collapsed ? 'justify-center px-2' : 'justify-between px-4'"
     >
-        <a href="{{ route('backlog') }}" wire:navigate.hover class="flex items-center gap-2.5 xl:gap-3 min-w-0" title="SS Metal Foundry / Steel Fused Solutions">
-            <img src="{{ asset('Imagenes/Logo.png') }}" alt="SS Metal Foundry" class="h-7 xl:h-8 w-auto object-contain shrink-0">
-            <div x-show="!collapsed" class="min-w-0">
-                <div class="text-sm font-bold tracking-wide text-slate-50 whitespace-nowrap">SSMF <span class="text-fire-500">/</span> SFS</div>
-                <div class="text-meta truncate">Control de producción</div>
-            </div>
+        <button
+            type="button"
+            x-show="collapsed"
+            x-on:click="collapsed = false"
+            aria-label="Abrir menú"
+            title="Abrir menú"
+            class="inline-flex items-center justify-center rounded-xl h-11 w-11 text-slate-300 hover:bg-white/8 hover:text-ember-400 transition-colors duration-150 cursor-pointer"
+        >
+            <x-ui.icon name="nav.menu" size="lg" />
+        </button>
+
+        <a
+            x-show="!collapsed"
+            x-cloak
+            href="{{ route('backlog') }}"
+            wire:navigate.hover
+            class="flex items-center gap-3 min-w-0"
+            title="SS Metal Foundry / Steel Fused Solutions"
+        >
+            <img src="{{ asset('Imagenes/icon-ssmf.png') }}" alt="SSMF" class="h-10 w-auto object-contain shrink-0">
+            <img src="{{ asset('Imagenes/icon-sfs.png') }}" alt="SFS" class="h-10 w-auto object-contain shrink-0">
         </a>
+
+        <span x-show="!collapsed" x-cloak class="text-[11px] font-semibold uppercase tracking-widest text-slate-400 shrink-0">Menú</span>
     </div>
 
-    <nav wire:navigate:scroll class="flex-1 overflow-y-auto px-3 py-5 space-y-5">
+    <div x-show="!collapsed" x-cloak class="px-3 pt-3 pb-1 shrink-0">
+        <div class="relative">
+            <x-ui.icon name="nav.search" size="sm" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+                type="search"
+                x-model="navQuery"
+                x-on:focus="searchFocused = true"
+                x-on:blur="searchFocused = false"
+                x-on:keydown.enter.prevent="openFirstMatch()"
+                placeholder="Buscar vista…"
+                aria-label="Buscar vista en el menú"
+                class="w-full min-h-11 rounded-xl border border-white/12 bg-white/5 pl-9 pr-11 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-ember-500/60 focus:outline-none transition-colors duration-150"
+            >
+            <button
+                type="button"
+                x-show="navQuery !== ''"
+                x-on:click="navQuery = ''"
+                aria-label="Limpiar búsqueda"
+                class="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-white/8 transition-colors duration-150 cursor-pointer"
+            >
+                <x-ui.icon name="action.close" size="sm" />
+            </button>
+        </div>
+    </div>
+
+    <nav wire:navigate:scroll class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
         @foreach ($sections as $section)
-            <div class="space-y-1.5">
+            @php
+                $sectionSearchText = $section['title'].' '.implode(' ', array_column($section['items'], 'label'));
+            @endphp
+            <div x-show="collapsed || matches(@js($sectionSearchText))" class="space-y-1.5">
                 <div x-show="!collapsed" class="px-3 pb-1 flex items-center gap-2 text-label">
                     @if ($section['step'])
                         <span class="inline-flex items-center justify-center rounded-md border border-ember-500/35 bg-ember-500/12 px-1.5 py-0.5 text-[11px] font-bold text-ember-400 tabular-nums">{{ $section['step'] }}</span>
@@ -358,6 +448,7 @@
                 <div :class="collapsed ? 'space-y-1' : '{{ $section['step'] ? 'space-y-1 border-l border-white/10 ml-3 pl-2' : 'space-y-1' }}'">
                     @foreach ($section['items'] as $item)
                         <a
+                            x-show="collapsed || matches(@js($item['label'].' '.$section['title']))"
                             href="{{ $item['href'] }}"
                             @if ($item['active'])
                                 aria-current="page"
