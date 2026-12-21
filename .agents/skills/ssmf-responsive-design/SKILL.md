@@ -204,3 +204,10 @@ Para casos especiales usa `clamp()`: `text-[clamp(1.25rem,1rem+1vw,2rem)]`.
 - [ ] Modales/drawers con scroll interno y acciones visibles.
 - [ ] Contenido centrado con tope en 1920+ px; despeje inferior `pb-24`.
 - [ ] Sin `px` fijos en contenedores ni alturas rígidas.
+
+## Añadidos para cubrir huecos
+- Prueba 360, 768, 1024 y 1440 px, en ambas orientaciones de tablet.
+- Usa 100dvh en vistas de pantalla completa.
+- El teclado virtual no debe tapar la acción primaria.
+- En contenedores flex con texto largo usa min-w-0.
+- Prueba zoom al 200 %.

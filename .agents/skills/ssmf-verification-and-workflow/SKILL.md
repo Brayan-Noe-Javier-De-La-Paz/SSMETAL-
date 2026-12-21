@@ -103,3 +103,9 @@ _(Formato: fecha — síntoma → causa → regla nueva.)_
 
 - 2026-11-30 — `composer`/`artisan` fallan con el PHP global (8.2) → el proyecto exige 8.4+ → usar siempre `Invoke-ProjectPhp` tras cargar `tools/runtime.ps1`.
 - 2026-11-30 — `bootstrap/cache/services.php` aparecía como "archivo grande" → es generado → la auditoría de tamaño no escanea `bootstrap/`.
+
+## Añadidos para cubrir huecos
+- No declares terminado sin mostrar la salida de los comandos.
+- En PowerShell revisa $LASTEXITCODE después de cada comando nativo.
+- Cambios visuales: capturas con ssmf-ui-review.
+- No hagas commit ni push sin autorización.

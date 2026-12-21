@@ -70,3 +70,8 @@ Blade y Livewire **nunca** duplican la matriz de transiciones: preguntan al Enum
 - Sobrescribir la fecha/estado anterior sin dejar rastro histórico en bitácora.
 - Calcular la franja (Verde/Naranja/Roja) con lógica distinta en dashboard, Kanban y reportes (centralizar en un único Service/Calculator).
 
+## Añadidos para cubrir huecos
+- Las transiciones permitidas viven en un solo lugar; la interfaz solo muestra las válidas.
+- Revalida el estado actual bajo bloqueo para evitar que dos usuarios avancen la misma etapa.
+- La auditoría guarda usuario, fecha, estado anterior, estado nuevo y motivo, en la misma transacción.
+- Revertir es un evento nuevo, nunca se edita el historial.

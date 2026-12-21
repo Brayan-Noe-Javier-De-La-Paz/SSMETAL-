@@ -147,3 +147,9 @@ Reglas de tabla:
 - [ ] Toda tabla usa `x-ui.table` con `cards` para móvil.
 - [ ] Todo estado se pinta con `x-ui.badge` desde `Labels`.
 - [ ] Lo nuevo y reutilizable quedó en `Presets`/`Labels`/`x-ui.*` con su prueba.
+
+## Añadidos para cubrir huecos
+- Cada x-ui.* documenta variantes, tamaños y estados: foco, cargando, deshabilitado y error.
+- Los componentes propagan $attributes para no perder wire: ni aria-.
+- Antes de crear una variante, confirma que hay dos usos reales.
+- Mantén una pantalla interna con todos los componentes y estados para revisarlos.

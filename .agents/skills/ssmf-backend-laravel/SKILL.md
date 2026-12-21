@@ -149,3 +149,8 @@ try {
 - [ ] Migración nueva e incremental; `SCHEMA.md` actualizado.
 - [ ] Prueba nueva o actualizada y `artisan test` en verde.
 
+## Añadidos para cubrir huecos
+- Activa Model::preventLazyLoading fuera de producción.
+- Toda acción que escribe valida y autoriza en el servidor.
+- Efectos externos (correo, notificación, job) con afterCommit().
+- Excepciones de dominio con mensaje útil para el usuario y detalle técnico en el log, sin datos sensibles.

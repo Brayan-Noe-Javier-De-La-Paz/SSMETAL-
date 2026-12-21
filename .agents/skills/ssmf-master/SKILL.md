@@ -70,6 +70,7 @@ Node/npm sirven **solo para compilar**. `public/build/` se versiona en Git para 
 | `ssmf-deploy-and-cleanup` | Se preparan despliegues, migraciones sobre datos vivos, seeders o retiro de legado (`foundry.css`). |
 | `ssmf-reports-and-files` | Se construyen exportaciones PDF/Excel/CSV o carga/descarga segura de evidencias. |
 | `ssmf-active-scope` | Se tocan menús, navegación, botones de flujo o se pregunta qué módulos están activos vs pausados. |
+| `ssmf-hacerlo-fino` | Se pide "hacerlo fino", pulir o mejorar cualquier menú, pantalla, formulario, tabla, botón, modal o animación. |
 
 ## 4. Flujo de trabajo para una funcionalidad completa
 
@@ -135,3 +136,9 @@ Mientras una vista no se migre, **no mezcles** estilos: usa `foundry.css` en las
 - Al crear una nueva: agrégala a la tabla de la sección 3 y al `AGENTS.md` si cambia una regla global.
 - Si una skill quedó vacía o absorbida por otra, elimínala y quítala del índice.
 - Si cometiste un error y lo corregiste, escribe la lección en la skill correspondiente (sección "Lecciones aprendidas" al final).
+
+## Añadidos para cubrir huecos
+- Antes de tocar código, lee la skill de la tarea y el archivo real afectado; no asumas nombres de clases, rutas ni columnas.
+- Vista nueva: ssmf-ui-craft. Botón, modal o animación: ssmf-motion-and-controls. Lentitud: ssmf-performance-views. Cierre de cualquier vista: ssmf-ui-review.
+- Si dos skills se contradicen, detente y pregunta.
+- Al terminar, informa qué se verificó y qué no.

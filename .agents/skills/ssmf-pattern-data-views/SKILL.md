@@ -133,3 +133,10 @@ Hornos + tablero resumido + cola (pedidos sin programar, modelos faltantes, OTs 
 - [ ] Permisos verificados en servidor.
 - [ ] Sin scroll horizontal de página en 360, 768, 1093, 1366, 1920, 2560.
 - [ ] Reglas de negocio llamadas desde `app/Services`, no reimplementadas.
+
+## Añadidos para cubrir huecos
+- Filtros, orden y página van en la URL con #[Url].
+- Al volver de un detalle se conserva la posición.
+- Kanban: ofrece mover sin arrastrar (menú) para teclado y guantes.
+- Hornos en vivo: muestra la hora de la última actualización y avisa si el dato está viejo.
+- Paneles pesados en islas con defer.

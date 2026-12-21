@@ -62,3 +62,9 @@ public function cancelar(CancelarOtService $service): void
 - Renderizar 10 modales pesados ocultos dentro de un bucle de tabla en lugar de un solo modal/drawer controlado por ID.
 - Apilar `backdrop-blur` en cada fila de tabla o card repetitiva (mata FPS en laptops al 125–150 % y tabletas de piso).
 
+## Añadidos para cubrir huecos
+- #[Locked] no sustituye la autorización: autoriza cada acción pública.
+- Todo método público es invocable desde el navegador; los auxiliares van como protected.
+- No expongas en propiedades públicas datos que el usuario no deba ver.
+- Limita la frecuencia de acciones costosas y valida subidas en el servidor.
+- En tabletas, sin backdrop-filter en elementos repetidos.

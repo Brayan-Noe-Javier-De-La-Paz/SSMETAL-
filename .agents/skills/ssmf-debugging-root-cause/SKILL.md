@@ -58,3 +58,8 @@ description: Protocolo sistemático de diagnóstico de causa raíz para errores 
 - Dejar `dd()`, `dump()`, `ray()` o `console.log()` en el diff final.
 - Reformatear archivos completos mientras se corrige un bug puntual.
 
+## Añadidos para cubrir huecos
+- Reproduce antes de cambiar y lee el error completo.
+- Una hipótesis y un cambio a la vez.
+- En Livewire revisa la petición en la pestaña Network y storage/logs.
+- Tras tres intentos fallidos, detente y replantea.

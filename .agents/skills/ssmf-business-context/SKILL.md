@@ -122,3 +122,8 @@ flowchart LR
 - Tono: español neutro y directo de planta, unidades `kg`, `pzas`, `°C`, `%`. Sin jerga interna en la interfaz como "Compuerta 1/2" ni "G1", y sin paréntesis innecesarios en títulos, botones o etiquetas.
 - **No inventar:** sin datos ficticios de producción/calidad; importación inicial usa SSMF hasta confirmar; niveles "Nivel 1 … Nivel 5" hasta confirmar nombres.
 - **KPIs:** ver definiciones en `ssmf-pattern-data-views` y cálculos agregados con `Format`.
+
+## Añadidos para cubrir huecos
+- Usa un solo término por concepto en código, interfaz y reportes.
+- Si falta una regla de negocio (quién aprueba, si una etapa se puede revertir, qué pasa con un rechazo), pregunta; no la inventes.
+- Documenta los casos excepcionales: cancelación, retrabajo, colada parcial y reasignación de horno.

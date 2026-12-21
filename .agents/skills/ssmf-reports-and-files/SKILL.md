@@ -30,3 +30,8 @@ description: Generación eficiente de reportes (PDF/Excel/CSV) y manejo seguro d
 - Exponer rutas predecibles `/storage/evidencias/ot-1042.pdf` sin verificación de rol.
 - Cargar imágenes de 10 MB sin validar tamaño ni generar compresión/límite para vistas de tableta.
 
+## Añadidos para cubrir huecos
+- Reportes grandes: en cola y por fragmentos (chunkById o lazyById).
+- Neutraliza celdas de CSV/Excel que empiecen con =, +, - o @ cuando vengan de usuarios.
+- Evidencias en disco privado, descarga autorizada, validación de tipo y tamaño, nombre generado.
+- El reporte indica filtros, fecha de emisión y zona horaria.

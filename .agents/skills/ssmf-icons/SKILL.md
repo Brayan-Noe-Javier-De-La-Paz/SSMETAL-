@@ -83,3 +83,8 @@ El paquete Lucide se instala en la **Fase 1**. Hasta entonces `x-ui.icon` pinta 
 | Emoji 🔥 como icono | `state.casting` |
 | `<svg …>` copiado de internet | Registrar el icono en `ui_icons.php` |
 | Icono sin texto ni `aria-label` | Texto visible o `aria-label` |
+
+## Añadidos para cubrir huecos
+- Un significado, un icono en todo el sistema.
+- Icono decorativo con aria-hidden; botón de solo icono con aria-label.
+- Tamaños fijos (16, 20, 24) y sin icono donde el texto basta.

@@ -77,3 +77,9 @@ DB::transaction(function () use ($otId, $piezasColadas): void {
 - Agregar índices duplicados o indexar columnas booleanas aisladas de baja cardinalidad sin criterio.
 - Modificar registros críticos con `update()` masivo saltando reglas del Service.
 
+## Añadidos para cubrir huecos
+- lockForUpdate() solo protege dentro de una transacción.
+- Si aún no existe fila que bloquear (primer folio del año), usa una tabla de contadores y un índice único.
+- Reintenta ante interbloqueo: DB::transaction($fn, 3).
+- Cada filtro u orden frecuente tiene un índice comprobado con EXPLAIN.
+- Prueba la portabilidad en ambos motores antes de afirmarla.

@@ -166,3 +166,10 @@ class AdvanceWorkOrderForm extends Component
 - **Cada vista ejecuta su propio proceso:** `ModelWorkflowBoard` (`/modelos/flujo`) no debe exponer `releaseInQuality()` ni capturar dictámenes de Calidad ni subidas de levantamiento de Ingeniería; cuando una orden está en turno de Calidad o Ingeniería muestra tarjeta de estado con enlace a `quality.center` o `engineering.index`, y `QualityCenter` solo muestra controles de dictamen cuando `gate1Step->estado === 'en_curso'`.
 - **Nombres reales de rutas antes de usar `route()`:** confirmar siempre el nombre exacto en `routes/web.php` (ej. `quality.center`, `models.workflow`, `engineering.index`) para evitar `RouteNotFoundException` por asumir sufijos como `*.index`.
 
+## Añadidos para cubrir huecos
+- Livewire 4: wire:model ignora eventos de hijos (usa .deep si los necesitas).
+- wire:scroll pasa a wire:navigate:scroll.
+- Las etiquetas de componentes deben cerrarse.
+- wire:transition usa View Transitions; los modificadores de v3 no aplican.
+- Usa @island, defer o lazy en zonas caras y data-loading para el estado de carga.
+- Un modal con <dialog> necesita abrirse con showModal(), no escribiendo el atributo open.

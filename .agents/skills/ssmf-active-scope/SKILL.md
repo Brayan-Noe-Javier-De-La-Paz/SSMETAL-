@@ -94,3 +94,8 @@ El cliente pidió enfocar la operación visual únicamente en el tramo del diagr
 - **PROHIBIDO** borrar controladores, componentes Livewire, servicios, migraciones, tablas, rutas o pruebas de los módulos listados en la sección 3.B mientras su estado sea pausado.
 - Solo se podrá eliminar código de un módulo pausado cuando el usuario **confirme explícitamente** que todo el flujo productivo ya quedó cerrado y señale qué módulos quedan fuera del sistema definitivo.
 
+## Añadidos para cubrir huecos
+- Antes de editar un módulo, confirma su estado en config/ssmf_modules.php.
+- Un módulo pausado tampoco debe aparecer en menú, rutas, tareas programadas ni listeners.
+- Prueba que sus rutas respondan 404 o 403, según la convención del proyecto.
+- Al reactivar, revisa migraciones pendientes y permisos.

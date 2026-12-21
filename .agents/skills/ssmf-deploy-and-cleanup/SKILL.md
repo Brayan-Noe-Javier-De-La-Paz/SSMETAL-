@@ -43,3 +43,8 @@ Antes de eliminar un archivo CSS, componente Blade, ruta o método:
 - Depender de `env()` directo fuera de `config/*.php` (rompe con `config:cache`).
 - Dejar `APP_DEBUG=true` o rutas de prueba expuestas al pasar a producción.
 
+## Añadidos para cubrir huecos
+- Respalda y prueba la restauración antes de migrar.
+- Cambios destructivos en dos despliegues: agregar y migrar datos; después retirar.
+- Tras desplegar: php artisan optimize y queue:restart.
+- Ten un plan de reversa y una prueba rápida de las pantallas críticas.

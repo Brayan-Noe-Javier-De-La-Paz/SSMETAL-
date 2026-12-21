@@ -61,3 +61,9 @@ En planta con red intermitente o pantallas táctiles, el doble clic es habitual:
 - Dejar un formulario abierto tras guardar con éxito o cerrarlo antes de confirmar si falló la validación.
 - Usar `alert()` o `confirm()` nativos del navegador.
 
+## Añadidos para cubrir huecos
+- Distingue "sin datos" de "sin resultados con estos filtros".
+- Estados sin conexión (wire:offline), sesión expirada y conflicto de edición.
+- Errores junto al campo y foco en el primero.
+- Toasts para éxito; los errores que exigen acción no desaparecen solos.
+- El anti-doble clic de la interfaz se respalda con idempotencia en el servidor.

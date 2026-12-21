@@ -130,3 +130,9 @@ Un literal repetido en **2 o más** lugares es una constante pendiente.
 - [ ] Sin literales repetidos de estados, colores o iconos.
 - [ ] La lógica de negocio sigue en `app/Services`, no en controlador, Livewire ni vista.
 - [ ] `Invoke-ProjectPhp artisan test --compact` en verde.
+
+## Añadidos para cubrir huecos
+- Antes de crear un helper o componente, busca uno existente.
+- No dividas un archivo solo por contar líneas; divide por responsabilidad.
+- No agregues dependencias sin justificar qué resuelven y cuánto pesan.
+- No mezcles refactor con cambio de comportamiento en el mismo diff.

@@ -94,3 +94,10 @@ Aplica `tabular-nums` (`font-variant-numeric: tabular-nums`) a **todos los núme
 - [ ] Modales/drawers usan `glass-modal`; tarjetas usan `glass-2`.
 - [ ] Todo color, badge y tipografía salen de `app.css` / `Presets`; cifras con `tabular-nums`.
 - [ ] ≤ 3 capas de blur simultáneas; tablas neutras y sin blur por fila.
+
+## Añadidos para cubrir huecos
+- El glass es para capas flotantes; listas y tablas usan superficie sin blur.
+- El acento brasa señala acción o proceso activo, no decora.
+- Define tokens de duración y curva junto a los de color.
+- Verifica contraste sobre el fondo compuesto, incluido el modo piso.
+- Ofrece respaldo opaco con prefers-reduced-transparency.

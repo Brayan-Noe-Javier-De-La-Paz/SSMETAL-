@@ -44,3 +44,7 @@ Formato: `<tipo>(<alcance>): <descripción corta>`
 - Usar `git push --force` en ramas compartidas o reescribir historial ya mergeado.
 - Commitear secretos, credenciales de cPanel/BD o archivos generados ignorados.
 
+## Añadidos para cubrir huecos
+- La especificación incluye criterios de aceptación y lo que queda fuera.
+- Revisa git status antes de empezar y no toques cambios ajenos.
+- Commits pequeños, uno por intención.

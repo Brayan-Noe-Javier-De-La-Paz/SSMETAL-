@@ -55,3 +55,8 @@ public function test_operador_no_puede_cancelar_ot_desde_livewire(): void
 - Usar `sleep()` en tests o depender de la fecha/hora real del sistema para calcular atrasos.
 - Crear registros manuales con 20 campos repetidos en cada test en lugar de mejorar la Factory.
 
+## Añadidos para cubrir huecos
+- Cada regla de negocio prueba el camino válido, el prohibido y el no autorizado.
+- Cubre transiciones de estado y folios duplicados.
+- La concurrencia real se prueba contra MySQL o PostgreSQL, no solo SQLite.
+- Cada error corregido deja una prueba de regresión.
