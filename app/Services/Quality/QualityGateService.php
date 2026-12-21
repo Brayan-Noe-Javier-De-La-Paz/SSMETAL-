@@ -9,6 +9,7 @@ use App\Models\ProcessChecklistStep;
 use App\Models\ProcessStatus;
 use App\Models\QualityInspection;
 use App\Models\User;
+use App\Models\ValidationForm;
 use App\Models\WorkOrder;
 use App\Services\Floor\ChecklistService;
 use App\Support\Ui\NavBadges;
@@ -34,6 +35,7 @@ class QualityGateService
     public function __construct(
         private readonly ChecklistService $checklist,
         private readonly CarService $cars,
+        private readonly ValidationFormService $validationForms,
     ) {}
 
     /**
@@ -51,9 +53,6 @@ class QualityGateService
         abort_unless($user->canValidateEngineering(), 403);
 
         $trimmedNotes = trim((string) $notes);
-        if ($engineeringChecks !== null) {
-            $this->guardEngineeringChecks($engineeringChecks);
-        }
 
         return DB::transaction(function () use ($orderId, $user, $trimmedNotes, $masterOverride): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($orderId);
@@ -112,6 +111,14 @@ class QualityGateService
                     'liberacion_ingenieria' => $user->isMaster()
                         ? 'Falta al menos un archivo técnico (Plano de pieza o Dibujo de modelo). Adjúntalo o marca el check obligatorio de validación Master.'
                         : 'Debes adjuntar al menos 1 archivo (Plano de pieza o Dibujo de modelo) para habilitar y aprobar la 1ª validación de Ingeniería.',
+                ]);
+            }
+
+            if (! $this->validationForms->hasSignedForm($order->id, ValidationForm::TYPE_ING_RDM) && ! $canMasterBypass) {
+                throw ValidationException::withMessages([
+                    'formato_firmado' => $user->isMaster()
+                        ? 'Falta subir el formato F-ING-RDM firmado. Súbelo o marca el check obligatorio de validación Master.'
+                        : 'Debes llenar, descargar y subir el formato F-ING-RDM firmado antes de aprobar la 1ª validación de Ingeniería.',
                 ]);
             }
 
@@ -244,7 +251,13 @@ class QualityGateService
                     $this->guardSequentialModelRelease($order, $steps);
                     $this->guardDoubleReleaseRequirements($order);
                 }
-                $this->guardModelQualityChecks($qualityChecks);
+                if (! $this->validationForms->hasSignedForm($order->id, ValidationForm::TYPE_CCL_RDM) && ! $canMasterBypass) {
+                    throw ValidationException::withMessages([
+                        'formato_firmado' => $user->isMaster()
+                            ? 'Falta subir el formato F-CCL-RDM firmado. Súbelo o marca el check obligatorio de validación Master.'
+                            : 'Debes llenar, descargar y subir el formato F-CCL-RDM firmado antes de liberar el modelo.',
+                    ]);
+                }
                 $this->cars->closePendingForOrder($order, $user);
 
                 if ($canMasterBypass && ! $order->hasEngineeringModelRelease()) {
@@ -379,6 +392,7 @@ class QualityGateService
         array $payload,
         User $user,
         bool $releaseFinalOrder = false,
+        bool $masterOverride = false,
     ): QualityInspection {
         abort_unless($user->canInspect(), 403);
 
@@ -394,11 +408,25 @@ class QualityGateService
         $data = Validator::make($payload, $rules)->validate();
         $data['porosidad'] = (bool) ($data['porosidad'] ?? false);
 
-        return DB::transaction(function () use ($workOrderId, $data, $user, $releaseFinalOrder): QualityInspection {
+        return DB::transaction(function () use ($workOrderId, $data, $user, $releaseFinalOrder, $masterOverride): QualityInspection {
             $workOrder = WorkOrder::query()->lockForUpdate()->findOrFail($workOrderId);
             if ($workOrder->estado !== 'terminado') {
                 throw ValidationException::withMessages([
                     'inspeccion' => 'La OT debe estar terminada para registrar la inspección final de Calidad.',
+                ]);
+            }
+
+            $canMasterBypass = $user->isMaster() && $masterOverride;
+            if (
+                $releaseFinalOrder
+                && $data['dictamen'] === 'aprobado'
+                && ! $canMasterBypass
+                && ! $this->validationForms->hasSignedForm($workOrder->pedido_id, ValidationForm::TYPE_CCL_MTL, $workOrder->id)
+            ) {
+                throw ValidationException::withMessages([
+                    'formato_firmado' => $user->isMaster()
+                        ? 'Falta subir el formato F-CCL-MTL (Material Liberado) firmado. Súbelo o autoriza con check Master.'
+                        : 'Debes llenar, descargar y subir el formato F-CCL-MTL (Material Liberado) firmado antes de liberar el lote final.',
                 ]);
             }
 
@@ -427,34 +455,6 @@ class QualityGateService
 
             return $inspection;
         }, 3);
-    }
-
-    /**
-     * @param  array<string, mixed>  $engineeringChecks
-     */
-    private function guardEngineeringChecks(array $engineeringChecks): void
-    {
-        foreach (array_keys(self::REQUIRED_ENGINEERING_CHECKS) as $key) {
-            if (empty($engineeringChecks[$key])) {
-                throw ValidationException::withMessages([
-                    'engineering_checks' => 'Confirma todos los puntos de la 1ª validación técnica de Ingeniería antes de enviar a Calidad.',
-                ]);
-            }
-        }
-    }
-
-    /**
-     * @param  array<string, mixed>  $qualityChecks
-     */
-    private function guardModelQualityChecks(array $qualityChecks): void
-    {
-        foreach (array_keys(self::REQUIRED_MODEL_CHECKS) as $key) {
-            if (empty($qualityChecks[$key])) {
-                throw ValidationException::withMessages([
-                    'quality_checks' => 'Debes confirmar todos los puntos de verificación técnica de Calidad antes de liberar el modelo.',
-                ]);
-            }
-        }
     }
 
     private function guardDoubleReleaseRequirements(Order $order): void
