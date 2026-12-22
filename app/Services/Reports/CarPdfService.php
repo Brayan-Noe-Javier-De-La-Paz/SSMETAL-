@@ -91,26 +91,36 @@ class CarPdfService
 
     public function generatedFilename(CarRequest $car): string
     {
-        $car->loadMissing('order:id,codigo');
-        $safeType = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) ($car->tipo ?: 'CAR')) ?: 'CAR';
-        $safeCode = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $car->codigo) ?: (string) $car->id;
-        $safeOrder = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) ($car->order?->codigo ?? '')) ?: '';
+        $car->loadMissing('order.purchaseOrder:id,numero_interno');
 
-        return $safeOrder !== ''
-            ? "{$safeType}_{$safeCode}_{$safeOrder}_GENERADO.pdf"
-            : "{$safeType}_{$safeCode}_GENERADO.pdf";
+        if ($car->order !== null) {
+            return $this->attachments->pathResolver()->buildOrderDocumentFilename(
+                (string) ($car->codigo ?: ($car->tipo ?: 'CAR')),
+                $car->order,
+            );
+        }
+
+        $safeCode = $this->attachments->pathResolver()->sanitizeSegment((string) $car->codigo, (string) $car->id, 40);
+
+        return "{$safeCode}.pdf";
     }
 
     public function signedBaseName(CarRequest $car): string
     {
-        $car->loadMissing('order:id,codigo');
-        $safeType = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) ($car->tipo ?: 'CAR')) ?: 'CAR';
-        $safeCode = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $car->codigo) ?: (string) $car->id;
-        $safeOrder = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) ($car->order?->codigo ?? '')) ?: '';
+        $car->loadMissing('order.purchaseOrder:id,numero_interno');
 
-        return $safeOrder !== ''
-            ? "{$safeType}_{$safeCode}_{$safeOrder}_FIRMADO"
-            : "{$safeType}_{$safeCode}_FIRMADO";
+        if ($car->order !== null) {
+            return $this->attachments->pathResolver()->buildOrderDocumentFilename(
+                (string) ($car->codigo ?: ($car->tipo ?: 'CAR')),
+                $car->order,
+                '',
+                'FIRMADO',
+            );
+        }
+
+        $safeCode = $this->attachments->pathResolver()->sanitizeSegment((string) $car->codigo, (string) $car->id, 40);
+
+        return "{$safeCode}_FIRMADO";
     }
 
     public function syncGeneratedAttachment(CarRequest $car, User $user, ?string $handlerName = null): Attachment

@@ -59,11 +59,11 @@ class ExportController extends Controller
             ->deleteFileAfterSend(true);
     }
 
-    public function orderChecklistPdf(Request $request, Order $order, PdfExportService $pdf): Response
+    public function orderChecklistPdf(Request $request, Order $order, PdfExportService $pdf, \App\Services\Engineering\DocumentPathResolver $paths): Response
     {
         abort_unless($request->user()?->activo, 403);
 
-        return $pdf->orderChecklist($order)->download("checklist_{$order->codigo}.pdf");
+        return $pdf->orderChecklist($order)->download($paths->buildOrderDocumentFilename('CHECKLIST', $order));
     }
 
     public function weeklyMeltsPdf(Request $request, PdfExportService $pdf): Response
@@ -89,21 +89,18 @@ class ExportController extends Controller
         return $pdf->qualityInspection($workOrder)->download("calidad_{$workOrder->codigo}.pdf");
     }
 
-    public function processSheetPdf(Request $request, Order $order, PdfExportService $pdf): Response
+    public function processSheetPdf(Request $request, Order $order, PdfExportService $pdf, \App\Services\Engineering\DocumentPathResolver $paths): Response
     {
         abort_unless($request->user()?->activo, 403);
 
-        return $pdf->processSheet($order)->download("hoja_proceso_{$order->codigo}.pdf");
+        return $pdf->processSheet($order)->download($paths->buildOrderDocumentFilename('HOJA-PROCESO', $order));
     }
 
-    public function internalPurchaseOrderPdf(Request $request, Order $order, PdfExportService $pdf): Response
+    public function internalPurchaseOrderPdf(Request $request, Order $order, PdfExportService $pdf, \App\Services\Engineering\DocumentPathResolver $paths): Response
     {
         abort_unless($request->user()?->activo, 403);
 
-        $order->loadMissing('purchaseOrder');
-        $rawPo = $order->purchaseOrder?->numero_interno ?: $order->codigo;
-        $safePo = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $rawPo) ?: $order->codigo;
-        $filename = "OC_Interna_{$safePo}_{$order->codigo}.pdf";
+        $filename = $paths->buildOrderDocumentFilename('OC-INTERNA', $order);
         $document = $pdf->internalPurchaseOrder($order);
 
         return $request->boolean('descargar')
@@ -111,11 +108,11 @@ class ExportController extends Controller
             : $document->stream($filename);
     }
 
-    public function orderDossierPdf(Request $request, Order $order, PdfExportService $pdf): Response
+    public function orderDossierPdf(Request $request, Order $order, PdfExportService $pdf, \App\Services\Engineering\DocumentPathResolver $paths): Response
     {
         abort_unless($request->user()?->activo, 403);
 
-        $filename = "Expediente_{$order->codigo}.pdf";
+        $filename = $paths->buildOrderDocumentFilename('EXPEDIENTE', $order);
         $document = $pdf->orderDossier($order);
 
         return $request->boolean('descargar')
@@ -140,11 +137,11 @@ class ExportController extends Controller
             : $document->stream($filename);
     }
 
-    public function financialSummaryPdf(Request $request, Order $order, PdfExportService $pdf): Response
+    public function financialSummaryPdf(Request $request, Order $order, PdfExportService $pdf, \App\Services\Engineering\DocumentPathResolver $paths): Response
     {
         abort_unless($request->user()?->canViewFinancials(), 403);
 
-        $filename = "Finanzas_{$order->codigo}.pdf";
+        $filename = $paths->buildOrderDocumentFilename('FINANZAS', $order);
         $document = $pdf->financialSummary($order);
 
         return $request->boolean('descargar')
@@ -152,17 +149,15 @@ class ExportController extends Controller
             : $document->stream($filename);
     }
 
-    public function validationFormPdf(Request $request, ValidationForm $validationForm, ValidationFormPdfService $pdf): Response
-    {
+    public function validationFormPdf(
+        Request $request,
+        ValidationForm $validationForm,
+        ValidationFormPdfService $pdf,
+        \App\Services\Quality\ValidationFormService $forms,
+    ): Response {
         abort_unless($request->user()?->activo, 403);
 
-        $validationForm->loadMissing('order:id,codigo');
-        $safeType = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $validationForm->tipo_formato) ?: 'FORMATO';
-        $safeFolio = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $validationForm->folio) ?: (string) $validationForm->id;
-        $safeOrder = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) ($validationForm->order?->codigo ?? '')) ?: '';
-        $filename = $safeOrder !== ''
-            ? "{$safeType}_{$safeFolio}_{$safeOrder}_GENERADO.pdf"
-            : "{$safeType}_{$safeFolio}_GENERADO.pdf";
+        $filename = $forms->generatedFilename($validationForm);
         $document = $pdf->render($validationForm);
 
         return $request->boolean('descargar', true)

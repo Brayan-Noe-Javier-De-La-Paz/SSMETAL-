@@ -115,9 +115,12 @@ class ModelReleasePdfService
 
     public function releaseFilename(Order $order, int $cycleNumber): string
     {
-        $safeOrder = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $order->codigo) ?: (string) $order->id;
-
-        return "LIBERACION_MODELO_C{$cycleNumber}_{$safeOrder}_GENERADO.pdf";
+        return $this->attachments->pathResolver()->buildOrderDocumentFilename(
+            'LIBERACION-MODELO',
+            $order,
+            'pdf',
+            "C{$cycleNumber}",
+        );
     }
 
     public function syncReleaseGenerated(Order $order, User $user, string $notes = ''): Attachment
@@ -162,8 +165,12 @@ class ModelReleasePdfService
         $order->loadMissing(['purchaseOrder.client', 'product', 'material']);
         $cycle = $this->validationForms->activeCycleNumber($order->id);
         $tipo = strtoupper($draft['tipo'] ?: 'CAR');
-        $safeOrder = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $order->codigo) ?: (string) $order->id;
-        $filename = "RECHAZO_{$tipo}_C{$cycle}_{$safeOrder}_GENERADO.pdf";
+        $filename = $this->attachments->pathResolver()->buildOrderDocumentFilename(
+            "RECHAZO-{$tipo}",
+            $order,
+            'pdf',
+            "C{$cycle}",
+        );
 
         $ingForm = $this->validationForms->latestFor($order->id, ValidationForm::TYPE_ING_RDM);
         $cclForm = $this->validationForms->latestFor($order->id, ValidationForm::TYPE_CCL_RDM);
@@ -274,7 +281,10 @@ class ModelReleasePdfService
             ->where('entidad_tipo', Order::class)
             ->where('entidad_id', $orderId)
             ->where('categoria', $category)
-            ->whereLike('nombre_original', "%_C{$cycle}_%")
+            ->where(function ($q) use ($cycle): void {
+                $q->whereLike('nombre_original', "%_C{$cycle}_%")
+                    ->orWhereLike('nombre_original', "%_C{$cycle}.%");
+            })
             ->latest('id')
             ->first();
     }

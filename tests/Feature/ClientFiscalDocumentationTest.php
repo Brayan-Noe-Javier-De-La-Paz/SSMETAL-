@@ -92,7 +92,7 @@ class ClientFiscalDocumentationTest extends TestCase
         $this->assertNotNull($attachment);
         $this->assertSame('constancia_situacion_fiscal', $attachment->categoria);
         $this->assertStringStartsWith(
-            "informacion_cliente/{$client->id}-aceros-del-norte-sa/constancia_situacion_fiscal/",
+            "01_CLIENTES/{$client->id}-ACEROS-DEL-NORTE-SA/FISCAL/",
             $attachment->ruta_storage,
         );
         $this->assertTrue(Storage::disk(AttachmentService::DISK)->exists($attachment->ruta_storage));

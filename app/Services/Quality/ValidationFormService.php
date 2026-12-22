@@ -388,7 +388,7 @@ class ValidationFormService
             ->map(static fn ($id): int => (int) $id)
             ->all();
         $activeGeneratedNames = $currentCycleForms
-            ->map(fn (ValidationForm $f): string => $this->buildGeneratedFilename($f))
+            ->map(fn (ValidationForm $f): string => $this->generatedFilename($f))
             ->all();
 
         $active = collect();
@@ -478,7 +478,7 @@ class ValidationFormService
                 'override_master' => $locked->isSigned(),
             ];
 
-            $generatedFilename = $this->buildGeneratedFilename($locked);
+            $generatedFilename = $this->generatedFilename($locked);
             $generatedCategory = ValidationForm::generatedAttachmentCategoryFor($locked->tipo_formato);
 
             $locked->delete();
@@ -606,7 +606,7 @@ class ValidationFormService
 
     private function syncGeneratedAttachment(ValidationForm $form, User $user): void
     {
-        $filename = $this->buildGeneratedFilename($form);
+        $filename = $this->generatedFilename($form);
         $category = ValidationForm::generatedAttachmentCategoryFor($form->tipo_formato);
         $pdfBytes = app(ValidationFormPdfService::class)->render($form)->output();
 
@@ -640,16 +640,21 @@ class ValidationFormService
         );
     }
 
-    private function buildGeneratedFilename(ValidationForm $form): string
+    public function generatedFilename(ValidationForm $form): string
     {
-        $form->loadMissing('order:id,codigo');
-        $safeType = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $form->tipo_formato) ?: 'FORMATO';
-        $safeFolio = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $form->folio) ?: (string) $form->id;
-        $safeOrder = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) ($form->order?->codigo ?? '')) ?: '';
+        $form->loadMissing('order.purchaseOrder:id,numero_interno');
 
-        return $safeOrder !== ''
-            ? "{$safeType}_{$safeFolio}_{$safeOrder}_GENERADO.pdf"
-            : "{$safeType}_{$safeFolio}_GENERADO.pdf";
+        if ($form->order !== null) {
+            return $this->attachments->pathResolver()->buildOrderDocumentFilename(
+                (string) $form->tipo_formato,
+                $form->order,
+            );
+        }
+
+        $safeType = $this->attachments->pathResolver()->sanitizeSegment((string) $form->tipo_formato, 'FORMATO', 40);
+        $safeFolio = $this->attachments->pathResolver()->sanitizeSegment((string) $form->folio, (string) $form->id, 40);
+
+        return "{$safeType}_{$safeFolio}.pdf";
     }
 
     private function authorizeType(string $type, User $user): void

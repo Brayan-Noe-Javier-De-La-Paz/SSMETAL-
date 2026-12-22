@@ -2,6 +2,7 @@
 
 namespace App\Services\Engineering;
 
+use App\Enums\DocumentCategory;
 use App\Models\Attachment;
 use App\Models\AuditLog;
 use App\Models\Client;
@@ -15,7 +16,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -30,6 +30,15 @@ class AttachmentService
     public const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 
     public const MAX_BYTES = 20_971_520; // 20 MB
+
+    public function __construct(
+        private readonly DocumentPathResolver $pathResolver = new DocumentPathResolver,
+    ) {}
+
+    public function pathResolver(): DocumentPathResolver
+    {
+        return $this->pathResolver;
+    }
 
     public static function resolveDiskForPath(?string $path): ?FilesystemAdapter
     {
@@ -66,11 +75,16 @@ class AttachmentService
             403
         );
 
+        $allowedCategories = array_values(array_unique(array_merge(
+            array_keys(Labels::options('attachment_category')),
+            DocumentCategory::allValues(),
+        )));
+
         Validator::make(
             ['entidad_tipo' => $entityType, 'categoria' => $category, 'notas' => $notes],
             [
                 'entidad_tipo' => ['required', Rule::in([Order::class, WarehouseModel::class, Client::class, Material::class])],
-                'categoria' => ['required', Rule::in(array_keys(Labels::options('attachment_category')))],
+                'categoria' => ['required', Rule::in($allowedCategories)],
                 'notas' => ['nullable', 'string', 'max:500'],
             ],
         )->validate();
@@ -95,8 +109,9 @@ class AttachmentService
             ]);
         }
 
-        $filename = now()->format('Y-m-d').'_'.Str::uuid()->toString().'.'.$extension;
-        $directory = $this->buildDirectory($entityType, $entityId, $category);
+        $contextHint = trim(($customBaseName ?? '').' '.($notes ?? '').' '.$file->getClientOriginalName());
+        $directory = $this->pathResolver->resolveDirectory($entityType, $entityId, $category, $contextHint);
+        $filename = $this->pathResolver->buildFilename($entityType, $entityId, $category, $extension, null, $contextHint);
 
         $storedPath = Storage::disk(self::DISK)->putFileAs($directory, $file, $filename);
         if (! $storedPath) {
@@ -156,8 +171,9 @@ class AttachmentService
         abort_unless($user->activo, 403);
 
         $ext = strtolower($extension);
-        $filename = now()->format('Y-m-d').'_'.Str::uuid()->toString().'.'.$ext;
-        $directory = $this->buildDirectory($entityType, $entityId, $category);
+        $contextHint = trim($originalName.' '.($notes ?? ''));
+        $directory = $this->pathResolver->resolveDirectory($entityType, $entityId, $category, $contextHint);
+        $filename = $this->pathResolver->buildFilename($entityType, $entityId, $category, $ext, null, $contextHint);
         $storedPath = "{$directory}/{$filename}";
 
         $written = Storage::disk(self::DISK)->put($storedPath, $contents);
@@ -263,8 +279,9 @@ class AttachmentService
             ]);
         }
 
-        $filename = now()->format('Y-m-d').'_'.Str::uuid()->toString().'.'.$extension;
-        $directory = $this->buildDirectory((string) $attachment->entidad_tipo, (int) $attachment->entidad_id, $category);
+        $contextHint = trim(($notes ?? '').' '.$file->getClientOriginalName().' '.($attachment->nombre_original ?? ''));
+        $directory = $this->pathResolver->resolveDirectory((string) $attachment->entidad_tipo, (int) $attachment->entidad_id, $category, $contextHint);
+        $filename = $this->pathResolver->buildFilename((string) $attachment->entidad_tipo, (int) $attachment->entidad_id, $category, $extension, null, $contextHint);
 
         $storedPath = Storage::disk(self::DISK)->putFileAs($directory, $file, $filename);
         if (! $storedPath) {
@@ -333,45 +350,5 @@ class AttachmentService
                 'detalles' => ['archivo' => $name],
             ]);
         }, 3);
-    }
-
-    private function buildDirectory(string $entityType, int $entityId, string $category): string
-    {
-        $safeCategory = preg_replace('/[^a-z0-9_]+/', '_', strtolower($category)) ?: 'general';
-
-        return match ($entityType) {
-            Client::class => $this->buildClientDirectory($entityId, $safeCategory),
-            Material::class => "materiales/{$entityId}/{$safeCategory}",
-            Order::class => $this->buildOrderDirectory($entityId, $safeCategory),
-            WarehouseModel::class => $this->buildModelDirectory($entityId, $safeCategory),
-            default => "otros/{$entityId}/{$safeCategory}",
-        };
-    }
-
-    private function buildClientDirectory(int $clientId, string $category): string
-    {
-        $name = Client::query()->whereKey($clientId)->value('nombre');
-        $slug = Str::limit(Str::slug((string) $name), 50, '');
-        $folder = $slug !== '' ? "{$clientId}-{$slug}" : "{$clientId}-cliente";
-
-        return "informacion_cliente/{$folder}/{$category}";
-    }
-
-    private function buildOrderDirectory(int $orderId, string $category): string
-    {
-        $code = Order::query()->whereKey($orderId)->value('codigo');
-        $safeCode = preg_replace('/[^A-Za-z0-9\-_]+/', '', (string) $code) ?? '';
-        $folder = $safeCode !== '' ? $safeCode : (string) $orderId;
-
-        return "pedidos/{$folder}/{$category}";
-    }
-
-    private function buildModelDirectory(int $modelId, string $category): string
-    {
-        $code = WarehouseModel::query()->whereKey($modelId)->value('codigo_interno');
-        $safeCode = preg_replace('/[^A-Za-z0-9\-_]+/', '', (string) $code) ?? '';
-        $folder = $safeCode !== '' ? $safeCode : (string) $modelId;
-
-        return "modelos/{$folder}/{$category}";
     }
 }
