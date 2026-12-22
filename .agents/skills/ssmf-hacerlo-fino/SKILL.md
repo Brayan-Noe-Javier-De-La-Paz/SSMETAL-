@@ -4,7 +4,7 @@ description: >-
   Hacerlo Fino: estándar de acabado, calidad y diseño de SSMF · SFS. Úsala cuando se pida 'hacerlo fino',
   pulir o mejorar algo, y antes de entregar cualquier menú, pantalla, formulario, tabla, botón, modal,
   animación o flujo.
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Hacerlo Fino
@@ -50,6 +50,7 @@ Fino significa claro, rápido, coherente y sin detalles rotos. No significa más
 
 ## 8. Modales, drawers y avisos
 - Drawer para detalle o edición; modal para decisiones cortas; nunca apilados.
+- **Esqueleto obligatorio al abrir modales y drawers Livewire:** toda acción que monte o cargue un modal o drawer desde el servidor (`openValidationForm`, `openChecklist`, `openModal`, eventos `open-quick-catalog`, etc.) debe mostrar al instante (`0 ms`) `<x-ui.modal-skeleton />` o `<x-ui.drawer-skeleton />` (o `loading-target="..."` en `<x-ui.modal>` / `<x-ui.drawer>`). Nunca dejar la pantalla congelada esperando la respuesta del servidor.
 - Confirma solo lo irreversible, nombrando objeto y consecuencia.
 - `Esc` cierra y el foco regresa. Toast para éxito; errores persistentes.
 
@@ -58,8 +59,14 @@ Fino significa claro, rápido, coherente y sin detalles rotos. No significa más
 - Pulsar `100 ms`, hover `150 ms`, menú `180 ms`, modal `240 ms`; salida más corta.
 - Sin `transition-all`; respeta `prefers-reduced-motion`.
 
-## 10. Estados
+## 10. Estados y esqueletos en todo cambio de vista
 - Cargando (skeleton específico de la vista, cero spinners), vacío, sin resultados, error, éxito, sin permiso, sin conexión, sesión expirada, dato viejo, conflicto de edición.
+- **Todo cambio de vista lleva esqueleto fiel a los contenedores reales del destino (prohibido usar esqueletos genéricos):**
+  - Antes de armar un esqueleto, inspecciona la estructura real de la vista destino (barra de chips/filtros, número de columnas, secciones contenedoras como PF/PM, filas de documentos, barras de acción, tablas o formularios) y replica esa misma geometría 1:1 para evitar saltos visuales (CLS).
+  - **Cambio de ruta:** `<x-ui.page-skeleton />` con variante dedicada en `resolveSkeletonVariant()` (`resources/js/app.js`) — nunca mezcles dos rutas con layouts distintos bajo una misma variante.
+  - **Cambio de vista interna** (pestañas, filtros, lista ↔ detalle, tablero ↔ formato, semana anterior/siguiente): `wire:loading` + `wire:loading.remove` mostrando el esqueleto con la **geometría exacta de la vista destino** (`<x-ui.skeleton variant="quality-board|dimensional-form|order-form|engineering-card|table|cards|tabs|panel" />`).
+  - **Regla hijo → padre (ej. «Volver al tablero»):** cuando un subcomponente Livewire regresa a la vista padre, el botón debe invocar directamente al método del padre (`$wire.$parent.closeValidationForm()` / `$wire.$parent.closeDimensionalForm()`, con respaldo a `$wire.close()`), para hacer una sola petición y disparar el esqueleto del tablero padre al instante (`0 ms`), evitando el congelamiento.
+  - **Apertura de modales y drawers Livewire:** usar `<x-ui.modal-skeleton />` (variantes `form`, `search`, `compact`) y `<x-ui.drawer-skeleton />` mientras se monta el componente, sin ocultar la vista de fondo cuando el destino es un overlay.
 
 ## 11. Texto
 - Vocabulario del taller; mismo nombre en botón, modal y aviso; ortografía revisada.
