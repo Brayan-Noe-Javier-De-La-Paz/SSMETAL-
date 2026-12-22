@@ -167,7 +167,7 @@
             <div class="flex flex-wrap items-end justify-between gap-4 pt-1">
                 <div class="min-w-0 space-y-1.5">
                     <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-50">
-                        Verificación Dimensional de Modelo · Control de Calidad
+                        Verificación dimensional de modelo
                     </h2>
                     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:text-base text-slate-200">
                         <span class="font-mono font-bold text-ember-300">{{ $order?->codigo }}</span>
@@ -277,8 +277,8 @@
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <p class="text-xs sm:text-sm">Este formato ya cuenta con documento firmado cargado y no admite modificaciones.</p>
                             @if ($isMaster)
-                                <x-ui.btn size="sm" variant="secondary" icon="action.edit" wire:click="toggleMasterEdit">
-                                    Editar formato (Master)
+                                <x-ui.btn size="sm" variant="primary" icon="action.edit" wire:click="toggleMasterEdit">
+                                    Editar formato
                                 </x-ui.btn>
                             @endif
                         </div>
@@ -312,7 +312,7 @@
                     <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Línea</span>
                     <span class="text-sm font-semibold text-slate-100 truncate mt-0.5">{{ $linea !== '' ? $linea : '—' }}</span>
                 </div>
-                <x-ui.field name="fechaInspeccion" label="Fecha de verificación" type="date" wire:model="fechaInspeccion" />
+                <x-ui.field name="fechaInspeccion" label="Fecha de verificación" type="date" wire:model="fechaInspeccion" required />
                 <div class="min-w-0 rounded-xl border border-white/10 bg-white/3 px-3.5 py-2 flex flex-col justify-center">
                     <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Inspeccionó (Calidad)</span>
                     <span class="text-sm font-semibold text-slate-100 truncate mt-0.5">{{ $inspecciono ?: '—' }}</span>
@@ -519,13 +519,15 @@
             @endif
 
             @include('livewire.shared.partials.signed-form-upload-box', ['form' => $form, 'formCode' => 'F-CCL-RDM', 'signedFile' => $signedFile, 'canReplaceSigned' => $isMaster && $masterEditUnlocked])
-
-            <livewire:quality.model-release-panel :order-id="$orderId" :key="'model-release-panel-' . $orderId" />
-        </div>
-
-        <div class="flex flex-wrap items-center justify-start gap-2 pt-3 border-t border-white/10">
-            <x-ui.btn variant="ghost" icon="action.back" x-on:click="requestExit()">Volver al tablero</x-ui.btn>
         </div>
     </x-ui.card>
+
+    <div class="mt-6">
+        <livewire:quality.model-release-panel :order-id="$orderId" :key="'model-release-panel-' . $orderId" />
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-center justify-start gap-2">
+        <x-ui.btn variant="ghost" icon="action.back" x-on:click="requestExit()">Volver al tablero</x-ui.btn>
+    </div>
 </div>
 

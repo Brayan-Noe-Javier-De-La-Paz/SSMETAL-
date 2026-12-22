@@ -82,9 +82,39 @@ class EngineeringModelValidation extends Component
     public function mount(): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        if (! in_array($this->filter, self::ALLOWED_FILTERS, true)) {
-            $this->filter = 'pending';
+        if (! request()->query->has('filtro') || ! in_array($this->filter, self::ALLOWED_FILTERS, true)) {
+            $this->filter = $this->resolveDefaultFilter();
         }
+    }
+
+    private function resolveDefaultFilter(): string
+    {
+        $orders = $this->loadOrders();
+        $hasPending = false;
+        $hasWaiting = false;
+
+        foreach ($orders as $order) {
+            /** @var Order $order */
+            $stepStatus = $order->checklistSteps->firstWhere('numero', 4)?->estado ?? 'pendiente';
+            $hasOpenCar = $order->carRequests->contains(static fn ($c): bool => $c->estado === 'abierto');
+            $qualityReleased = $stepStatus === 'completado' || $order->modelo_estado === 'liberado';
+            $engValidated = $order->hasEngineeringModelRelease() || $qualityReleased;
+            $readyForEng = ! $engValidated && ! $hasOpenCar && $stepStatus === 'en_curso';
+
+            if ($readyForEng) {
+                $hasPending = true;
+                break;
+            }
+            if (! $engValidated) {
+                $hasWaiting = true;
+            }
+        }
+
+        return match (true) {
+            $hasPending => 'pending',
+            $hasWaiting => 'waiting_model',
+            default => 'all',
+        };
     }
 
     public function setFilter(string $filter): void
@@ -499,6 +529,7 @@ class EngineeringModelValidation extends Component
                 'cycleNumber' => $cycleNumber,
                 'attachments' => $partition['active'],
                 'previousAttachments' => $partition['previous'],
+                'previousByCycle' => $partition['previousByCycle'],
                 'ingRdmForm' => $ingForm,
                 'hasSignedIngRdm' => (bool) $ingForm?->isSigned(),
                 'priority' => $priority,

@@ -76,6 +76,35 @@
                 </div>
             @endif
 
+            @if ($tab === 'modelos')
+                @php
+                    $g1Chips = [
+                        ['key' => 'ready', 'label' => 'Listos para liberar', 'count' => $gate1Counts['ready'] ?? 0, 'done' => false],
+                        ['key' => 'car', 'label' => 'Incidencias abiertas', 'count' => $gate1Counts['car'] ?? 0, 'done' => false],
+                        ['key' => 'engineering', 'label' => 'En 1ª Validación Ing.', 'count' => $gate1Counts['engineering'] ?? 0, 'done' => false],
+                        ['key' => 'active', 'label' => 'Por atender', 'count' => $gate1Counts['active'] ?? 0, 'done' => false],
+                        ['key' => 'all', 'label' => 'Todos', 'count' => $gate1Counts['all'] ?? 0, 'done' => false],
+                        ['key' => 'released', 'label' => 'Liberados y aprobados', 'count' => $gate1Counts['released'] ?? 0, 'done' => true],
+                    ];
+                @endphp
+                <div class="flex flex-wrap items-center justify-end gap-1.5" role="group" aria-label="Filtrar liberación de modelo">
+                    @foreach ($g1Chips as $chip)
+                        <button
+                            type="button"
+                            wire:key="g1-chip-{{ $chip['key'] }}"
+                            wire:click="$set('gate1Filter', '{{ $chip['key'] }}')"
+                            class="{{ Presets::get('chip.base') }} gap-1.5 {{ $gate1Filter === $chip['key'] ? ($chip['done'] ? 'border-ok/60 bg-ok/18 text-ok' : Presets::get('chip.active')) : ($chip['done'] && $chip['count'] > 0 ? 'border-ok/30 bg-ok/8 text-ok hover:bg-ok/15' : Presets::get('chip.inactive')) }}"
+                        >
+                            @if ($chip['done'])
+                                <x-ui.icon name="state.approved" size="sm" />
+                            @endif
+                            <span>{{ $chip['label'] }}</span>
+                            <span class="{{ Presets::get('chip.count') }}">{{ $chip['count'] }}</span>
+                        </button>
+                    @endforeach
+                </div>
+            @endif
+
             <div class="w-full sm:w-64">
                 <input
                     type="search"

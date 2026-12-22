@@ -1,14 +1,4 @@
 @php
-    use App\Support\Ui\Presets;
-
-    $chips = [
-        ['key' => 'all', 'label' => 'Todos', 'count' => $gate1Counts['all'] ?? 0],
-        ['key' => 'ready', 'label' => 'Listos para liberar', 'count' => $gate1Counts['ready'] ?? 0],
-        ['key' => 'engineering', 'label' => 'En 1ª Validación Ing.', 'count' => $gate1Counts['engineering'] ?? 0],
-        ['key' => 'car', 'label' => 'Incidencias abiertas', 'count' => $gate1Counts['car'] ?? 0],
-        ['key' => 'released', 'label' => 'Liberados', 'count' => $gate1Counts['released'] ?? 0],
-    ];
-
     $foundryRows = array_values(array_filter(
         $gate1Rows,
         static fn (array $row): bool => ! $row['order']->isModelOnlyRoute(),
@@ -20,19 +10,6 @@
 @endphp
 
 <section class="flex-1 min-h-0 flex flex-col gap-3">
-    <div class="shrink-0 flex flex-wrap gap-2" role="group" aria-label="Filtrar liberación de modelo">
-        @foreach ($chips as $chip)
-            <button
-                type="button"
-                wire:key="g1-chip-{{ $chip['key'] }}"
-                wire:click="$set('gate1Filter', '{{ $chip['key'] }}')"
-                class="{{ Presets::get('chip.base') }} {{ $gate1Filter === $chip['key'] ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
-            >
-                <span>{{ $chip['label'] }}</span>
-                <span class="{{ Presets::get('chip.count') }}">{{ $chip['count'] }}</span>
-            </button>
-        @endforeach
-    </div>
 
     @if ($gate1Rows === [])
         <x-ui.empty

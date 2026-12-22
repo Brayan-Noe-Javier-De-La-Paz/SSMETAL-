@@ -7,17 +7,19 @@
     $step = $row['step'];
     $attachments = $row['attachments'];
     $previousAttachments = $row['previousAttachments'] ?? collect();
+    $previousByCycle = $row['previousByCycle'] ?? [];
     $cycleNumber = (int) ($row['cycleNumber'] ?? 1);
     $cclRdmForm = $row['cclRdmForm'] ?? null;
     $hasSignedCclRdm = (bool) ($row['hasSignedCclRdm'] ?? false);
     $released = $step?->estado === 'completado' || $order->modelo_estado === 'liberado';
     $openCar = $order->carRequests->firstWhere('estado', 'abierto');
+    $preVerdict = $row['preVerdict'] ?? null;
     $isReadyForQuality = ! $released && $step?->estado === 'en_curso' && $openCar === null && $order->hasEngineeringModelRelease();
     $waitingEngValidation = ! $released && $step?->estado === 'en_curso' && $openCar === null && ! $order->hasEngineeringModelRelease();
     $accent = match (true) {
-        $openCar !== null => 'row-accent-bad',
+        $openCar !== null || $preVerdict === 'reject' => 'row-accent-bad',
+        $released || $preVerdict === 'approve' => 'row-accent-ok',
         $step?->estado === 'en_curso' => 'row-accent-ember',
-        $released => 'row-accent-ok',
         default => '',
     };
 @endphp
@@ -39,6 +41,11 @@
         </div>
         <div class="flex flex-col items-end gap-1 shrink-0">
             <x-ui.badge group="checklist_status" :value="$step?->estado ?? 'pendiente'" />
+            @if ($preVerdict === 'reject')
+                <x-ui.badge variant="bad" icon="state.car">Pre-rechazo CAR/SCAR</x-ui.badge>
+            @elseif ($preVerdict === 'approve')
+                <x-ui.badge variant="ok" icon="state.approved">Pre-liberación</x-ui.badge>
+            @endif
             <x-ui.badge :variant="$order->flujo_entrada === 'con_modelo' ? 'info' : 'warn'">
                 {{ $order->flujo_entrada === 'con_modelo' ? 'Acreditación visual' : 'Modelo fabricado' }}
             </x-ui.badge>
@@ -90,18 +97,11 @@
                     @endforeach
                 </div>
             @endif
-            @if ($previousAttachments->isNotEmpty())
-                <details class="pt-2 border-t border-white/10">
-                    <summary class="text-xs font-medium text-slate-400 hover:text-slate-200 cursor-pointer select-none">
-                        Historial de ciclos anteriores ({{ $previousAttachments->count() }})
-                    </summary>
-                    <div class="mt-2 space-y-1.5 max-h-44 overflow-y-auto pr-1">
-                        @foreach ($previousAttachments as $prevAtt)
-                            <x-ui.attachment-row wire:key="g1-prev-att-{{ $prevAtt->id }}" :attachment="$prevAtt" />
-                        @endforeach
-                    </div>
-                </details>
-            @endif
+            <x-ui.previous-cycles-history
+                :previous-attachments="$previousAttachments"
+                :previous-by-cycle="$previousByCycle"
+                :key-prefix="'g1-prev-' . $order->id"
+            />
         </div>
     @endif
 
@@ -208,13 +208,20 @@
                             Ver formato
                         </x-ui.btn>
                     @else
+                        @php $engApproved = $order->hasEngineeringModelRelease(); @endphp
                         <x-ui.btn
                             variant="primary"
                             icon="action.inspect"
                             wire:click="openValidationForm({{ $order->id }}, 'F-CCL-RDM', null, null, 'form')"
+                            :disabled="! $engApproved"
+                            :title="$engApproved ? 'Abrir formato F-CCL-RDM de verificación de Calidad' : 'Bloqueado hasta que Ingeniería apruebe la 1ª validación del modelo'"
                             class="min-h-11 px-3.5 text-xs"
                         >
-                            <span x-text="hasLocalDraft ? 'Continuar borrador · Verificación' : 'Llenar verificación de Calidad'"></span>
+                            @if ($engApproved)
+                                <span x-text="hasLocalDraft ? 'Continuar borrador · Verificación' : 'Llenar verificación de Calidad'"></span>
+                            @else
+                                <span>Requiere 1ª validación de Ingeniería</span>
+                            @endif
                         </x-ui.btn>
                     @endif
                 @endif

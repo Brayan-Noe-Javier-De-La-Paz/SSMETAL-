@@ -33,8 +33,8 @@ class QualityCenter extends Component
     #[Url(as: 'compuerta', except: 'modelos')]
     public string $tab = 'modelos';
 
-    #[Url(as: 'filtro', except: 'all')]
-    public string $gate1Filter = 'all';
+    #[Url(as: 'filtro', except: 'ready')]
+    public string $gate1Filter = 'ready';
 
     #[Url(as: 'q', except: '')]
     public string $search = '';
@@ -110,9 +110,44 @@ class QualityCenter extends Component
         if (! in_array($this->tab, $this->allowedTabs(), true)) {
             $this->tab = 'modelos';
         }
-        if (! in_array($this->gate1Filter, ['all', 'ready', 'engineering', 'car', 'released'], true)) {
-            $this->gate1Filter = 'all';
+        $allowed = ['ready', 'car', 'engineering', 'active', 'all', 'released'];
+        if (! request()->query->has('filtro') || ! in_array($this->gate1Filter, $allowed, true)) {
+            $this->gate1Filter = $this->resolveDefaultGate1Filter();
         }
+    }
+
+    private function resolveDefaultGate1Filter(): string
+    {
+        $orders = $this->loadGate1Orders('');
+        $hasReady = false;
+        $hasCar = false;
+        $hasEng = false;
+
+        foreach ($orders as $order) {
+            /** @var Order $order */
+            $stepStatus = $order->checklistSteps->firstWhere('numero', 4)?->estado ?? 'pendiente';
+            $hasOpenCar = $order->carRequests->contains(static fn ($c): bool => $c->estado === 'abierto');
+            $isReleased = $stepStatus === 'completado' || $order->modelo_estado === 'liberado';
+            $hasEngVal = $order->hasEngineeringModelRelease();
+
+            if (! $isReleased && ! $hasOpenCar && $stepStatus === 'en_curso' && $hasEngVal) {
+                $hasReady = true;
+                break;
+            }
+            if ($hasOpenCar) {
+                $hasCar = true;
+            }
+            if (! $isReleased && ! $hasOpenCar && $stepStatus === 'en_curso' && ! $hasEngVal) {
+                $hasEng = true;
+            }
+        }
+
+        return match (true) {
+            $hasReady => 'ready',
+            $hasCar => 'car',
+            $hasEng => 'engineering',
+            default => 'all',
+        };
     }
 
     public function setTab(string $tab): void
@@ -146,6 +181,14 @@ class QualityCenter extends Component
         string $focusSection = 'form',
     ): void {
         abort_unless($this->currentUser()?->canInspect(), 403);
+        if ($formType === ValidationForm::TYPE_CCL_RDM) {
+            $order = Order::query()->findOrFail($orderId);
+            if (! $order->hasEngineeringModelRelease() && $order->modelo_estado !== 'liberado') {
+                $this->dispatch('toast', type: 'warning', message: 'Ingeniería debe aprobar primero la 1ª validación del modelo antes de llenar F-CCL-RDM.');
+
+                return;
+            }
+        }
         $this->modalOrderId = $orderId;
         $this->modalFormType = $formType;
         $this->modalWorkOrderId = $workOrderId;
@@ -378,6 +421,7 @@ class QualityCenter extends Component
         $dimensionalFormsByOrder = $this->loadGate1DimensionalForms($orderIds);
 
         $counts = [
+            'active' => 0,
             'all' => $orders->count(),
             'ready' => 0,
             'engineering' => 0,
@@ -505,9 +549,12 @@ class QualityCenter extends Component
         }
         if ($isReleased) {
             $counts['released']++;
+        } else {
+            $counts['active']++;
         }
 
         $matchesFilter = match ($this->gate1Filter) {
+            'active' => ! $isReleased,
             'ready' => $readyForQuality,
             'engineering' => $waitingEngValidation,
             'car' => $hasOpenCar,
@@ -533,14 +580,28 @@ class QualityCenter extends Component
                 && $validationForms->formCycleNumber($f) === $cycleNumber,
         );
 
+        $activeAtts = $partition['active'];
+        $hasPreRejection = ! $isReleased && $activeAtts->contains(static fn (Attachment $a): bool => in_array(
+            (string) $a->categoria,
+            ['formato_car_apertura_generado', 'formato_car_apertura_firmado'],
+            true,
+        ));
+        $hasPreRelease = ! $isReleased && ! $hasPreRejection && $activeAtts->contains(static fn (Attachment $a): bool => in_array(
+            (string) $a->categoria,
+            ['formato_liberacion_generado', 'formato_liberacion_firmado'],
+            true,
+        ));
+
         return [
             'order' => $order,
             'step' => $gate1Step,
             'cycleNumber' => $cycleNumber,
-            'attachments' => $partition['active'],
+            'attachments' => $activeAtts,
             'previousAttachments' => $partition['previous'],
+            'previousByCycle' => $partition['previousByCycle'],
             'cclRdmForm' => $cclRdmForm,
             'hasSignedCclRdm' => (bool) $cclRdmForm?->isSigned(),
+            'preVerdict' => $hasPreRejection ? 'reject' : ($hasPreRelease ? 'approve' : null),
             'readyForQuality' => $readyForQuality,
             'waitingEngValidation' => $waitingEngValidation,
             'priority' => $priority,

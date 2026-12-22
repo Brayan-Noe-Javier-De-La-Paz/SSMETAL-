@@ -15,16 +15,17 @@
             'count' => $counts['waiting_model'],
         ],
         [
-            'key' => 'validated',
-            'label' => 'Enviados a Calidad',
-            'title' => 'Pedidos ya aprobados por Ingeniería y enviados a Control de calidad',
-            'count' => $counts['validated'],
-        ],
-        [
             'key' => 'all',
             'label' => 'Todos',
             'title' => 'Mostrar todos los pedidos',
             'count' => $counts['all'],
+        ],
+        [
+            'key' => 'validated',
+            'label' => 'Enviados a Calidad',
+            'title' => 'Pedidos ya aprobados por Ingeniería y enviados a Control de calidad',
+            'count' => $counts['validated'],
+            'done' => true,
         ],
     ];
 @endphp
@@ -42,15 +43,19 @@
                 '3. Al aprobar la 1ª validación, el pedido pasa automáticamente a Control de calidad para la 2ª validación definitiva.',
             ]"
         >
-            <div class="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar validación de ingeniería">
+            <div class="flex flex-wrap items-center justify-end gap-2" role="group" aria-label="Filtrar validación de ingeniería">
                 @foreach ($chips as $chip)
+                    @php $isDoneChip = ! empty($chip['done']); @endphp
                     <button
                         type="button"
                         wire:key="engval-chip-{{ $chip['key'] }}"
                         wire:click="setFilter('{{ $chip['key'] }}')"
                         title="{{ $chip['title'] }}"
-                        class="{{ Presets::get('chip.base') }} {{ $filter === $chip['key'] ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
+                        class="{{ Presets::get('chip.base') }} gap-1.5 {{ $filter === $chip['key'] ? ($isDoneChip ? 'border-ok/60 bg-ok/18 text-ok' : Presets::get('chip.active')) : ($isDoneChip && $chip['count'] > 0 ? 'border-ok/30 bg-ok/8 text-ok hover:bg-ok/15' : Presets::get('chip.inactive')) }}"
                     >
+                        @if ($isDoneChip)
+                            <x-ui.icon name="state.approved" size="sm" />
+                        @endif
                         <span>{{ $chip['label'] }}</span>
                         <span class="{{ Presets::get('chip.count') }}">{{ $chip['count'] }}</span>
                     </button>

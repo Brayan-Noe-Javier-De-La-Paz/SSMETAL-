@@ -81,7 +81,7 @@
                     wire:loading.attr="disabled"
                     :disabled="! $signedFile"
                 >
-                    {{ $form->isSigned() ? 'Reemplazar firmado (Master)' : 'Subir formato firmado' }}
+                    {{ $form->isSigned() ? 'Reemplazar formato firmado' : 'Subir formato firmado' }}
                 </x-ui.btn>
             </div>
         </div>

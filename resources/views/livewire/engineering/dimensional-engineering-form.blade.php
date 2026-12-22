@@ -173,7 +173,7 @@
             <div class="flex flex-wrap items-end justify-between gap-4 pt-1">
                 <div class="min-w-0 space-y-1.5">
                     <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-50">
-                        Reporte Dimensional de Modelo · Ingeniería
+                        Reporte dimensional de modelo
                     </h2>
                     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:text-base text-slate-200">
                         <span class="font-mono font-bold text-ember-300">{{ $order?->codigo }}</span>
@@ -286,8 +286,8 @@
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <p class="text-xs sm:text-sm">Este formato ya cuenta con documento firmado cargado y no admite modificaciones.</p>
                             @if ($isMaster)
-                                <x-ui.btn size="sm" variant="secondary" icon="action.edit" wire:click="toggleMasterEdit">
-                                    Editar formato (Master)
+                                <x-ui.btn size="sm" variant="primary" icon="action.edit" wire:click="toggleMasterEdit">
+                                    Editar formato
                                 </x-ui.btn>
                             @endif
                         </div>
@@ -341,7 +341,7 @@
                     <x-ui.field name="revDibujo" label="Rev. dibujo" wire:model="revDibujo" placeholder="Ej. 00" />
                     <x-ui.field name="linea" label="Línea" wire:model="linea" placeholder="Ej. Línea 1 / Producción" />
                     <x-ui.field name="noColada" label="No. colada (opcional)" wire:model="noColada" placeholder="Vacío si no aplica" />
-                    <x-ui.field name="fechaInspeccion" label="Fecha" type="date" wire:model="fechaInspeccion" />
+                    <x-ui.field name="fechaInspeccion" label="Fecha" type="date" wire:model="fechaInspeccion" required />
                     <x-ui.field name="toleranciaDefault" label="Tolerancia base (±)" wire:model="toleranciaDefault" placeholder="Ej. 0.070" />
                 </div>
             </div>
@@ -463,10 +463,100 @@
 
             @include('livewire.shared.partials.signed-form-upload-box', ['form' => $form, 'formCode' => 'F-ING-RDM', 'signedFile' => $signedFile, 'canReplaceSigned' => $isMaster && $masterEditUnlocked])
         </div>
-
-        <div class="flex flex-wrap items-center justify-start gap-2 pt-3 border-t border-white/10">
-            <x-ui.btn variant="ghost" icon="action.back" x-on:click="requestExit()">Volver al tablero</x-ui.btn>
-        </div>
     </x-ui.card>
+
+    @if ($order)
+        @php
+            $engApproved = $order->hasEngineeringModelRelease();
+            $hasSignedIngForm = (bool) $form?->isSigned();
+            $orderPo = $order->purchaseOrder?->numero_interno ?: '';
+            $orderProduct = $order->product?->nombre ?: 'Modelo sin descripción';
+            $orderClient = $order->purchaseOrder?->client?->nombre ?: '';
+        @endphp
+
+        <div class="mt-6 rounded-2xl border border-l-4 {{ $engApproved ? 'border-ok/45 border-l-ok bg-linear-to-br from-ok/8 via-ink-900/95 to-ink-900/95' : 'border-ember-500/45 border-l-ember-500 bg-linear-to-br from-ember-500/8 via-ink-900/95 to-ink-900/95' }} p-5 sm:p-6 space-y-4 shadow-xl shadow-black/35">
+            <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-white/10">
+                <div class="space-y-1.5 min-w-0">
+                    <h3 class="text-lg sm:text-xl font-bold tracking-tight text-slate-50">
+                        Envío a Control de calidad
+                    </h3>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-200">
+                        <span class="font-mono font-semibold text-ember-300 whitespace-nowrap">{{ $order->codigo }}</span>
+                        @if ($orderPo !== '')
+                            <span class="text-slate-500">·</span>
+                            <span class="font-mono text-xs text-slate-300 whitespace-nowrap">{{ $orderPo }}</span>
+                        @endif
+                        <span class="text-slate-500">·</span>
+                        <span class="font-semibold text-slate-100">{{ $orderProduct }}</span>
+                        @if ($orderClient !== '')
+                            <span class="text-slate-500">·</span>
+                            <span class="text-slate-300">{{ $orderClient }}</span>
+                        @endif
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                        Aprueba la 1ª validación técnica una vez cargado el formato F-ING-RDM firmado para turnar este modelo a Control de calidad.
+                    </p>
+                </div>
+
+                <div class="shrink-0">
+                    @if ($engApproved)
+                        <x-ui.badge variant="ok">Enviado a Calidad</x-ui.badge>
+                    @elseif ($hasSignedIngForm)
+                        <x-ui.badge variant="ember">Listo para enviar</x-ui.badge>
+                    @else
+                        <x-ui.badge variant="warn">Falta formato firmado</x-ui.badge>
+                    @endif
+                </div>
+            </div>
+
+            @error('liberacion_ingenieria')
+                <x-ui.alert variant="bad" title="No se pudo aprobar la 1ª validación">
+                    <p class="text-xs sm:text-sm">{{ $message }}</p>
+                </x-ui.alert>
+            @enderror
+
+            @if ($engApproved)
+                <div class="rounded-xl border border-ok/35 bg-ok/10 px-4 py-3 text-sm text-slate-100">
+                    <strong class="text-ok">1ª Validación de Ingeniería aprobada</strong>
+                    por {{ $order->engineeringModelReleasedBy?->nombre ?? 'Ingeniería' }}
+                    ({{ \App\Support\Format::dateTime($order->modelo_ingenieria_liberado_en) }}).
+                    El pedido ya se encuentra en Control de calidad.
+                </div>
+            @else
+                <x-ui.field
+                    name="engineeringApprovalNotes"
+                    label="Observaciones técnicas de Ingeniería para Calidad (opcional)"
+                    wire:model="engineeringApprovalNotes"
+                    placeholder="Notas técnicas de contracción, ángulos o sobrematerial para Control de calidad…"
+                />
+
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+                    @if (! $hasSignedIngForm)
+                        <span class="text-xs sm:text-sm text-warn">
+                            Sube primero el formato F-ING-RDM firmado arriba para habilitar la aprobación y envío a Calidad.
+                        </span>
+                    @else
+                        <span class="text-xs sm:text-sm text-ok">
+                            Formato F-ING-RDM firmado listo. Ya puedes aprobar y enviar este modelo a Control de calidad.
+                        </span>
+                    @endif
+                    <x-ui.btn
+                        variant="primary"
+                        icon="state.approved"
+                        wire:click="approveAndSendToQuality"
+                        wire:target="approveAndSendToQuality"
+                        wire:loading.attr="disabled"
+                        :disabled="! $hasSignedIngForm"
+                    >
+                        Aprobar y enviar a Calidad
+                    </x-ui.btn>
+                </div>
+            @endif
+        </div>
+    @endif
+
+    <div class="mt-4 flex flex-wrap items-center justify-start gap-2">
+        <x-ui.btn variant="ghost" icon="action.back" x-on:click="requestExit()">Volver al tablero</x-ui.btn>
+    </div>
 </div>
 

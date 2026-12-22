@@ -14,6 +14,7 @@
     $hasTechnicalDrawing = $row['hasTechnicalDrawing'];
     $attachments = $row['attachments'];
     $previousAttachments = $row['previousAttachments'] ?? collect();
+    $previousByCycle = $row['previousByCycle'] ?? [];
     $cycleNumber = (int) ($row['cycleNumber'] ?? 1);
     $ingRdmForm = $row['ingRdmForm'] ?? null;
     $hasSignedIngRdm = (bool) ($row['hasSignedIngRdm'] ?? false);
@@ -132,18 +133,11 @@
             <p class="text-meta">Sin archivos adjuntos todavía.</p>
         @endif
 
-        @if ($previousAttachments->isNotEmpty())
-            <details class="pt-2 border-t border-white/10">
-                <summary class="text-xs font-medium text-slate-400 hover:text-slate-200 cursor-pointer select-none">
-                    Historial de ciclos anteriores ({{ $previousAttachments->count() }})
-                </summary>
-                <div class="mt-2 space-y-1.5 max-h-44 overflow-y-auto pr-1">
-                    @foreach ($previousAttachments as $prevAtt)
-                        <x-ui.attachment-row wire:key="engval-prev-att-{{ $prevAtt->id }}" :attachment="$prevAtt" />
-                    @endforeach
-                </div>
-            </details>
-        @endif
+        <x-ui.previous-cycles-history
+            :previous-attachments="$previousAttachments"
+            :previous-by-cycle="$previousByCycle"
+            :key-prefix="'engval-prev-' . $order->id"
+        />
 
         @if ($isUploadingHere)
             @php
@@ -258,7 +252,16 @@
                         <span>Descargar PDF</span>
                     </a>
                 @endif
-                @if ($canValidate)
+                @if ($hasSignedIngRdm)
+                    <x-ui.btn
+                        variant="secondary"
+                        icon="action.view"
+                        wire:click="openDimensionalForm({{ $order->id }}, 'form')"
+                        class="min-h-11 px-3.5 text-xs"
+                    >
+                        Ver formato
+                    </x-ui.btn>
+                @elseif ($canValidate)
                     @if ($ingRdmForm && ! $hasSignedIngRdm)
                         <x-ui.btn
                             variant="secondary"
@@ -276,15 +279,6 @@
                             class="min-h-11 px-3.5 text-xs"
                         >
                             {{ $isUploadingSignedHere ? 'Cerrar subida' : 'Subir formato firmado' }}
-                        </x-ui.btn>
-                    @elseif ($hasSignedIngRdm)
-                        <x-ui.btn
-                            variant="secondary"
-                            icon="action.view"
-                            wire:click="openDimensionalForm({{ $order->id }}, 'form')"
-                            class="min-h-11 px-3.5 text-xs"
-                        >
-                            Ver formato
                         </x-ui.btn>
                     @else
                         <x-ui.btn

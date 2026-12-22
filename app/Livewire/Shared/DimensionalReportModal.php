@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Models\ValidationForm;
 use App\Services\Quality\DimensionalEvaluator;
+use App\Services\Quality\QualityGateService;
 use App\Services\Quality\ValidationFormService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
@@ -78,6 +79,8 @@ class DimensionalReportModal extends Component
     public mixed $signedFile = null;
 
     public string $signedNotes = '';
+
+    public string $engineeringApprovalNotes = '';
 
     public function mount(
         int $orderId,
@@ -230,6 +233,12 @@ class DimensionalReportModal extends Component
             return;
         }
 
+        if (trim($this->fechaInspeccion) === '' || strtotime($this->fechaInspeccion) === false) {
+            $this->addError('fechaInspeccion', 'Captura la fecha antes de guardar el formato.');
+
+            return;
+        }
+
         // Los campos heredados del pedido y el responsable actual se fuerzan siempre en servidor
         $order = Order::query()
             ->with(['product:id,nombre,codigo_interno', 'warehouseModel:id,codigo_interno'])
@@ -293,10 +302,34 @@ class DimensionalReportModal extends Component
         $this->originalSnapshot = $this->buildSnapshot();
         $this->dispatch('validation-form-updated');
         $this->dispatch('dimensional-form-saved');
+        $this->dispatch('ssmf-download-pdf', url: route('exports.pdf.validation-form', $form));
         $msg = $form->fuera_de_tolerancia
-            ? "Formato {$form->tipo_formato} ({$form->folio}) guardado con aviso de cotas fuera de tolerancia. Descarga el PDF para firmas."
-            : "Formato {$form->tipo_formato} ({$form->folio}) guardado. Descarga el PDF, recaba firmas y súbelo escaneado.";
+            ? "Formato {$form->tipo_formato} ({$form->folio}) guardado con aviso de cotas fuera de tolerancia. Descargando PDF para firmas…"
+            : "Formato {$form->tipo_formato} ({$form->folio}) guardado. Descargando PDF para recabar firmas…";
         $this->dispatch('toast', type: $form->fuera_de_tolerancia ? 'warning' : 'success', message: $msg);
+    }
+
+    public function approveAndSendToQuality(QualityGateService $quality): void
+    {
+        $user = $this->authorizeRole();
+        abort_unless($this->formType === ValidationForm::TYPE_ING_RDM && $user->canValidateEngineering(), 403);
+        $this->resetErrorBag('liberacion_ingenieria');
+
+        try {
+            $order = $quality->releaseModelByEngineering(
+                $this->orderId,
+                $user,
+                trim($this->engineeringApprovalNotes) !== '' ? trim($this->engineeringApprovalNotes) : null,
+            );
+        } catch (ValidationException $e) {
+            $this->setErrorBag($e->validator->errors());
+
+            return;
+        }
+
+        $this->engineeringApprovalNotes = '';
+        $this->dispatch('validation-form-updated');
+        $this->dispatch('toast', type: 'success', message: "1ª validación aprobada para {$order->codigo}. El pedido ya pasó a Control de calidad.");
     }
 
     public function appendOutToObservations(DimensionalEvaluator $evaluator): void
