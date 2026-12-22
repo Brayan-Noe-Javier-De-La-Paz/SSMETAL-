@@ -153,9 +153,10 @@ function resolveSkeletonVariant(urlLike) {
     if (path.includes('/fusiones')) return 'melting-planner';
     if (path.includes('/piso')) return 'floor-board';
     if (path.includes('/maquinados')) return 'machining-queue';
-    if (path.includes('/modelos/flujo')) return 'model-workflow';
+    if (path.includes('/modelos/flujo') || path.includes('/modelos/incidencias')) return 'model-workflow';
     if (path.includes('/ingenieria')) return 'engineering';
-    if (path.includes('/calidad') || path.includes('/almacen/modelos')) return 'quality-warehouse';
+    if (path.includes('/calidad')) return 'quality';
+    if (path.includes('/almacen/modelos')) return 'warehouse';
     if (path.includes('/backlog')) return 'backlog';
     if (/\/pedidos\/\d+\/progreso/.test(path)) return 'order-progress-detail';
     if (path.includes('/pedidos/progreso')) return 'order-progress-index';

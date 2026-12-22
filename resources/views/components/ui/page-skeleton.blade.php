@@ -157,18 +157,24 @@
         @endfor
     </div>
 
-    {{-- 8. Calidad (/calidad) y Almacén (/almacen/modelos): pestañas + tarjetas específicas --}}
-    <div data-skeleton-view="quality-warehouse" hidden class="space-y-5">
-        <div class="flex flex-wrap gap-2">
-            <div class="h-11 w-40 rounded-xl ssmf-skeleton"></div>
-            <div class="h-11 w-40 rounded-xl ssmf-skeleton"></div>
+    {{-- 8. Control de calidad (/calidad): 5 chips + 2 columnas PF y PM con tarjetas de documentos --}}
+    <div data-skeleton-view="quality" hidden class="space-y-4">
+        <x-ui.skeleton variant="quality-board" />
+    </div>
+
+    {{-- 8b. Almacén de modelos (/almacen/modelos): barra de pestañas + filtros + tabla --}}
+    <div data-skeleton-view="warehouse" hidden class="space-y-5">
+        <div class="glass-solid rounded-glass p-4 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div class="flex flex-wrap gap-2">
+                <div class="h-11 w-48 rounded-xl ssmf-skeleton"></div>
+                <div class="h-11 w-44 rounded-xl ssmf-skeleton"></div>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2 flex-1 lg:max-w-xl">
+                <div class="h-11 rounded-xl ssmf-skeleton"></div>
+                <div class="h-11 rounded-xl ssmf-skeleton"></div>
+            </div>
         </div>
-        <div class="grid gap-4 lg:grid-cols-2">
-            <x-ui.skeleton variant="quality-card" />
-            <x-ui.skeleton variant="quality-card" />
-            <x-ui.skeleton variant="quality-card" />
-            <x-ui.skeleton variant="quality-card" />
-        </div>
+        <x-ui.skeleton variant="table" :count="6" :columns="5" />
     </div>
 
     {{-- 9. Backlog (/backlog): barra filtros + 5 KPIs + tabla ancha --}}

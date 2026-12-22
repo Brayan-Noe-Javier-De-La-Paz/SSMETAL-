@@ -1,4 +1,4 @@
-@props(['name', 'title', 'subtitle' => null, 'icon' => null, 'maxWidth' => null, 'closeButton' => true])
+@props(['name', 'title', 'subtitle' => null, 'icon' => null, 'maxWidth' => null, 'closeButton' => true, 'loadingTarget' => null])
 {{-- Modal glass-modal: escucha open-modal / close-modal por $name, cierra con Esc o clic fuera. Usa :close-button="false" cuando el footer ya tiene Cancelar/Cerrar. --}}
 @php
     $titleId = 'modal-title-' . $name;
@@ -49,7 +49,14 @@
                     x-on:click="open = false" />
             @endif
         </header>
-        <div class="{{ \App\Support\Ui\Presets::get('modal.body') }}">{{ $slot }}</div>
+        <div class="{{ \App\Support\Ui\Presets::get('modal.body') }}">
+            @if ($loadingTarget)
+                <x-ui.skeleton variant="panel" wire:loading wire:target="{{ $loadingTarget }}" />
+                <div wire:loading.remove wire:target="{{ $loadingTarget }}">{{ $slot }}</div>
+            @else
+                {{ $slot }}
+            @endif
+        </div>
         @isset($footer)
             <footer class="{{ \App\Support\Ui\Presets::get('modal.footer') }}">{{ $footer }}</footer>
         @endisset
