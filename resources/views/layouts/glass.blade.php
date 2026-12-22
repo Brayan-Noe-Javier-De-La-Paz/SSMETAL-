@@ -29,7 +29,7 @@
 
         <main class="flex-1 min-h-0 min-w-0 w-full lg:overflow-y-auto py-4 sm:py-5 space-y-5">
             <x-ui.page-skeleton />
-            <div id="ssmf-page-content" class="space-y-5">
+            <div id="ssmf-page-content" class="space-y-5 lg:h-full">
             @if (session('success'))
                 <div class="mx-4 sm:mx-6 lg:mx-8">
                     <x-ui.alert variant="ok" dismissible>{{ session('success') }}</x-ui.alert>

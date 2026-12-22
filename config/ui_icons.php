@@ -131,6 +131,8 @@ return [
         'block' => 'octagon-alert',
         'unblock' => 'lock-open',
         'delete' => 'trash-2',
+        'power' => 'power',
+        'power_off' => 'power-off',
     ],
 
     'state' => [
