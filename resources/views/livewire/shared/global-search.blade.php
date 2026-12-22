@@ -5,6 +5,14 @@
     @open-global-search.window="$wire.openModal()"
     @keydown.window.escape="if ($wire.open) $wire.closeModal()"
 >
+    <x-ui.modal-skeleton
+        variant="search"
+        max-width="max-w-2xl"
+        wire:loading.flex
+        wire:target="openModal"
+        label="Abriendo buscador global…"
+    />
+
     @if ($open)
         <div
             class="fixed inset-0 z-50 flex items-start justify-center p-4 sm:pt-20 bg-ink-950/75 backdrop-blur-sm"
@@ -35,6 +43,15 @@
                 </div>
 
                 <div class="overflow-y-auto p-4 space-y-4">
+                    <div wire:loading.block wire:target="q" class="space-y-3" aria-busy="true" role="status">
+                        <span class="sr-only">Buscando coincidencias…</span>
+                        <div class="h-3 w-20 rounded ssmf-skeleton"></div>
+                        <div class="h-12 w-full rounded-xl ssmf-skeleton"></div>
+                        <div class="h-12 w-full rounded-xl ssmf-skeleton"></div>
+                        <div class="h-12 w-5/6 rounded-xl ssmf-skeleton"></div>
+                    </div>
+
+                    <div wire:loading.remove wire:target="q" class="space-y-4">
                     @if (! $hasQuery)
                         <p class="text-meta text-center py-6">
                             Escribe al menos 2 caracteres para buscar en pedidos, órdenes de trabajo, clientes y modelos de almacén.
@@ -122,6 +139,7 @@
                             </section>
                         @endif
                     @endif
+                    </div>
                 </div>
             </div>
         </div>

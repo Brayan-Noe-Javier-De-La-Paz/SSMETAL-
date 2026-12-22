@@ -11,7 +11,23 @@
     $panelClasses = TailwindMerge::merge(Presets::get('modal.panel'), $modalWidth);
 @endphp
 
-<div>
+<div
+    x-data="{ openingModal: false }"
+    x-on:open-quick-catalog.window="openingModal = true"
+    x-effect="if ($wire.open) openingModal = false"
+>
+    <div x-show="openingModal && !$wire.open" x-cloak>
+        <x-ui.modal-skeleton max-width="max-w-3xl" label="Abriendo catálogo rápido…" />
+    </div>
+
+    <x-ui.modal-skeleton
+        variant="compact"
+        max-width="max-w-lg"
+        wire:loading.flex
+        wire:target="openLoadGroupModal"
+        label="Abriendo nuevo grupo de carga…"
+    />
+
     @if ($open)
         <div
             role="dialog"
@@ -34,6 +50,8 @@
 
                 <form wire:submit.prevent="save" autocomplete="off" class="flex min-h-0 flex-1 flex-col">
                     <div data-modal-scroll class="{{ Presets::get('modal.body') }} space-y-4">
+                        <x-ui.skeleton variant="panel" wire:loading wire:target="setClientMode,material_tipo" />
+                        <div wire:loading.remove wire:target="setClientMode,material_tipo" class="space-y-4">
                         @if ($kind === 'client')
                             @include('livewire.planning.partials.quick-client-fields')
                         @elseif ($kind === 'material')
@@ -189,6 +207,7 @@
                                 <span>Referencia de catálogo: suele requerir maquinado</span>
                             </label>
                         @endif
+                        </div>
                     </div>
 
                     <footer class="{{ Presets::get('modal.footer') }}">

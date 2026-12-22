@@ -61,14 +61,30 @@
 
         <div class="grid gap-4 lg:grid-cols-12 items-stretch min-w-0 flex-1 min-h-0">
             <div class="lg:col-span-5 min-w-0 min-h-0 flex flex-col">
-                @include('livewire.models.partials.order-list-panel')
+                <div wire:loading.flex wire:target="setStageFilter,search" class="flex-1 min-h-0 flex-col gap-3 rounded-2xl border border-white/10 bg-ink-900/75 p-4" aria-busy="true" role="status">
+                    <span class="sr-only">Cargando pedidos de modelos…</span>
+                    <div class="h-4 w-32 rounded ssmf-skeleton"></div>
+                    @for ($i = 0; $i < 4; $i++)
+                        <div class="h-20 w-full rounded-xl ssmf-skeleton"></div>
+                    @endfor
+                </div>
+                <div wire:loading.remove wire:target="setStageFilter,search" class="flex-1 min-h-0 flex flex-col">
+                    @include('livewire.models.partials.order-list-panel')
+                </div>
             </div>
 
             <div class="lg:col-span-7 min-w-0 min-h-0 flex flex-col">
-                @include('livewire.models.partials.order-dynamic-panel')
+                <div wire:loading.flex wire:target="selectOrder,setStageFilter,search" class="flex-1 min-h-0 flex-col gap-4" aria-busy="true" role="status">
+                    <x-ui.skeleton variant="tabs" />
+                </div>
+                <div wire:loading.remove wire:target="selectOrder,setStageFilter,search" class="flex-1 min-h-0 flex flex-col">
+                    @include('livewire.models.partials.order-dynamic-panel')
+                </div>
             </div>
         </div>
     </x-ui.page>
+
+    <x-ui.drawer-skeleton wire:loading.flex wire:target="openChecklist" label="Cargando checklist de 13 etapas…" />
 
     @if ($checklistOrderId)
         <livewire:production.order-checklist-drawer :order-id="$checklistOrderId" :key="'chk-mwf-' . $checklistOrderId" />

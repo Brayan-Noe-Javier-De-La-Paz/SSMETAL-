@@ -68,6 +68,26 @@
             @endif
         </x-ui.page-header>
 
+        <div wire:loading.grid wire:target="search,clearSelection" class="grid-cols-1 lg:grid-cols-2 gap-4 flex-1 min-h-0" aria-busy="true" role="status">
+            <span class="sr-only">Cargando listado de pedidos…</span>
+            @for ($col = 0; $col < 2; $col++)
+                <div class="rounded-2xl border border-white/10 bg-ink-900/75 p-4 space-y-3">
+                    <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+                        <div class="h-5 w-40 rounded-md ssmf-skeleton"></div>
+                        <div class="h-4 w-16 rounded ssmf-skeleton"></div>
+                    </div>
+                    @for ($i = 0; $i < 4; $i++)
+                        <div class="h-20 w-full rounded-xl ssmf-skeleton"></div>
+                    @endfor
+                </div>
+            @endfor
+        </div>
+
+        <div wire:loading.flex wire:target="selectOrder" class="flex-1 min-h-0 flex-col gap-4" aria-busy="true" role="status">
+            <x-ui.skeleton variant="order-form" />
+        </div>
+
+        <div wire:loading.remove wire:target="search,clearSelection,selectOrder" class="flex-1 min-h-0 flex flex-col">
         @if (! $selectedOrder)
             {{-- Pantalla 1: 2 columnas lado a lado (una por empresa) con scroll interno --}}
             <div class="grid gap-4 lg:grid-cols-2 items-stretch min-w-0 flex-1 min-h-0">
@@ -533,5 +553,6 @@
                 @endif
             </div>
         @endif
+        </div>
     </x-ui.page>
 </div>

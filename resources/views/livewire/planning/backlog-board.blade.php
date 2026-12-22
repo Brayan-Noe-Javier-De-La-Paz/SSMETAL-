@@ -107,7 +107,9 @@
         @include('livewire.planning.partials.backlog-filters')
 
         {{-- Tablas separadas por empresa: SS Metal Foundry y Steel Fused Solutions --}}
-        <div class="space-y-6">
+        <x-ui.skeleton variant="table" :count="6" :columns="6" wire:loading wire:target="tab,search,companyId,statusFilter,weekFilter,clearFilters" />
+
+        <div wire:loading.remove wire:target="tab,search,companyId,statusFilter,weekFilter,clearFilters" class="space-y-6">
             @foreach ($companyTables as $tableBlock)
                 @include('livewire.planning.partials.backlog-company-table', [
                     'company' => $tableBlock['company'],
@@ -121,6 +123,8 @@
         </div>
         </div>
     </x-ui.page>
+
+    <x-ui.drawer-skeleton wire:loading.flex wire:target="openChecklist" label="Cargando checklist de 13 etapas…" />
 
     @if ($checklistOrderId)
         <livewire:production.order-checklist-drawer :order-id="$checklistOrderId" :key="'chk-bl-' . $checklistOrderId" />

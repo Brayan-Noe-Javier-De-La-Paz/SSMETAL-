@@ -153,6 +153,8 @@
         </div>
     </x-ui.page>
 
+    <x-ui.drawer-skeleton wire:loading.flex wire:target="openChecklist" label="Cargando checklist de 13 etapas…" />
+
     @if ($checklistOrderId)
         <livewire:production.order-checklist-drawer :order-id="$checklistOrderId" :key="'chk-mach-' . $checklistOrderId" />
     @endif

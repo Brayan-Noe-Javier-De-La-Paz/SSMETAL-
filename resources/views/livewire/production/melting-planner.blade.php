@@ -110,6 +110,13 @@
                 hint="Disponibles para asignar" />
         </section>
 
+        <div wire:loading.grid wire:target="setActiveView,previousWeek,currentWeek,nextWeek,filterMaterialId,setLoadFamily,selectFreeSlot" class="grid-cols-1 lg:grid-cols-3 gap-4" aria-busy="true" role="status">
+            <x-ui.skeleton variant="panel" />
+            <x-ui.skeleton variant="panel" />
+            <x-ui.skeleton variant="panel" />
+        </div>
+
+        <div wire:loading.remove wire:target="setActiveView,previousWeek,currentWeek,nextWeek,filterMaterialId,setLoadFamily,selectFreeSlot">
         @if ($activeView === 'agenda' || ! $canOperate)
             {{-- Agenda semanal --}}
             @include('livewire.production.partials.weekly-agenda', [
@@ -120,6 +127,7 @@
             {{-- Armador multi-horno / multi-OT --}}
             @include('livewire.production.partials.melt-builder')
         @endif
+        </div>
     </x-ui.page>
 
     <div x-on:confirmed-melt-exception-warning.window="$wire.confirmAndSchedule($event.detail.reason)">
