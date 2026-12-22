@@ -196,7 +196,7 @@
                     @endif
                     @if (! $isReadOnly)
                         <x-ui.btn variant="primary" icon="action.save" wire:click="saveForm" wire:target="saveForm" wire:loading.attr="disabled" x-bind:disabled="!hasChanges()">
-                            {{ $form ? 'Guardar verificación' : 'Guardar y generar PDF' }}
+                            {{ $form ? 'Guardar verificación F-CCL-RDM' : 'Guardar y generar PDF F-CCL-RDM' }}
                         </x-ui.btn>
                     @endif
                 </div>
@@ -508,14 +508,13 @@
             </fieldset>
 
             @if (! $isReadOnly)
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span x-show="!hasChanges()" x-cloak class="text-xs text-slate-400">
+                <div class="mt-6 flex flex-col items-center gap-2">
+                    <x-ui.btn variant="primary" icon="action.save" wire:click="saveForm" wire:target="saveForm" wire:loading.attr="disabled" x-bind:disabled="!hasChanges()">
+                        {{ $form ? 'Guardar verificación F-CCL-RDM' : 'Guardar y generar PDF F-CCL-RDM' }}
+                    </x-ui.btn>
+                    <span x-show="!hasChanges()" x-cloak class="text-xs text-slate-400 text-center">
                         {{ $form ? 'Sin cambios pendientes por guardar.' : 'Captura al menos una medición o dato para habilitar el guardado.' }}
                     </span>
-                    <span x-show="hasChanges()" class="text-xs text-slate-400"></span>
-                    <x-ui.btn variant="primary" icon="action.save" wire:click="saveForm" wire:target="saveForm" wire:loading.attr="disabled" x-bind:disabled="!hasChanges()">
-                        {{ $form ? 'Guardar verificación F-CCL-RDM' : 'Guardar y generar PDF' }}
-                    </x-ui.btn>
                 </div>
             @endif
 

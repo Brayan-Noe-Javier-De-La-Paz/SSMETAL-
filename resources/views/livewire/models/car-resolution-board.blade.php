@@ -507,16 +507,7 @@
                                     @endphp
 
                                     {{-- Acción propia del formulario: guardar corrección y generar PDF --}}
-                                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                                        <span class="text-xs text-slate-400" x-show="(origin || '').trim() === '' || (solution || '').trim().length < 5 || (origin === 'proveedor_externo' && (supplier || '').trim() === '')">
-                                            Completa ejecución y corrección aplicada para generar el PDF oficial.
-                                        </span>
-                                        <span class="text-xs text-slate-400" x-show="(origin || '').trim() !== '' && (solution || '').trim().length >= 5 && (origin !== 'proveedor_externo' || (supplier || '').trim() !== '') && !hasDraftChanges() && {{ $hasPendingNewEvidence ? 'false' : 'true' }}" x-cloak>
-                                            Sin cambios pendientes por guardar.
-                                        </span>
-                                        <span class="text-xs text-slate-400" x-show="(origin || '').trim() !== '' && (solution || '').trim().length >= 5 && (origin !== 'proveedor_externo' || (supplier || '').trim() !== '') && (hasDraftChanges() || {{ $hasPendingNewEvidence ? 'true' : 'false' }})" x-cloak>
-                                            {{ $hasCorrectionSaved ? 'Tienes cambios pendientes para actualizar el PDF oficial.' : 'Guarda la corrección para generar el PDF oficial y habilitar la subida firmada.' }}
-                                        </span>
+                                    <div class="mt-6 flex flex-col items-center gap-2">
                                         <x-ui.btn
                                             variant="primary"
                                             icon="action.save"
@@ -525,8 +516,17 @@
                                             wire:loading.attr="disabled"
                                             x-bind:disabled="(origin || '').trim() === '' || (solution || '').trim().length < 5 || (origin === 'proveedor_externo' && (supplier || '').trim() === '') || (!hasDraftChanges() && {{ $hasPendingNewEvidence ? 'false' : 'true' }})"
                                         >
-                                            {{ $hasCorrectionSaved ? 'Actualizar PDF de corrección' : 'Guardar corrección y generar PDF' }}
+                                            {{ $hasCorrectionSaved ? "Actualizar PDF {$selectedCar->tipo}" : "Guardar corrección y generar PDF {$selectedCar->tipo}" }}
                                         </x-ui.btn>
+                                        <span class="text-xs text-slate-400 text-center" x-show="(origin || '').trim() === '' || (solution || '').trim().length < 5 || (origin === 'proveedor_externo' && (supplier || '').trim() === '')">
+                                            Completa ejecución y corrección aplicada para generar el PDF oficial {{ $selectedCar->tipo }}.
+                                        </span>
+                                        <span class="text-xs text-slate-400 text-center" x-show="(origin || '').trim() !== '' && (solution || '').trim().length >= 5 && (origin !== 'proveedor_externo' || (supplier || '').trim() !== '') && !hasDraftChanges() && {{ $hasPendingNewEvidence ? 'false' : 'true' }}" x-cloak>
+                                            Sin cambios pendientes por guardar.
+                                        </span>
+                                        <span class="text-xs text-slate-400 text-center" x-show="(origin || '').trim() !== '' && (solution || '').trim().length >= 5 && (origin !== 'proveedor_externo' || (supplier || '').trim() !== '') && (hasDraftChanges() || {{ $hasPendingNewEvidence ? 'true' : 'false' }})" x-cloak>
+                                            {{ $hasCorrectionSaved ? "Tienes cambios pendientes para actualizar el PDF oficial {$selectedCar->tipo}." : "Guarda la corrección para generar el PDF oficial {$selectedCar->tipo} y habilitar la subida firmada." }}
+                                        </span>
                                     </div>
 
                                     {{-- Contenedor separado exclusivo para descarga del PDF generado y carga del formato firmado --}}

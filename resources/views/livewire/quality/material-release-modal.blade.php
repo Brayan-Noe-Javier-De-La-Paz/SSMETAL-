@@ -124,7 +124,7 @@
             <div class="flex items-center gap-3">
                 <span x-show="!dirty" x-cloak class="text-xs text-slate-400">Sin cambios pendientes por guardar.</span>
                 <x-ui.btn variant="primary" icon="action.save" wire:click="saveForm" wire:target="saveForm" wire:loading.attr="disabled" x-bind:disabled="!dirty">
-                    {{ $form ? 'Guardar cambios' : 'Guardar y generar PDF' }}
+                    {{ $form ? 'Guardar cambios F-CCL-MTL' : 'Guardar y generar PDF F-CCL-MTL' }}
                 </x-ui.btn>
             </div>
         </div>

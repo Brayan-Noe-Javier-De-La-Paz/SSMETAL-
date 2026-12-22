@@ -99,6 +99,7 @@
         @php
             $cotaCount = max(1, count($blockItems));
             $cotaWidth = number_format(61.2 / $cotaCount, 2, '.', '');
+            $rowSpan = $isEngineering ? 2 : 4;
         @endphp
         <table class="dim-table">
             <tr>
@@ -110,12 +111,12 @@
                 <th style="width: 21.8%;">OBSERVACIONES</th>
             </tr>
             <tr>
-                <td rowspan="4">{{ $blockIndex === 0 ? (($datos['no_colada'] ?? '') ?: '') : '' }}</td>
-                <td rowspan="4">{{ $blockIndex === 0 ? ($form->fecha_inspeccion?->format('d/m/Y') ?? now()->format('d/m/Y')) : '' }}</td>
+                <td rowspan="{{ $rowSpan }}">{{ $blockIndex === 0 ? (($datos['no_colada'] ?? '') ?: '') : '' }}</td>
+                <td rowspan="{{ $rowSpan }}">{{ $blockIndex === 0 ? ($form->fecha_inspeccion?->format('d/m/Y') ?? now()->format('d/m/Y')) : '' }}</td>
                 @foreach ($blockItems as $item)
                     <td class="nom-cell" title="Nominal">{{ $item ? $fmtNum($item['nominal'] ?? null) : '' }}</td>
                 @endforeach
-                <td rowspan="4" class="obs-cell">
+                <td rowspan="{{ $rowSpan }}" class="obs-cell">
                     @if ($blockIndex === 0 && $obsText !== '')
                         {{ $obsText }}
                     @elseif ($blockIndex === 1 && $obsSummary !== '')
@@ -141,23 +142,25 @@
                     </td>
                 @endforeach
             </tr>
-            <tr>
-                @foreach ($blockItems as $item)
-                    @php $isOut = ! $isEngineering && ($item['estado'] ?? '') === 'FUERA'; @endphp
-                    <td class="{{ $isOut ? 'out-cell' : '' }}">{{ (! $isEngineering && $item) ? $fmtNum($item['medido'] ?? null) : '' }}</td>
-                @endforeach
-            </tr>
-            <tr>
-                @foreach ($blockItems as $item)
-                    @php
-                        $isOut = ! $isEngineering && ($item['estado'] ?? '') === 'FUERA';
-                        $isOk = ! $isEngineering && ($item['estado'] ?? '') === 'OK';
-                    @endphp
-                    <td class="{{ $isOut ? 'out-cell' : ($isOk ? 'ok-cell' : '') }}" style="font-size: 7.5px;">
-                        {{ (! $isEngineering && $item) ? $fmtDev($item['desviacion'] ?? null) : '' }}
-                    </td>
-                @endforeach
-            </tr>
+            @if (! $isEngineering)
+                <tr>
+                    @foreach ($blockItems as $item)
+                        @php $isOut = ($item['estado'] ?? '') === 'FUERA'; @endphp
+                        <td class="{{ $isOut ? 'out-cell' : '' }}">{{ $item ? $fmtNum($item['medido'] ?? null) : '' }}</td>
+                    @endforeach
+                </tr>
+                <tr>
+                    @foreach ($blockItems as $item)
+                        @php
+                            $isOut = ($item['estado'] ?? '') === 'FUERA';
+                            $isOk = ($item['estado'] ?? '') === 'OK';
+                        @endphp
+                        <td class="{{ $isOut ? 'out-cell' : ($isOk ? 'ok-cell' : '') }}" style="font-size: 7.5px;">
+                            {{ $item ? $fmtDev($item['desviacion'] ?? null) : '' }}
+                        </td>
+                    @endforeach
+                </tr>
+            @endif
         </table>
     @endforeach
 
