@@ -116,7 +116,8 @@
             <livewire:shared.dimensional-report-modal
                 :order-id="$modalOrderId"
                 form-type="F-CCL-RDM"
-                :key="'dim-ccl-' . $modalOrderId"
+                :focus-section="$modalFocusSection"
+                :key="'dim-ccl-' . $modalOrderId . '-' . $modalFocusSection"
             />
         @elseif ($tab === 'modelos')
             <div class="flex-1 min-h-0 flex flex-col">

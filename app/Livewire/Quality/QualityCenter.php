@@ -84,6 +84,8 @@ class QualityCenter extends Component
 
     public ?string $modalFormType = null;
 
+    public string $modalFocusSection = 'form';
+
     #[Url(as: 'tipo', except: 'all')]
     public string $formatTypeFilter = 'all';
 
@@ -108,13 +110,19 @@ class QualityCenter extends Component
         }
     }
 
-    public function openValidationForm(int $orderId, string $formType, ?int $workOrderId = null, ?int $formId = null): void
-    {
+    public function openValidationForm(
+        int $orderId,
+        string $formType,
+        ?int $workOrderId = null,
+        ?int $formId = null,
+        string $focusSection = 'form',
+    ): void {
         abort_unless($this->currentUser()?->canInspect(), 403);
         $this->modalOrderId = $orderId;
         $this->modalFormType = $formType;
         $this->modalWorkOrderId = $workOrderId;
         $this->modalFormId = $formId;
+        $this->modalFocusSection = in_array($focusSection, ['form', 'signed'], true) ? $focusSection : 'form';
     }
 
     public function createFormatForSelectedOrder(string $formType): void
@@ -133,6 +141,7 @@ class QualityCenter extends Component
     public function closeValidationForm(): void
     {
         $this->reset(['modalOrderId', 'modalWorkOrderId', 'modalFormId', 'modalFormType']);
+        $this->modalFocusSection = 'form';
     }
 
     public function releaseModel(int $orderId, bool $approved, QualityGateService $service): void

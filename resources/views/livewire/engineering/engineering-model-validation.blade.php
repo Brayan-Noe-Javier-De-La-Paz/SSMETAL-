@@ -171,7 +171,8 @@
                 <livewire:shared.dimensional-report-modal
                     :order-id="$dimensionalOrderId"
                     form-type="F-ING-RDM"
-                    :key="'dim-ing-' . $dimensionalOrderId"
+                    :focus-section="$dimensionalFocus"
+                    :key="'dim-ing-' . $dimensionalOrderId . '-' . $dimensionalFocus"
                 />
             @elseif ($rows === [])
                 <x-ui.empty

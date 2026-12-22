@@ -93,16 +93,23 @@
                             @endif
                         </div>
                         @if ($canInspect)
-                            <div class="flex items-center gap-1.5">
-                                <x-ui.btn :variant="$mtlForm?->isSigned() ? 'secondary' : 'primary'" wire:click="openValidationForm({{ $wo->pedido_id }}, 'F-CCL-MTL', {{ $wo->id }}, {{ $mtlForm?->id ?? 'null' }})" class="min-h-11 px-3 text-xs">
-                                    @if ($mtlForm?->isSigned())
-                                        Ver material liberado
-                                    @elseif ($mtlForm)
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                @if ($mtlForm && ! $mtlForm->isSigned())
+                                    <x-ui.btn variant="secondary" icon="action.edit" wire:click="openValidationForm({{ $wo->pedido_id }}, 'F-CCL-MTL', {{ $wo->id }}, {{ $mtlForm->id }})" class="min-h-11 px-3 text-xs" title="Corregir partidas o datos del formato y regenerar el PDF">
+                                        Editar formato
+                                    </x-ui.btn>
+                                    <x-ui.btn variant="primary" icon="action.upload_file" wire:click="openValidationForm({{ $wo->pedido_id }}, 'F-CCL-MTL', {{ $wo->id }}, {{ $mtlForm->id }})" class="min-h-11 px-3 text-xs">
                                         Subir formato firmado
-                                    @else
+                                    </x-ui.btn>
+                                @elseif ($mtlForm?->isSigned())
+                                    <x-ui.btn variant="secondary" icon="action.view" wire:click="openValidationForm({{ $wo->pedido_id }}, 'F-CCL-MTL', {{ $wo->id }}, {{ $mtlForm->id }})" class="min-h-11 px-3 text-xs">
+                                        Ver formato
+                                    </x-ui.btn>
+                                @else
+                                    <x-ui.btn variant="primary" wire:click="openValidationForm({{ $wo->pedido_id }}, 'F-CCL-MTL', {{ $wo->id }}, null)" class="min-h-11 px-3 text-xs">
                                         <span x-text="hasMtlDraft ? 'Continuar borrador · Material' : 'Llenar material liberado'"></span>
-                                    @endif
-                                </x-ui.btn>
+                                    </x-ui.btn>
+                                @endif
                                 <x-ui.btn variant="ghost" wire:click="openValidationForm({{ $wo->pedido_id }}, 'F-CCL-RRI', {{ $wo->id }})" class="min-h-11 px-3 text-xs text-bad">
                                     Rechazo interno
                                 </x-ui.btn>

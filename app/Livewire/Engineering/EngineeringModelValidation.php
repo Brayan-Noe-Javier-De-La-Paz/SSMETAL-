@@ -10,6 +10,7 @@ use App\Models\ValidationForm;
 use App\Services\Engineering\AttachmentService;
 use App\Services\Floor\ChecklistService;
 use App\Services\Quality\QualityGateService;
+use App\Services\Quality\ValidationFormService;
 use App\Support\Labels;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
@@ -67,6 +68,15 @@ class EngineeringModelValidation extends Component
     public ?int $checklistOrderId = null;
 
     public ?int $dimensionalOrderId = null;
+
+    public string $dimensionalFocus = 'form';
+
+    public ?int $signedUploadFormId = null;
+
+    /** @var UploadedFile|null */
+    public mixed $signedFormFile = null;
+
+    public string $signedFormNotes = '';
 
     public function mount(): void
     {
@@ -250,16 +260,61 @@ class EngineeringModelValidation extends Component
         $this->dispatch('toast', type: 'success', message: '1ª validación de Ingeniería aprobada. Pedido enviado a Control de calidad para 2ª validación.');
     }
 
-    public function openDimensionalForm(int $orderId): void
+    public function toggleSignedUpload(int $formId): void
+    {
+        abort_unless($this->currentUser()?->canValidateEngineering(), 403);
+
+        $this->signedUploadFormId = $this->signedUploadFormId === $formId ? null : $formId;
+        $this->reset(['signedFormFile', 'signedFormNotes']);
+        $this->resetErrorBag('signedFormFile');
+    }
+
+    public function uploadSignedFormDirect(ValidationFormService $forms): void
+    {
+        $user = $this->currentUser();
+        abort_unless($user && $user->canValidateEngineering(), 403);
+        $this->resetErrorBag('signedFormFile');
+
+        if ($this->signedUploadFormId === null) {
+            return;
+        }
+
+        if (! $this->signedFormFile instanceof UploadedFile) {
+            $this->addError('signedFormFile', 'Selecciona el archivo PDF o imagen del formato firmado.');
+
+            return;
+        }
+
+        try {
+            $forms->attachSignedFile(
+                $this->signedUploadFormId,
+                $this->signedFormFile,
+                $user,
+                trim($this->signedFormNotes) !== '' ? trim($this->signedFormNotes) : null,
+            );
+        } catch (ValidationException $e) {
+            $this->setErrorBag($e->validator->errors());
+
+            return;
+        }
+
+        $this->reset(['signedUploadFormId', 'signedFormFile', 'signedFormNotes']);
+        $this->dispatch('order-360-updated');
+        $this->dispatch('toast', type: 'success', message: 'Formato F-ING-RDM firmado cargado correctamente. Ya puedes aprobar.');
+    }
+
+    public function openDimensionalForm(int $orderId, string $focus = 'form'): void
     {
         abort_unless($this->currentUser()?->activo, 403);
         $this->dimensionalOrderId = $orderId;
+        $this->dimensionalFocus = in_array($focus, ['form', 'signed'], true) ? $focus : 'form';
     }
 
     #[On('close-validation-form-modal')]
     public function closeDimensionalForm(): void
     {
         $this->dimensionalOrderId = null;
+        $this->dimensionalFocus = 'form';
     }
 
     public function openChecklist(int $orderId): void
@@ -439,8 +494,8 @@ class EngineeringModelValidation extends Component
                 'engValidated' => $engValidated,
                 'qualityReleased' => $qualityReleased,
                 'hasOpenCar' => $hasOpenCar,
-                'hasModelDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => in_array($a->categoria, ['dibujo_modelo', 'dibujo_tecnico', 'plano'], true)),
-                'hasTechnicalDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => in_array($a->categoria, ['dibujo_modelo', 'dibujo_tecnico', 'plano'], true)),
+                'hasModelDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => in_array($a->categoria, Order::TECHNICAL_DRAWING_CATEGORIES, true)),
+                'hasTechnicalDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => in_array($a->categoria, Order::TECHNICAL_DRAWING_CATEGORIES, true)),
                 'attachments' => $orderAttachments,
                 'ingRdmForm' => $ingForm,
                 'hasSignedIngRdm' => (bool) $ingForm?->isSigned(),

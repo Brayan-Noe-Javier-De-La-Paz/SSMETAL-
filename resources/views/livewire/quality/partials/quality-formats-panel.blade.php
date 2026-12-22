@@ -41,7 +41,7 @@
                     <x-ui.btn size="sm" variant="secondary" icon="state.error" wire:click="createFormatForSelectedOrder('F-CCL-RRI')">
                         + Rechazo interno
                     </x-ui.btn>
-                    <x-ui.btn size="sm" variant="ghost" wire:click="createFormatForSelectedOrder('F-CCL-RDM')">
+                    <x-ui.btn size="sm" variant="secondary" wire:click="createFormatForSelectedOrder('F-CCL-RDM')">
                         + Verificación de Calidad
                     </x-ui.btn>
                 </div>
@@ -133,7 +133,7 @@
                                 href="{{ route('exports.pdf.validation-form', $vf) }}"
                                 target="_blank"
                                 rel="noopener"
-                                class="{{ Presets::cls('btn.base') }} {{ Presets::get('btn.ghost') }} min-h-11 px-3 text-xs"
+                                class="{{ Presets::cls('btn.base') }} {{ Presets::get('btn.secondary') }} min-h-11 px-3 text-xs"
                             >
                                 <x-ui.icon name="action.download" size="sm" />
                                 <span>Descargar PDF</span>

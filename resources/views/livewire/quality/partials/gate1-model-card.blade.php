@@ -143,27 +143,50 @@
                         href="{{ route('exports.pdf.validation-form', $cclRdmForm) }}"
                         target="_blank"
                         rel="noopener"
-                        class="{{ Presets::cls('btn.base') }} {{ Presets::get('btn.ghost') }} min-h-11 px-3 text-xs"
+                        class="{{ Presets::cls('btn.base') }} {{ Presets::get('btn.secondary') }} min-h-11 px-3 text-xs"
                     >
                         <x-ui.icon name="action.download" size="sm" />
                         <span>Descargar PDF</span>
                     </a>
                 @endif
                 @if ($canInspect)
-                    <x-ui.btn
-                        :variant="$hasSignedCclRdm ? 'secondary' : 'primary'"
-                        icon="action.inspect"
-                        wire:click="openValidationForm({{ $order->id }}, 'F-CCL-RDM')"
-                        class="min-h-11 px-3.5 text-xs"
-                    >
-                        @if ($hasSignedCclRdm)
-                            Ver verificación de Calidad
-                        @elseif ($cclRdmForm)
+                    @if ($cclRdmForm && ! $hasSignedCclRdm)
+                        <x-ui.btn
+                            variant="secondary"
+                            icon="action.edit"
+                            wire:click="openValidationForm({{ $order->id }}, 'F-CCL-RDM', null, null, 'form')"
+                            class="min-h-11 px-3 text-xs"
+                            title="Corregir mediciones o datos del formato y regenerar el PDF"
+                        >
+                            Editar formato
+                        </x-ui.btn>
+                        <x-ui.btn
+                            variant="primary"
+                            icon="action.upload_file"
+                            wire:click="openValidationForm({{ $order->id }}, 'F-CCL-RDM', null, null, 'signed')"
+                            class="min-h-11 px-3.5 text-xs"
+                        >
                             Subir formato firmado
-                        @else
+                        </x-ui.btn>
+                    @elseif ($hasSignedCclRdm)
+                        <x-ui.btn
+                            variant="secondary"
+                            icon="action.view"
+                            wire:click="openValidationForm({{ $order->id }}, 'F-CCL-RDM', null, null, 'form')"
+                            class="min-h-11 px-3.5 text-xs"
+                        >
+                            Ver formato
+                        </x-ui.btn>
+                    @else
+                        <x-ui.btn
+                            variant="primary"
+                            icon="action.inspect"
+                            wire:click="openValidationForm({{ $order->id }}, 'F-CCL-RDM', null, null, 'form')"
+                            class="min-h-11 px-3.5 text-xs"
+                        >
                             <span x-text="hasLocalDraft ? 'Continuar borrador · Verificación' : 'Llenar verificación de Calidad'"></span>
-                        @endif
-                    </x-ui.btn>
+                        </x-ui.btn>
+                    @endif
                     <x-ui.btn variant="ghost" wire:click="openValidationForm({{ $order->id }}, 'F-CCL-RRI')" class="min-h-11 px-3 text-xs text-bad">
                         Rechazo interno
                     </x-ui.btn>
@@ -172,6 +195,8 @@
         </div>
         @if ($cclRdmForm?->fuera_de_tolerancia && filled($cclRdmForm->datos_json['resumen_fuera'] ?? null))
             <p class="text-xs text-warn">{{ $cclRdmForm->datos_json['resumen_fuera'] }}</p>
+        @elseif ($cclRdmForm && ! $hasSignedCclRdm && ! $released)
+            <p class="text-xs text-slate-300">Si detectas algún error, usa <strong>Editar formato</strong> para corregirlo y regenerar el PDF antes de subirlo firmado.</p>
         @elseif (! $hasSignedCclRdm && ! $released)
             <p class="text-xs text-slate-300" x-text="hasLocalDraft ? 'Tienes un borrador iniciado de la verificación. Retómalo, descarga el PDF y súbelo firmado.' : 'Llena la verificación de Calidad, descarga el PDF, recaba firmas y súbelo para poder liberar el modelo.'"></p>
         @endif
@@ -180,7 +205,7 @@
     @php
         $isReadyForQuality = $step?->estado === 'en_curso' && $openCar === null && $order->hasEngineeringModelRelease();
         $waitingEngValidation = $step?->estado === 'en_curso' && $openCar === null && ! $order->hasEngineeringModelRelease();
-        $hasModelDrawing = $attachments->contains(static fn ($a): bool => in_array($a->categoria, ['dibujo_modelo', 'dibujo_tecnico', 'plano'], true));
+        $hasModelDrawing = $attachments->contains(static fn ($a): bool => in_array($a->categoria, \App\Models\Order::TECHNICAL_DRAWING_CATEGORIES, true));
         $masterOverrideChecked = $isMaster && ! empty($masterOverrideByOrder[$order->id]);
         $canShowQualityForm = $canInspect && ($isReadyForQuality || $masterOverrideChecked);
         $doubleReleaseBlocked = ! $masterOverrideChecked && (

@@ -94,7 +94,7 @@
     <div class="rounded-xl border border-white/10 bg-white/3 p-3 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-label">Documentos y planos ({{ $attachments->count() }})</span>
-            @if ($canValidate && ((! $engValidated && ! $qualityReleased) || $isUploadingHere) && ! ($isUploadingHere && $hasSelectedFiles))
+            @if ($canValidate && ($missingRequiredDrawing || $isUploadingHere) && ((! $engValidated && ! $qualityReleased) || $isUploadingHere) && ! ($isUploadingHere && $hasSelectedFiles))
                 <x-ui.btn size="sm" variant="secondary" icon="action.upload_file" wire:click="selectForUpload({{ $order->id }}, '{{ $isModelOnly ? 'dibujo_modelo' : 'plano' }}')" class="min-h-9 px-3 text-xs">
                     {{ $isUploadingHere ? 'Cerrar carga' : ($isModelOnly ? 'Adjuntar dibujo de modelo' : 'Adjuntar plano / dibujo') }}
                 </x-ui.btn>
@@ -199,10 +199,13 @@
     </div>
 
     {{-- Formato de validación de Ingeniería (obligatorio firmado para aprobar 1ª validación) --}}
+    @php
+        $isUploadingSignedHere = $ingRdmForm && ! $hasSignedIngRdm && $signedUploadFormId === $ingRdmForm->id;
+    @endphp
     <div
         x-data="{ hasLocalDraft: Boolean(localStorage.getItem('ssmf_draft_F-ING-RDM_order_{{ $order->id }}')) }"
         x-on:validation-form-updated.window="hasLocalDraft = Boolean(localStorage.getItem('ssmf_draft_F-ING-RDM_order_{{ $order->id }}'))"
-        class="rounded-xl border {{ $hasSignedIngRdm ? 'border-ok/35 bg-ok/8' : 'border-ember-500/35 bg-ember-500/8' }} p-3 space-y-2"
+        class="rounded-xl border {{ $hasSignedIngRdm ? 'border-ok/35 bg-ok/8' : 'border-ember-500/35 bg-ember-500/8' }} p-3 space-y-2.5"
     >
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2 min-w-0">
@@ -227,33 +230,98 @@
                         href="{{ route('exports.pdf.validation-form', $ingRdmForm) }}"
                         target="_blank"
                         rel="noopener"
-                        class="{{ Presets::cls('btn.base') }} {{ Presets::get('btn.ghost') }} min-h-11 px-3 text-xs"
+                        class="{{ Presets::cls('btn.base') }} {{ Presets::get('btn.secondary') }} min-h-11 px-3 text-xs"
                     >
                         <x-ui.icon name="action.download" size="sm" />
                         <span>Descargar PDF</span>
                     </a>
                 @endif
                 @if ($canValidate)
-                    <x-ui.btn
-                        :variant="$hasSignedIngRdm ? 'secondary' : 'primary'"
-                        icon="action.inspect"
-                        wire:click="openDimensionalForm({{ $order->id }})"
-                        class="min-h-11 px-3.5 text-xs"
-                    >
-                        @if ($hasSignedIngRdm)
-                            Ver formato de Ingeniería
-                        @elseif ($ingRdmForm)
-                            Subir formato firmado
-                        @else
+                    @if ($ingRdmForm && ! $hasSignedIngRdm)
+                        <x-ui.btn
+                            variant="secondary"
+                            icon="action.edit"
+                            wire:click="openDimensionalForm({{ $order->id }}, 'form')"
+                            class="min-h-11 px-3 text-xs"
+                            title="Corregir datos o cotas del formato y regenerar el PDF"
+                        >
+                            Editar formato
+                        </x-ui.btn>
+                        <x-ui.btn
+                            variant="primary"
+                            icon="action.upload_file"
+                            wire:click="toggleSignedUpload({{ $ingRdmForm->id }})"
+                            class="min-h-11 px-3.5 text-xs"
+                        >
+                            {{ $isUploadingSignedHere ? 'Cerrar subida' : 'Subir formato firmado' }}
+                        </x-ui.btn>
+                    @elseif ($hasSignedIngRdm)
+                        <x-ui.btn
+                            variant="secondary"
+                            icon="action.view"
+                            wire:click="openDimensionalForm({{ $order->id }}, 'form')"
+                            class="min-h-11 px-3.5 text-xs"
+                        >
+                            Ver formato
+                        </x-ui.btn>
+                    @else
+                        <x-ui.btn
+                            variant="primary"
+                            icon="action.inspect"
+                            wire:click="openDimensionalForm({{ $order->id }}, 'form')"
+                            class="min-h-11 px-3.5 text-xs"
+                        >
                             <span x-text="hasLocalDraft ? 'Continuar borrador · Validación' : 'Llenar formato de validación'"></span>
-                        @endif
-                    </x-ui.btn>
+                        </x-ui.btn>
+                    @endif
                 @endif
             </div>
         </div>
+
+        @if ($isUploadingSignedHere && $canValidate)
+            <div class="pt-2.5 border-t border-white/10 space-y-2.5">
+                <x-ui.dropzone
+                    name="signedFormFile"
+                    id="dz-eng-signed-direct-{{ $ingRdmForm->id }}"
+                    label="Subir formato F-ING-RDM firmado (.pdf, .jpg, .png)"
+                    wire-model="signedFormFile"
+                    :file="$signedFormFile"
+                    accept=".pdf,.jpg,.jpeg,.png,.webp"
+                    :compact="true"
+                    :required="true"
+                    clear-action="$set('signedFormFile', null)"
+                />
+                @error('signedFormFile')
+                    <p class="{{ Presets::get('field.error') }}" role="alert">{{ $message }}</p>
+                @enderror
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <input
+                        type="text"
+                        wire:model.blur="signedFormNotes"
+                        placeholder="Nota del documento firmado (opcional)…"
+                        class="{{ Presets::cls('field.control') }} text-xs flex-1 min-w-44"
+                    />
+                    <x-ui.btn
+                        variant="primary"
+                        icon="action.upload_file"
+                        wire:click="uploadSignedFormDirect"
+                        wire:target="uploadSignedFormDirect"
+                        wire:loading.attr="disabled"
+                        :disabled="! $signedFormFile"
+                    >
+                        Guardar formato firmado
+                    </x-ui.btn>
+                </div>
+            </div>
+        @endif
+
         @if ($ingRdmForm?->fuera_de_tolerancia && filled($ingRdmForm->datos_json['resumen_fuera'] ?? null))
             <p class="text-xs text-warn">{{ $ingRdmForm->datos_json['resumen_fuera'] }}</p>
-        @elseif (! $hasSignedIngRdm && $readyForEng)
+        @elseif ($hasSignedIngRdm)
+            <p class="text-xs text-ok/90">Formato firmado y cerrado (solo lectura, no admite modificaciones).</p>
+        @elseif ($ingRdmForm && ! $hasSignedIngRdm && $readyForEng && ! $isUploadingSignedHere)
+            <p class="text-xs text-slate-300">Descarga el PDF para recabar firmas, usa <strong>Editar formato</strong> si hay algún error, o <strong>Subir formato firmado</strong> aquí mismo.</p>
+        @elseif (! $hasSignedIngRdm && $readyForEng && ! $isUploadingSignedHere)
             <p class="text-xs text-slate-300" x-text="hasLocalDraft ? 'Tienes un borrador iniciado de este formato. Retómalo, descarga el PDF y súbelo firmado.' : 'Llena el formato de validación de Ingeniería, descarga el PDF, recaba firmas y súbelo para poder aprobar.'"></p>
         @endif
     </div>
