@@ -109,22 +109,29 @@
             this.draftRestored = false;
             this.dirty = false;
         },
+        closeToBoard() {
+            if ($wire.$parent && typeof $wire.$parent.closeValidationForm === 'function') {
+                $wire.$parent.closeValidationForm();
+                return;
+            }
+            $wire.close();
+        },
         requestExit() {
             if (!@js($isReadOnly) && this.dirty && this.hasChanges()) {
                 this.confirmExitOpen = true;
                 return;
             }
-            $wire.close();
+            this.closeToBoard();
         },
         keepDraftAndExit() {
             this.persistLocalDraft();
             this.confirmExitOpen = false;
-            $wire.close();
+            this.closeToBoard();
         },
         discardAndExit() {
             this.discardLocalDraft();
             this.confirmExitOpen = false;
-            $wire.close();
+            this.closeToBoard();
         }
     }"
     x-on:input.debounce.150ms="markDirty()"
@@ -170,7 +177,7 @@
                         <span class="text-slate-200">{{ $order?->product?->nombre }}</span>
                         @if ($engineeringFolio)
                             <span class="text-slate-500">·</span>
-                            <span class="font-mono text-xs sm:text-sm text-slate-300">Ref. Ing: {{ $engineeringFolio }}</span>
+                            <span class="font-mono text-xs sm:text-sm text-slate-300">Ref. Ing: {{ \App\Models\ValidationForm::formatFolio($engineeringFolio) }}</span>
                         @endif
                     </div>
                 </div>
@@ -184,7 +191,7 @@
                             class="{{ Presets::cls('btn.base') }} {{ Presets::get('btn.secondary') }} min-h-11 floor:min-h-12 px-4 text-sm"
                         >
                             <x-ui.icon name="action.download" size="sm" />
-                            <span>Descargar PDF {{ $form->folio }}</span>
+                            <span>Descargar PDF {{ $form->displayFolio() }}</span>
                         </a>
                     @endif
                     @if (! $isReadOnly)
@@ -198,21 +205,42 @@
 
         @include('livewire.shared.partials.dimensional-draft-bar')
 
-        @if ($history->isNotEmpty())
-            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Verificaciones de Calidad del pedido">
-                <span class="text-meta mr-1">Verificaciones F-CCL-RDM:</span>
-                @foreach ($history as $item)
-                    <button
-                        type="button"
-                        wire:key="ccl-hist-{{ $item->id }}"
-                        wire:click="selectForm({{ $item->id }})"
-                        class="{{ Presets::get('chip.base') }} {{ $formId === $item->id ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
-                    >
-                        <span class="font-mono">{{ $item->folio }}</span>
-                        <span class="text-[11px] opacity-80">· {{ $item->fecha_inspeccion?->format('d/m/y') }}</span>
-                    </button>
-                @endforeach
+        @php
+            $latestHistoryForm = $history->first();
+            $previousHistoryForms = $history->slice(1);
+            $viewingPreviousForm = $latestHistoryForm && $formId && $formId !== $latestHistoryForm->id;
+        @endphp
+
+        @if ($viewingPreviousForm)
+            <div class="rounded-xl border border-warn/35 bg-warn/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-100">
+                <span>
+                    Consultando una verificación de un ciclo anterior (<strong class="font-mono text-warn">{{ $form?->displayFolio() }}</strong>).
+                </span>
+                <x-ui.btn size="sm" variant="secondary" wire:click="selectForm({{ $latestHistoryForm->id }})">
+                    Volver a la verificación vigente ({{ $latestHistoryForm->displayFolio() }})
+                </x-ui.btn>
             </div>
+        @endif
+
+        @if ($previousHistoryForms->isNotEmpty())
+            <details class="rounded-xl border border-white/10 bg-white/3 px-3.5 py-2 text-xs">
+                <summary class="cursor-pointer select-none font-medium text-slate-300 hover:text-slate-100">
+                    Historial de verificaciones F-CCL-RDM de ciclos anteriores ({{ $previousHistoryForms->count() }})
+                </summary>
+                <div class="mt-2.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="Historial de verificaciones anteriores">
+                    @foreach ($previousHistoryForms as $item)
+                        <button
+                            type="button"
+                            wire:key="ccl-hist-{{ $item->id }}"
+                            wire:click="selectForm({{ $item->id }})"
+                            class="{{ Presets::get('chip.base') }} {{ $formId === $item->id ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
+                        >
+                            <span class="font-mono">{{ $item->displayFolio() }}</span>
+                            <span class="text-[11px] opacity-80">· {{ $item->fecha_inspeccion?->format('d/m/y') }}</span>
+                        </button>
+                    @endforeach
+                </div>
+            </details>
         @endif
 
         <div wire:loading.block wire:target="selectForm,startNewForm" class="space-y-4" aria-busy="true" role="status">

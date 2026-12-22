@@ -67,7 +67,7 @@ class ValidationForm extends Model
             'subtitle' => 'INSPECCIÓN DIMENSIONAL DE MODELO · INGENIERÍA',
             'version' => 'C',
             'revision' => '03 - Octubre - 2017',
-            'series' => 'INGRDM',
+            'series' => 'F-ING-RDM',
             'attachment_category' => 'formato_f_ing_rdm_firmado',
         ],
         self::TYPE_CCL_RDM => [
@@ -75,7 +75,7 @@ class ValidationForm extends Model
             'subtitle' => 'INSPECCIÓN DIMENSIONAL DE MODELO · CONTROL DE CALIDAD',
             'version' => 'C',
             'revision' => '03 - Octubre - 2017',
-            'series' => 'CCLRDM',
+            'series' => 'F-CCL-RDM',
             'attachment_category' => 'formato_f_ccl_rdm_firmado',
         ],
         self::TYPE_CCL_LDM => [
@@ -83,7 +83,7 @@ class ValidationForm extends Model
             'subtitle' => 'INSPECCIÓN DIMENSIONAL DE MOLDE Y PLANTILLAS',
             'version' => 'B',
             'revision' => '17 - Enero - 2024',
-            'series' => 'CCLLDM',
+            'series' => 'F-CCL-LDM',
             'attachment_category' => 'formato_f_ccl_ldm_firmado',
         ],
         self::TYPE_CCL_MTL => [
@@ -91,7 +91,7 @@ class ValidationForm extends Model
             'subtitle' => 'LIBERACIÓN DE MATERIAL Y DOCUMENTACIÓN DE ENTREGA',
             'version' => 'E',
             'revision' => '12 - Noviembre - 2026',
-            'series' => 'CCLMTL',
+            'series' => 'F-CCL-MTL',
             'attachment_category' => 'formato_f_ccl_mtl_firmado',
         ],
         self::TYPE_CCL_RRI => [
@@ -99,7 +99,7 @@ class ValidationForm extends Model
             'subtitle' => 'CONTROL DE CALIDAD · NO CONFORMIDAD INTERNA',
             'version' => 'B',
             'revision' => '28 - Agosto - 2013',
-            'series' => 'CCLRRI',
+            'series' => 'F-CCL-RRI',
             'attachment_category' => 'formato_f_ccl_rri_firmado',
         ],
     ];
@@ -168,6 +168,28 @@ class ValidationForm extends Model
     public static function generatedAttachmentCategoryFor(string $type): string
     {
         return str_replace('_firmado', '_generado', self::attachmentCategoryFor($type));
+    }
+
+    /** Normaliza folios legados sin guiones (ej. SFS-CCLRDM-2026-00003 -> SFS-F-CCL-RDM-2026-00003). */
+    public static function formatFolio(?string $folio): string
+    {
+        $value = (string) $folio;
+        if ($value === '') {
+            return '';
+        }
+
+        return strtr($value, [
+            '-INGRDM-' => '-F-ING-RDM-',
+            '-CCLRDM-' => '-F-CCL-RDM-',
+            '-CCLLDM-' => '-F-CCL-LDM-',
+            '-CCLMTL-' => '-F-CCL-MTL-',
+            '-CCLRRI-' => '-F-CCL-RRI-',
+        ]);
+    }
+
+    public function displayFolio(): string
+    {
+        return self::formatFolio($this->folio);
     }
 }
 

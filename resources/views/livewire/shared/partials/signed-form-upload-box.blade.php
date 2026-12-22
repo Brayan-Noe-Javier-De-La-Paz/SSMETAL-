@@ -35,7 +35,7 @@
                 class="{{ Presets::cls('btn.base') }} {{ Presets::get('btn.secondary') }} min-h-11 floor:min-h-12 px-3.5 text-sm"
             >
                 <x-ui.icon name="action.download" size="sm" />
-                <span>Descargar PDF {{ $form->folio }}</span>
+                <span>Descargar PDF {{ $form->displayFolio() }}</span>
             </a>
         @endif
     </div>

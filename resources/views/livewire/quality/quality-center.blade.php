@@ -11,7 +11,21 @@
     ];
 @endphp
 
-<div wire:poll.visible.15s class="min-w-0 w-full lg:h-full flex flex-col">
+<div
+    wire:poll.visible.15s
+    x-data="{ pendingFormatMode: 'form' }"
+    x-on:click.capture="
+        const trigger = $event.target instanceof Element ? $event.target.closest('[wire\\:click]') : null;
+        if (!trigger) return;
+        const expr = trigger.getAttribute('wire:click') || '';
+        if (expr.includes('F-CCL-LDM') || expr.includes('F-CCL-MTL') || expr.includes('F-CCL-RRI')) {
+            pendingFormatMode = 'modal';
+        } else if (expr.includes('F-CCL-RDM')) {
+            pendingFormatMode = 'form';
+        }
+    "
+    class="min-w-0 w-full lg:h-full flex flex-col"
+>
     <x-ui.page class="max-w-none w-full py-0! pb-0! flex flex-col gap-3 lg:h-full lg:overflow-hidden">
         <x-ui.page-header
             title="Control de calidad"
@@ -85,37 +99,28 @@
             </div>
         @endif
 
-        <div wire:loading.grid wire:target="setTab,gate1Filter,search" class="flex-1 min-h-0 grid-cols-1 lg:grid-cols-2 gap-4" aria-busy="true" role="status">
-            <x-ui.skeleton variant="quality-card" />
-            <x-ui.skeleton variant="quality-card" />
-            <x-ui.skeleton variant="quality-card" />
-            <x-ui.skeleton variant="quality-card" />
+        <div wire:loading.flex wire:target="setTab,gate1Filter,search,closeValidationForm" class="flex-1 min-h-0 flex-col" aria-busy="true" role="status">
+            <x-ui.skeleton variant="quality-board" class="flex-1 min-h-0 flex flex-col" />
         </div>
 
-        <div wire:loading.flex wire:target="openValidationForm,closeValidationForm,createFormatForSelectedOrder" class="flex-1 min-h-0 flex-col gap-3" aria-busy="true" role="status">
-            <span class="sr-only">Cargando formato de calidad…</span>
-            <div class="glass-solid rounded-2xl border border-white/10 p-5 space-y-5">
-                <div class="flex items-start justify-between gap-3 border-b border-white/10 pb-4">
-                    <div class="space-y-2">
-                        <div class="h-6 w-36 rounded-full ssmf-skeleton"></div>
-                        <div class="h-6 w-72 max-w-full rounded-md ssmf-skeleton"></div>
-                    </div>
-                    <div class="h-11 w-40 rounded-xl ssmf-skeleton"></div>
-                </div>
-                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    @for ($i = 0; $i < 4; $i++)
-                        <div class="h-11 w-full rounded-xl ssmf-skeleton"></div>
-                    @endfor
-                </div>
-                <div class="space-y-2.5">
-                    @for ($r = 0; $r < 4; $r++)
-                        <div class="h-10 w-full rounded-lg ssmf-skeleton"></div>
-                    @endfor
-                </div>
-            </div>
+        <div
+            wire:loading.flex
+            wire:target="openValidationForm,createFormatForSelectedOrder"
+            x-bind:class="pendingFormatMode !== 'form' ? 'hidden!' : ''"
+            class="flex-1 min-h-0 flex-col gap-3"
+            aria-busy="true"
+            role="status"
+        >
+            <x-ui.skeleton variant="dimensional-form" />
         </div>
 
-        <div wire:loading.remove wire:target="setTab,gate1Filter,search,openValidationForm,closeValidationForm,createFormatForSelectedOrder" class="flex-1 min-h-0 flex flex-col">
+        <div wire:loading.remove wire:target="setTab,gate1Filter,search,closeValidationForm" class="flex-1 min-h-0 flex flex-col">
+            <div
+                wire:loading.class="hidden"
+                wire:target="openValidationForm,createFormatForSelectedOrder"
+                x-bind:class="pendingFormatMode === 'modal' ? 'flex!' : ''"
+                class="flex-1 min-h-0 flex flex-col"
+            >
         @if ($modalOrderId && $modalFormType === 'F-CCL-RDM')
             <livewire:shared.dimensional-report-modal
                 :order-id="$modalOrderId"
@@ -140,8 +145,20 @@
                 @include('livewire.quality.partials.gate1-models')
             </div>
         @endif
+            </div>
         </div>
     </x-ui.page>
+
+    <x-ui.drawer-skeleton wire:loading.flex wire:target="openChecklist" label="Cargando checklist de 13 etapas…" />
+
+    <div x-show="pendingFormatMode === 'modal'" x-cloak>
+        <x-ui.modal-skeleton
+            wire:loading.flex
+            wire:target="openValidationForm,createFormatForSelectedOrder"
+            max-width="max-w-4xl"
+            label="Cargando formato oficial de calidad…"
+        />
+    </div>
 
     @if ($checklistOrderId)
         <livewire:production.order-checklist-drawer :order-id="$checklistOrderId" :key="'chk-qual-' . $checklistOrderId" />

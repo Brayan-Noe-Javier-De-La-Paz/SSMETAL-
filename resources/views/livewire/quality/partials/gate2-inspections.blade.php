@@ -4,6 +4,8 @@
 @endphp
 
 <section class="space-y-4">
+    <x-ui.skeleton variant="panel" wire:loading wire:target="openInspection" />
+
     @if ($inspectingWorkOrderId)
         <x-ui.card title="Registrar inspección final" icon="action.inspect" variant="accent" class="space-y-4">
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
