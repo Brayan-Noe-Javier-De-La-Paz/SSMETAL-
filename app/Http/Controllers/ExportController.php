@@ -153,8 +153,13 @@ class ExportController extends Controller
     {
         abort_unless($request->user()?->activo, 403);
 
+        $validationForm->loadMissing('order:id,codigo');
+        $safeType = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $validationForm->tipo_formato) ?: 'FORMATO';
         $safeFolio = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $validationForm->folio) ?: (string) $validationForm->id;
-        $filename = "{$validationForm->tipo_formato}_{$safeFolio}.pdf";
+        $safeOrder = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) ($validationForm->order?->codigo ?? '')) ?: '';
+        $filename = $safeOrder !== ''
+            ? "{$safeType}_{$safeFolio}_{$safeOrder}_PARA_FIRMA.pdf"
+            : "{$safeType}_{$safeFolio}_PARA_FIRMA.pdf";
         $document = $pdf->render($validationForm);
 
         return $request->boolean('descargar', true)

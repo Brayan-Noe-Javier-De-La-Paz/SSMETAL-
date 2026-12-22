@@ -55,6 +55,7 @@ class AttachmentService
         string $category,
         User $user,
         ?string $notes = null,
+        ?string $customBaseName = null,
     ): Attachment {
         abort_unless(
             $user->canManage()
@@ -104,13 +105,18 @@ class AttachmentService
             ]);
         }
 
-        return DB::transaction(function () use ($file, $entityType, $entityId, $category, $user, $notes, $storedPath, $extension, $size): Attachment {
+        $cleanBase = $customBaseName !== null
+            ? trim((string) preg_replace('/[^A-Za-z0-9_\-]/', '_', $customBaseName), '_')
+            : '';
+        $displayName = $cleanBase !== '' ? "{$cleanBase}.{$extension}" : $file->getClientOriginalName();
+
+        return DB::transaction(function () use ($file, $entityType, $entityId, $category, $user, $notes, $storedPath, $extension, $size, $displayName): Attachment {
             $attachment = Attachment::create([
                 'entidad_tipo' => $entityType,
                 'entidad_id' => $entityId,
                 'subido_por' => $user->id,
                 'categoria' => $category,
-                'nombre_original' => $file->getClientOriginalName(),
+                'nombre_original' => $displayName,
                 'ruta_storage' => $storedPath,
                 'extension' => $extension,
                 'mime_type' => $extension === 'dwg' && in_array($file->getClientMimeType(), [null, '', 'application/octet-stream'], true)

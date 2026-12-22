@@ -264,8 +264,21 @@ class ValidationFormService
         User $user,
         ?string $notes = null,
     ): ValidationForm {
-        $form = ValidationForm::query()->findOrFail($formId);
+        $form = ValidationForm::query()->with('order:id,codigo')->findOrFail($formId);
         $this->authorizeType($form->tipo_formato, $user);
+
+        if ($form->isSigned() && ! $user->isMaster()) {
+            throw ValidationException::withMessages([
+                'signedFile' => 'Este formato ya tiene un documento firmado cargado y no admite cambios.',
+            ]);
+        }
+
+        $safeType = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $form->tipo_formato) ?: 'FORMATO';
+        $safeFolio = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $form->folio) ?: (string) $form->id;
+        $safeOrder = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) ($form->order?->codigo ?? '')) ?: '';
+        $signedBaseName = $safeOrder !== ''
+            ? "{$safeType}_{$safeFolio}_{$safeOrder}_FIRMADO"
+            : "{$safeType}_{$safeFolio}_FIRMADO";
 
         $category = ValidationForm::attachmentCategoryFor($form->tipo_formato);
         $attachment = $this->attachments->store(
@@ -275,10 +288,17 @@ class ValidationFormService
             $category,
             $user,
             $notes ?: "Formato {$form->tipo_formato} ({$form->folio}) firmado",
+            $signedBaseName,
         );
 
         return DB::transaction(function () use ($form, $attachment, $user): ValidationForm {
             $locked = ValidationForm::query()->lockForUpdate()->findOrFail($form->id);
+            $wasSigned = $locked->isSigned();
+            if ($wasSigned && ! $user->isMaster()) {
+                throw ValidationException::withMessages([
+                    'signedFile' => 'Este formato ya tiene un documento firmado cargado y no admite cambios.',
+                ]);
+            }
             $locked->update([
                 'adjunto_firmado_id' => $attachment->id,
                 'estatus' => ValidationForm::STATUS_SIGNED,
@@ -287,7 +307,7 @@ class ValidationFormService
 
             AuditLog::create([
                 'usuario_id' => $user->id,
-                'accion' => 'formato.firmado_subido',
+                'accion' => $wasSigned ? 'formato.firmado_reemplazado_master' : 'formato.firmado_subido',
                 'entidad' => 'formatos_validacion',
                 'entidad_id' => $locked->id,
                 'detalles' => [
@@ -296,6 +316,7 @@ class ValidationFormService
                     'pedido_id' => $locked->pedido_id,
                     'adjunto_id' => $attachment->id,
                     'archivo' => $attachment->nombre_original,
+                    'override_master' => $wasSigned,
                 ],
             ]);
 
@@ -328,6 +349,41 @@ class ValidationFormService
             ->when($workOrderId !== null, static fn ($q) => $q->where('orden_trabajo_id', $workOrderId))
             ->latest('id')
             ->first();
+    }
+
+    /**
+     * Elimina un formato dimensional cuando el usuario decide vaciarlo y reiniciar el proceso.
+     */
+    public function deleteForm(int $formId, User $user): void
+    {
+        $form = ValidationForm::query()->findOrFail($formId);
+        $this->authorizeType($form->tipo_formato, $user);
+
+        DB::transaction(function () use ($form, $user): void {
+            $locked = ValidationForm::query()->lockForUpdate()->findOrFail($form->id);
+            if ($locked->isSigned() && ! $user->isMaster()) {
+                throw ValidationException::withMessages([
+                    'formato' => 'No se puede vaciar un formato que ya fue firmado y cargado.',
+                ]);
+            }
+            $details = [
+                'tipo' => $locked->tipo_formato,
+                'folio' => $locked->folio,
+                'pedido_id' => $locked->pedido_id,
+                'estatus_previo' => $locked->estatus,
+                'override_master' => $locked->isSigned(),
+            ];
+
+            $locked->delete();
+
+            AuditLog::create([
+                'usuario_id' => $user->id,
+                'accion' => 'formato.vaciado',
+                'entidad' => 'formatos_validacion',
+                'entidad_id' => $form->id,
+                'detalles' => $details,
+            ]);
+        }, 3);
     }
 
     /**
@@ -368,6 +424,11 @@ class ValidationFormService
                 : null;
 
             if ($existing) {
+                if ($existing->isSigned() && ! $user->isMaster()) {
+                    throw ValidationException::withMessages([
+                        'formato' => 'Este formato ya fue firmado y cargado; no admite correcciones.',
+                    ]);
+                }
                 $existing->update([
                     'orden_trabajo_id' => $workOrderId ?? $existing->orden_trabajo_id,
                     'fecha_inspeccion' => $fechaInspeccion ?: now()->toDateString(),
