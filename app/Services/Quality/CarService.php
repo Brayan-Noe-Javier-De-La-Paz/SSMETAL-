@@ -7,6 +7,7 @@ use App\Models\CarRequest;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\DocumentCode;
+use App\Services\Reports\CarPdfService;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -86,6 +87,8 @@ class CarService
                 'motivo' => $car->motivo,
             ],
         ]);
+
+        app(CarPdfService::class)->syncGeneratedAttachment($car, $user);
 
         return $car;
     }

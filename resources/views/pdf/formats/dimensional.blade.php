@@ -14,13 +14,7 @@
         }
     }
 
-    $blocks = array_chunk($dynamicList, 9);
-    foreach ($blocks as &$blk) {
-        while (count($blk) < 9) {
-            $blk[] = null;
-        }
-    }
-    unset($blk);
+    $blocks = $dynamicList !== [] ? array_chunk($dynamicList, 9) : [];
     $obsSummary = trim((string) ($datos['resumen_fuera'] ?? ''));
     $obsText = trim((string) ($form->observaciones ?? ''));
     $fmtNum = static fn ($v): string => ($v === null || $v === '') ? '' : number_format((float) $v, 3, '.', '');
@@ -102,12 +96,16 @@
     </table>
 
     @foreach ($blocks as $blockIndex => $blockItems)
+        @php
+            $cotaCount = max(1, count($blockItems));
+            $cotaWidth = number_format(61.2 / $cotaCount, 2, '.', '');
+        @endphp
         <table class="dim-table">
             <tr>
                 <th style="width: 8%;">{{ $blockIndex === 0 ? 'No. COLADA' : '' }}</th>
                 <th style="width: 9%;">{{ $blockIndex === 0 ? 'FECHA' : '' }}</th>
                 @foreach ($blockItems as $item)
-                    <th style="width: 6.8%;">{{ $item['codigo'] ?? '' }}</th>
+                    <th style="width: {{ $cotaWidth }}%;">{{ $item['codigo'] ?? '' }}</th>
                 @endforeach
                 <th style="width: 21.8%;">OBSERVACIONES</th>
             </tr>

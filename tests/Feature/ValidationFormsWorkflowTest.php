@@ -2,6 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Engineering\EngineeringModelValidation;
+use App\Livewire\Models\CarResolutionBoard;
+use App\Livewire\Quality\ModelReleasePanel;
+use App\Livewire\Quality\QualityCenter;
+use App\Livewire\Shared\DimensionalReportModal;
 use App\Models\Client;
 use App\Models\Company;
 use App\Models\Material;
@@ -21,6 +26,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class ValidationFormsWorkflowTest extends TestCase
@@ -263,5 +269,204 @@ class ValidationFormsWorkflowTest extends TestCase
 
         $inspection = $gate->inspectAndRelease($wo->id, ['dictamen' => 'aprobado'], $this->quality, true);
         $this->assertSame('aprobado', $inspection->dictamen);
+    }
+
+    public function test_quality_card_hides_release_controls_and_model_release_panel_handles_dictamen_inside_verification_form(): void
+    {
+        $forms = app(ValidationFormService::class);
+        $gate = app(QualityGateService::class);
+
+        $ingForm = $forms->saveDimensional($this->order->id, ValidationForm::TYPE_ING_RDM, [
+            'descripcion' => 'Mampara Rockmaster',
+            'codigo' => 'QLP48CX-A-17',
+            'rev_dibujo' => '00',
+            'operador' => 'Ing. Prueba',
+            'cotas' => ['A' => ['nominal' => '27.830', 'medido' => '27.830']],
+        ], $this->engineer);
+        $forms->attachSignedFile($ingForm->id, UploadedFile::fake()->create('ing_firmado.pdf', 100, 'application/pdf'), $this->engineer);
+        $gate->releaseModelByEngineering($this->order->id, $this->engineer, 'OK', [
+            'geometria_dibujo' => true,
+            'contraccion_angulos' => true,
+            'cajas_particion' => true,
+        ]);
+
+        // En la tarjeta del tablero solo aparece la acción de verificación, sin el formulario de aprobar/rechazar ni rechazo interno
+        $this->actingAs($this->quality);
+        Livewire::test(QualityCenter::class)
+            ->assertSee('Llenar verificación de Calidad')
+            ->assertDontSee('Formatos oficiales')
+            ->assertDontSee('Rechazo interno')
+            ->assertDontSee('Aprobar y liberar')
+            ->assertDontSee('Liberar y enviar a Ingeniería');
+
+        // Dentro de la vista de verificación dimensional sí se renderiza el panel de dictamen,
+        // solo Fecha de verificación es editable en cabecera y Aprobar/Rechazar permanece oculto hasta subir F-CCL-RDM firmado
+        Livewire::test(DimensionalReportModal::class, [
+            'orderId' => $this->order->id,
+            'formType' => ValidationForm::TYPE_CCL_RDM,
+        ])
+            ->assertSee('Dictamen y liberación de modelo')
+            ->assertSee('Falta formato firmado')
+            ->assertDontSee('wire:model="linea"', false)
+            ->assertDontSee('wire:model="noColada"', false)
+            ->assertSee('wire:model="fechaInspeccion"', false);
+
+        // Sin F-CCL-RDM firmado no deja liberar ni rechazar desde el panel
+        Livewire::test(ModelReleasePanel::class, ['orderId' => $this->order->id])
+            ->assertSee('Falta formato firmado')
+            ->call('releaseModel', true)
+            ->assertHasErrors('formato_firmado')
+            ->call('releaseModel', false)
+            ->assertHasErrors('formato_firmado');
+
+        // Con F-CCL-RDM firmado libera correctamente y cierra el formulario de verificación
+        $cclForm = $forms->saveDimensional($this->order->id, ValidationForm::TYPE_CCL_RDM, [
+            'descripcion' => 'Mampara Rockmaster',
+            'codigo' => 'QLP48CX-A-17',
+            'linea' => 'Línea 1',
+            'inspecciono' => 'Inspector Calidad',
+            'cotas' => ['A' => ['nominal' => '27.830', 'medido' => '27.830']],
+        ], $this->quality);
+        $forms->attachSignedFile($cclForm->id, UploadedFile::fake()->create('ccl_firmado.pdf', 100, 'application/pdf'), $this->quality);
+
+        Livewire::test(ModelReleasePanel::class, ['orderId' => $this->order->id])
+            ->set('notes', 'Liberado desde formulario de verificación')
+            // Sin acta de liberación firmada no deja liberar
+            ->call('releaseModel', true)
+            ->assertHasErrors('releaseSignedFile')
+            // Genera PDF de liberación y sube acta firmada -> ahora sí libera
+            ->call('generateReleasePdf')
+            ->set('releaseSignedFile', UploadedFile::fake()->create('acta_liberacion_firmada.pdf', 100, 'application/pdf'))
+            ->call('uploadSignedRelease')
+            ->call('releaseModel', true)
+            ->assertHasNoErrors()
+            ->assertDispatched('close-validation-form-modal')
+            ->assertDispatched('order-360-updated');
+
+        $this->assertSame('liberado', $this->order->fresh()->modelo_estado);
+        $this->get(route('exports.pdf.model-release', $this->order))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+    }
+
+    public function test_model_release_panel_generates_structured_car_with_readonly_report_context(): void
+    {
+        $forms = app(ValidationFormService::class);
+        $gate = app(QualityGateService::class);
+
+        $ingForm = $forms->saveDimensional($this->order->id, ValidationForm::TYPE_ING_RDM, [
+            'descripcion' => 'Mampara Rockmaster',
+            'codigo' => 'QLP48CX-A-17',
+            'rev_dibujo' => '00',
+            'operador' => 'Ing. Prueba',
+            'cotas' => ['A' => ['nominal' => '27.830', 'medido' => '27.830']],
+        ], $this->engineer);
+        $forms->attachSignedFile($ingForm->id, UploadedFile::fake()->create('ing_firmado.pdf', 100, 'application/pdf'), $this->engineer);
+        $gate->releaseModelByEngineering($this->order->id, $this->engineer, 'OK', [
+            'geometria_dibujo' => true,
+            'contraccion_angulos' => true,
+            'cajas_particion' => true,
+        ]);
+
+        // Guardamos y subimos F-CCL-RDM firmado con una cota fuera de tolerancia
+        $cclForm = $forms->saveDimensional($this->order->id, ValidationForm::TYPE_CCL_RDM, [
+            'descripcion' => 'Mampara Rockmaster',
+            'codigo' => 'QLP48CX-A-17',
+            'linea' => 'Línea 1',
+            'inspecciono' => 'Inspector Calidad',
+            'cotas' => ['A' => ['nominal' => '27.830', 'medido' => '28.500']],
+        ], $this->quality);
+        $forms->attachSignedFile($cclForm->id, UploadedFile::fake()->create('ccl_firmado_rechazo.pdf', 100, 'application/pdf'), $this->quality);
+
+        $this->actingAs($this->quality);
+        Livewire::test(ModelReleasePanel::class, ['orderId' => $this->order->id])
+            ->assertSee('Reporte de rechazo de modelo')
+            ->assertSee($this->order->codigo)
+            ->assertSee('Rockmaster Mining')
+            ->assertSee($cclForm->folio)
+            ->assertSee('Copiar al motivo')
+            ->call('copyOutOfToleranceToReason')
+            ->set('carSeverity', 'critica')
+            ->set('carDetectedAt', 'Verificación dimensional de modelo')
+            ->set('carDisposition', 'Ajuste dimensional')
+            ->set('carFollowUpType', 'contencion')
+            ->set('carFollowUpText', 'Retener modelo en área de cuarentena')
+            ->set('carAction', 'Ajustar cota A a tolerancia de plano y reenviar')
+            ->set('carTargetDate', '2026-12-28')
+            // Sin formato de apertura firmado no deja rechazar
+            ->call('releaseModel', false)
+            ->assertHasErrors('rejectionSignedFile')
+            // Genera PDF de apertura CAR y sube firmado -> ahora sí rechaza y genera CAR
+            ->call('generateRejectionPdf')
+            ->set('rejectionSignedFile', UploadedFile::fake()->create('apertura_car_firmada.pdf', 100, 'application/pdf'))
+            ->call('uploadSignedRejection')
+            ->call('releaseModel', false)
+            ->assertHasNoErrors()
+            ->assertDispatched('close-validation-form-modal');
+
+        $car = $this->order->fresh()->carRequests()->latest('id')->first();
+        $this->assertNotNull($car);
+        $this->assertSame('abierto', $car->estado);
+        $this->assertStringContainsString('Crítica', $car->motivo);
+        $this->assertStringContainsString($cclForm->folio, $car->motivo);
+        $this->assertStringContainsString('Contención inmediata: Retener modelo en área de cuarentena', $car->motivo);
+        $this->assertStringNotContainsString('Causa raíz preliminar', $car->motivo);
+        $this->assertStringContainsString('28/12/2026', (string) $car->accion_requerida);
+
+        // Ahora atendemos el CAR desde la nueva vista dedicada CarResolutionBoard sin checkbox de confirmación
+        $modelMaker = User::create([
+            'usuario' => 'modelos_test',
+            'nombre' => 'Taller Modelos',
+            'contrasena' => bcrypt('secret'),
+            'perfil' => 'produccion',
+            'activo' => true,
+        ]);
+
+        $this->actingAs($modelMaker);
+        // Descarga PDF oficial del CAR
+        $this->get(route('exports.pdf.car', $car))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        Livewire::test(CarResolutionBoard::class, ['selectedCarId' => $car->id])
+            ->assertOk()
+            ->assertSee($car->codigo)
+            ->assertDontSee('Confirmo que el modelo cumple con medidas')
+            ->assertSet('executionOrigin', '')
+            ->assertSet('selectedCorrectionTypes', [])
+            ->set('executionOrigin', 'fabricacion_interna')
+            ->call('toggleCorrectionType', 'Ajuste dimensional')
+            ->set('newCorrectionType', 'Reemplazo de pernos guía')
+            ->call('addCustomCorrectionType')
+            ->set('carSolution', 'Se rectificó cota A a 27.830 mm en taller')
+            ->set('evidenceFiles', [UploadedFile::fake()->image('modelo_reparado.jpg')])
+            // Sin subir el formato CAR firmado no deja reiniciar el ciclo
+            ->call('submitCorrection')
+            ->assertHasErrors('signedCarFile')
+            // Guarda corrección (regenera PDF) y sube el CAR firmado -> ahora sí reinicia ciclo
+            ->call('saveCorrectionDraft')
+            ->set('signedCarFile', UploadedFile::fake()->create('car_firmado.pdf', 100, 'application/pdf'))
+            ->call('uploadSignedCar')
+            ->call('submitCorrection')
+            ->assertOk()
+            ->assertHasNoErrors();
+
+        $this->assertSame('atendido', $car->fresh()->estado);
+        $this->assertStringContainsString('Ajuste dimensional', (string) $car->fresh()->solucion_aplicada);
+        $this->assertStringContainsString('Reemplazo de pernos guía', (string) $car->fresh()->solucion_aplicada);
+
+        // En el Ciclo #2 los formatos firmados del Ciclo #1 ya NO cuentan para aprobar de nuevo
+        $this->assertSame(2, $forms->activeCycleNumber($this->order->id));
+        $this->assertFalse($forms->hasSignedForm($this->order->id, ValidationForm::TYPE_ING_RDM));
+        $this->assertFalse($forms->hasSignedForm($this->order->id, ValidationForm::TYPE_CCL_RDM));
+
+        // En Validación de Ingeniería aparece la carpeta del Ciclo #2 con CAR generado + CAR firmado y el historial del Ciclo #1 colapsado
+        $this->actingAs($this->engineer);
+        Livewire::test(EngineeringModelValidation::class, ['filter' => 'pending'])
+            ->assertSee('Carpeta · Ciclo #2')
+            ->assertSee('CAR · Generado')
+            ->assertSee('CAR · Firmado')
+            ->assertSee('Historial de ciclos anteriores')
+            ->assertSee('Llenar formato de validación');
     }
 }

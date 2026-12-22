@@ -2,6 +2,7 @@
 
 namespace App\Support\Ui;
 
+use App\Models\CarRequest;
 use App\Models\Melt;
 use App\Models\Order;
 use App\Models\ProcessChecklistStep;
@@ -100,6 +101,7 @@ final class NavBadges
                     ->whereHas('order', fn ($q) => $q->where('maquinado_confirmado', true))
                     ->count(),
                 'quality' => $qualityGate1 + $qualityGate2,
+                'open_cars' => (int) CarRequest::query()->where('estado', 'abierto')->count(),
             ];
         } catch (Throwable) {
             return [];

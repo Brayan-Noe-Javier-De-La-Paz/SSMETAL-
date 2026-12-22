@@ -19,6 +19,7 @@ use App\Livewire\Dashboard\ExecutiveDashboard;
 use App\Livewire\Dashboard\OperationsDashboard;
 use App\Livewire\Engineering\EngineeringModelValidation;
 use App\Livewire\Engineering\TechnicalValidation;
+use App\Livewire\Models\CarResolutionBoard;
 use App\Livewire\Models\ModelWorkflowBoard;
 use App\Livewire\Orders\OrderEditor;
 use App\Livewire\Orders\OrderProgress;
@@ -47,6 +48,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/maquinados', MachiningQueue::class)->name('machining.queue');
     Route::get('/almacen/modelos', ModelsCatalog::class)->name('warehouse.models');
     Route::get('/modelos/flujo', ModelWorkflowBoard::class)->name('models.workflow');
+    Route::get('/modelos/incidencias', CarResolutionBoard::class)->name('models.cars');
     Route::get('/ingenieria/validacion', EngineeringModelValidation::class)->name('engineering.validation');
     Route::get('/ingenieria', TechnicalValidation::class)->name('engineering.index');
     Route::get('/calidad', QualityCenter::class)->name('quality.center');
@@ -118,6 +120,12 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/exportar/pdf/formato-validacion/{validationForm}', [ExportController::class, 'validationFormPdf'])
         ->whereNumber('validationForm')
         ->name('exports.pdf.validation-form');
+    Route::get('/exportar/pdf/car/{carRequest}', [ExportController::class, 'carPdf'])
+        ->whereNumber('carRequest')
+        ->name('exports.pdf.car');
+    Route::get('/exportar/pdf/liberacion-modelo/{order}', [ExportController::class, 'modelReleasePdf'])
+        ->whereNumber('order')
+        ->name('exports.pdf.model-release');
 
     Route::post('/preferencias/modo-piso', [PreferenceController::class, 'toggleFloorMode'])
         ->name('preferences.floor-mode');

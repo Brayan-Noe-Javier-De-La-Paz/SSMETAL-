@@ -254,7 +254,14 @@ class ModelWorkflowService
                 ]);
             }
 
-            if (! $photo instanceof UploadedFile) {
+            $hasExistingCarEvidence = $order->carRequests()->where('estado', 'abierto')->exists()
+                && Attachment::query()
+                    ->where('entidad_tipo', Order::class)
+                    ->where('entidad_id', $order->id)
+                    ->where('categoria', 'evidencia_car')
+                    ->exists();
+
+            if (! $photo instanceof UploadedFile && ! $hasExistingCarEvidence) {
                 throw ValidationException::withMessages([
                     'fabricationPhotoFile' => 'Adjunta la fotografía o ficha PDF del modelo terminado o reparado para enviarlo a Calidad.',
                 ]);
@@ -263,8 +270,10 @@ class ModelWorkflowService
             $trimmedNotes = trim((string) $notes);
             $attendedCar = $this->cars->markAttended($order, $carSolution, $user);
 
-            $category = $attendedCar ? 'evidencia_car' : 'acreditacion_visual';
-            $this->attachments->store($photo, Order::class, $order->id, $category, $user, $trimmedNotes !== '' ? $trimmedNotes : null);
+            if ($photo instanceof UploadedFile) {
+                $category = $attendedCar ? 'evidencia_car' : 'acreditacion_visual';
+                $this->attachments->store($photo, Order::class, $order->id, $category, $user, $trimmedNotes !== '' ? $trimmedNotes : null);
+            }
 
             $fabNote = $attendedCar
                 ? "{$attendedCar->tipo} {$attendedCar->codigo} corregido: {$attendedCar->solucion_aplicada}"

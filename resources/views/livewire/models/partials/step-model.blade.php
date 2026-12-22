@@ -54,38 +54,56 @@
             </div>
         @endif
     </div>
-@else
-    <div class="rounded-xl border {{ $openCar ? 'border-bad/45 bg-bad/10' : 'border-ember-500/35 bg-ember-500/10' }} p-3.5 space-y-3">
+@elseif ($openCar)
+    <div class="rounded-xl border border-bad/45 bg-bad/10 p-4 space-y-3">
         <div class="flex items-start gap-3">
-            <span class="h-10 w-10 rounded-xl border {{ $openCar ? 'border-bad/45 bg-bad/15 text-bad' : 'border-ember-500/40 bg-ember-500/15 text-ember-400' }} flex items-center justify-center shrink-0">
-                <x-ui.icon name="{{ $openCar ? 'state.car' : 'phase.model_fabrication' }}" size="md" />
+            <span class="h-10 w-10 rounded-xl border border-bad/45 bg-bad/15 text-bad flex items-center justify-center shrink-0">
+                <x-ui.icon name="state.car" size="md" />
             </span>
-            <div>
-                <h3 class="text-section text-slate-50">
-                    {{ $openCar ? "Corrección de {$openCar->tipo} {$openCar->codigo}" : 'Paso requerido: Fabricación de modelo' }}
-                </h3>
+            <div class="min-w-0">
+                <h3 class="text-section text-slate-50">Incidencia {{ $openCar->tipo }} {{ $openCar->codigo }} abierta</h3>
                 <p class="text-meta mt-0.5">
-                    {{ $openCar
-                        ? 'Calidad rechazó el modelo. Registra la solución aplicada y reenvíalo a Ingeniería.'
-                        : 'El dibujo ya está acreditado. Registra la terminación del modelo para enviarlo a Ingeniería.' }}
+                    Calidad rechazó este modelo. La corrección y evidencia se registran ahora en el apartado dedicado de <strong>Incidencias CAR y SCAR</strong> para no mezclarlo con la carga de modelos.
                 </p>
             </div>
         </div>
 
-        @if ($openCar)
-            <div class="rounded-xl border border-bad/40 bg-ink-950/70 p-3 text-xs space-y-1">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="font-semibold text-bad">{{ $openCar->tipo }} {{ $openCar->codigo }} · Ciclo #{{ $openCar->numero_ciclo }}</span>
-                    @if ($openCar->proveedor_externo)
-                        <x-ui.badge variant="warn">Proveedor: {{ $openCar->proveedor_externo }}</x-ui.badge>
-                    @endif
-                </div>
-                <p class="text-slate-100"><strong>Motivo del rechazo:</strong> {{ $openCar->motivo }}</p>
-                @if ($openCar->accion_requerida)
-                    <p class="text-slate-300"><strong>Acción requerida:</strong> {{ $openCar->accion_requerida }}</p>
+        <div class="rounded-xl border border-bad/40 bg-ink-950/70 p-3 text-xs space-y-1">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-semibold text-bad">{{ $openCar->tipo }} {{ $openCar->codigo }} · Ciclo #{{ $openCar->numero_ciclo }}</span>
+                @if ($openCar->proveedor_externo)
+                    <x-ui.badge variant="warn">Proveedor: {{ $openCar->proveedor_externo }}</x-ui.badge>
                 @endif
             </div>
-        @endif
+            <p class="text-slate-100"><strong>Motivo del rechazo:</strong> {{ $openCar->motivo }}</p>
+            @if ($openCar->accion_requerida)
+                <p class="text-slate-300"><strong>Acción requerida:</strong> {{ $openCar->accion_requerida }}</p>
+            @endif
+        </div>
+
+        <div class="flex justify-end">
+            <x-ui.btn
+                variant="primary"
+                icon="state.car"
+                :href="route('models.cars', ['car' => $openCar->id])"
+            >
+                Atender en Incidencias CAR y SCAR
+            </x-ui.btn>
+        </div>
+    </div>
+@else
+    <div class="rounded-xl border border-ember-500/35 bg-ember-500/10 p-3.5 space-y-3">
+        <div class="flex items-start gap-3">
+            <span class="h-10 w-10 rounded-xl border border-ember-500/40 bg-ember-500/15 text-ember-400 flex items-center justify-center shrink-0">
+                <x-ui.icon name="phase.model_fabrication" size="md" />
+            </span>
+            <div>
+                <h3 class="text-section text-slate-50">Paso requerido: Fabricación de modelo</h3>
+                <p class="text-meta mt-0.5">
+                    El dibujo ya está acreditado. Registra la terminación del modelo para enviarlo a Ingeniería.
+                </p>
+            </div>
+        </div>
 
         @if ($canFabricateModel)
             @php

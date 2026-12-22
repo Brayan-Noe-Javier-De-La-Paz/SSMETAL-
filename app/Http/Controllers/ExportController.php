@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Material;
+use App\Models\CarRequest;
 use App\Models\Order;
 use App\Models\ValidationForm;
 use App\Models\WarehouseModel;
 use App\Models\WorkOrder;
+use App\Services\Reports\CarPdfService;
 use App\Services\Reports\ExcelExportService;
+use App\Services\Reports\ModelReleasePdfService;
 use App\Services\Reports\PdfExportService;
 use App\Services\Reports\ValidationFormPdfService;
 use Carbon\CarbonImmutable;
@@ -158,9 +161,34 @@ class ExportController extends Controller
         $safeFolio = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $validationForm->folio) ?: (string) $validationForm->id;
         $safeOrder = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) ($validationForm->order?->codigo ?? '')) ?: '';
         $filename = $safeOrder !== ''
-            ? "{$safeType}_{$safeFolio}_{$safeOrder}_PARA_FIRMA.pdf"
-            : "{$safeType}_{$safeFolio}_PARA_FIRMA.pdf";
+            ? "{$safeType}_{$safeFolio}_{$safeOrder}_GENERADO.pdf"
+            : "{$safeType}_{$safeFolio}_GENERADO.pdf";
         $document = $pdf->render($validationForm);
+
+        return $request->boolean('descargar', true)
+            ? $document->download($filename)
+            : $document->stream($filename);
+    }
+
+    public function carPdf(Request $request, CarRequest $carRequest, CarPdfService $pdf): Response
+    {
+        abort_unless($request->user()?->activo, 403);
+
+        $filename = $pdf->generatedFilename($carRequest);
+        $document = $pdf->render($carRequest);
+
+        return $request->boolean('descargar', true)
+            ? $document->download($filename)
+            : $document->stream($filename);
+    }
+
+    public function modelReleasePdf(Request $request, Order $order, ModelReleasePdfService $pdf, \App\Services\Quality\ValidationFormService $forms): Response
+    {
+        abort_unless($request->user()?->activo, 403);
+
+        $cycle = $forms->activeCycleNumber($order->id);
+        $filename = $pdf->releaseFilename($order, $cycle);
+        $document = $pdf->renderRelease($order, (string) $request->user()->nombre);
 
         return $request->boolean('descargar', true)
             ? $document->download($filename)
