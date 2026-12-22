@@ -34,27 +34,42 @@ class DimensionalReportModal extends Component
     #[Locked]
     public ?string $engineeringFolio = null;
 
+    #[Locked]
+    public string $engineeringNoColada = '';
+
+    #[Locked]
+    public string $focusSection = 'form';
+
+    #[Locked]
     public string $descripcion = '';
 
     public string $codigo = '';
 
-    public string $revDibujo = '00';
+    public string $revDibujo = '';
 
+    #[Locked]
     public bool $prototipo = false;
 
     public string $noColada = '';
 
     public string $fechaInspeccion = '';
 
-    public string $toleranciaDefault = '0.070';
+    public string $toleranciaDefault = '';
 
+    #[Locked]
     public string $operador = '';
 
     public string $linea = '';
 
+    #[Locked]
     public string $inspecciono = '';
 
     public string $observaciones = '';
+
+    #[Locked]
+    public string $originalSnapshot = '';
+
+    public bool $masterEditUnlocked = false;
 
     /** @var array<int, array{codigo: string, descripcion: string, nominal: string, tol_mas: string, tol_menos: string, ref_ingenieria: string, medido: string}> */
     public array $cotas = [];
@@ -64,12 +79,17 @@ class DimensionalReportModal extends Component
 
     public string $signedNotes = '';
 
-    public function mount(int $orderId, string $formType = ValidationForm::TYPE_ING_RDM, ?ValidationFormService $service = null): void
-    {
+    public function mount(
+        int $orderId,
+        string $formType = ValidationForm::TYPE_ING_RDM,
+        string $focusSection = 'form',
+        ?ValidationFormService $service = null,
+    ): void {
         $this->orderId = $orderId;
         $this->formType = in_array($formType, [ValidationForm::TYPE_ING_RDM, ValidationForm::TYPE_CCL_RDM], true)
             ? $formType
             : ValidationForm::TYPE_ING_RDM;
+        $this->focusSection = in_array($focusSection, ['form', 'signed'], true) ? $focusSection : 'form';
 
         $this->authorizeRole();
 
@@ -87,9 +107,25 @@ class DimensionalReportModal extends Component
             ->where('tipo_formato', $this->formType)
             ->findOrFail($formId);
 
-        $this->reset(['signedFile', 'signedNotes']);
+        $this->reset(['signedFile', 'signedNotes', 'masterEditUnlocked']);
         $this->resetErrorBag();
         $this->loadFromForm($form, $service);
+    }
+
+    public function toggleMasterEdit(): void
+    {
+        $user = $this->authorizeRole();
+        abort_unless($user->isMaster(), 403);
+
+        $this->masterEditUnlocked = ! $this->masterEditUnlocked;
+        $this->resetErrorBag();
+        $this->dispatch(
+            'toast',
+            type: $this->masterEditUnlocked ? 'warning' : 'info',
+            message: $this->masterEditUnlocked
+                ? 'Modo edición Master habilitado. Los cambios en este formato firmado quedarán en bitácora.'
+                : 'Formato bloqueado nuevamente en solo lectura.',
+        );
     }
 
     public function startNewForm(ValidationFormService $service): void
@@ -101,16 +137,61 @@ class DimensionalReportModal extends Component
         $this->dispatch('toast', type: 'info', message: "Nuevo formato {$this->formType} listo para capturar.");
     }
 
-    public function addCota(): void
+    public function clearForm(ValidationFormService $service): void
     {
-        $this->authorizeRole();
-        if ($this->lockedByEngineering) {
+        $user = $this->authorizeRole();
+        if ($this->isReadOnlyForCurrentUser()) {
             return;
         }
 
-        $existingCodes = array_column($this->cotas, 'codigo');
+        if ($this->formId !== null) {
+            $service->deleteForm($this->formId, $user);
+            $this->formId = null;
+        }
+
+        $this->reset(['signedFile', 'signedNotes', 'observaciones']);
+        $this->originalSnapshot = '';
+
+        if ($this->lockedByEngineering) {
+            $this->linea = '';
+            $this->inspecciono = (string) $user->nombre;
+            $this->fechaInspeccion = '';
+            if ($this->engineeringNoColada === '') {
+                $this->noColada = '';
+            }
+            foreach ($this->cotas as $idx => $row) {
+                $this->cotas[$idx]['medido'] = '';
+            }
+            $this->resetErrorBag();
+            $this->dispatch('validation-form-updated');
+            $this->dispatch('dimensional-form-saved');
+            $this->dispatch('toast', type: 'info', message: 'Formato vaciado. El proceso quedó listo para iniciar de nuevo.');
+
+            return;
+        }
+
+        $this->revDibujo = '';
+        $this->noColada = '';
+        $this->linea = '';
+        $this->fechaInspeccion = '';
+        $this->toleranciaDefault = '';
+        $this->operador = (string) $user->nombre;
+        $this->cotas = $this->emptyShellCotas();
+        $this->resetErrorBag();
+        $this->dispatch('validation-form-updated');
+        $this->dispatch('dimensional-form-saved');
+        $this->dispatch('toast', type: 'info', message: 'Formato vaciado. Al volver al tablero aparecerá como pendiente para iniciar de nuevo.');
+    }
+
+    public function addCota(): void
+    {
+        $this->authorizeRole();
+        if ($this->lockedByEngineering || $this->isReadOnlyForCurrentUser()) {
+            return;
+        }
+
         $this->cotas[] = [
-            'codigo' => DimensionalEvaluator::nextSuggestedCode($existingCodes),
+            'codigo' => '',
             'descripcion' => '',
             'nominal' => '',
             'tol_mas' => '',
@@ -136,7 +217,7 @@ class DimensionalReportModal extends Component
     public function removeCota(int $index): void
     {
         $this->authorizeRole();
-        if ($this->lockedByEngineering || count($this->cotas) <= 1) {
+        if ($this->lockedByEngineering || $this->isReadOnlyForCurrentUser() || count($this->cotas) <= 1) {
             return;
         }
         unset($this->cotas[$index]);
@@ -147,12 +228,38 @@ class DimensionalReportModal extends Component
     {
         $user = $this->authorizeRole();
         $this->resetErrorBag();
+        if ($this->isReadOnlyForCurrentUser()) {
+            $this->addError('formato', 'Este formato ya fue firmado y cargado; no admite correcciones.');
 
-        // Si es Control de Calidad y existe F-ING-RDM, forzamos en servidor las cotas/tolerancias oficiales de Ingeniería
+            return;
+        }
+
+        // Los campos heredados del pedido y el responsable actual se fuerzan siempre en servidor
+        $order = Order::query()
+            ->with(['product:id,nombre,codigo_interno', 'warehouseModel:id,codigo_interno'])
+            ->findOrFail($this->orderId);
+        $this->descripcion = (string) ($order->product?->nombre ?? '');
+        $this->prototipo = (bool) $order->es_proyecto_nuevo;
+        if ($this->formType === ValidationForm::TYPE_ING_RDM) {
+            $this->operador = (string) $user->nombre;
+        } else {
+            $this->inspecciono = (string) $user->nombre;
+        }
+
+        // Si es Control de Calidad y existe F-ING-RDM, forzamos en servidor cabecera y cotas oficiales de Ingeniería
         $cotasToSave = $this->cotas;
         if ($this->formType === ValidationForm::TYPE_CCL_RDM) {
             $engForm = $service->latestFor($this->orderId, ValidationForm::TYPE_ING_RDM);
             if ($engForm && is_array($engForm->datos_json)) {
+                $this->codigo = (string) ($engForm->datos_json['codigo'] ?? $this->codigo);
+                $this->revDibujo = (string) ($engForm->datos_json['rev_dibujo'] ?? $this->revDibujo);
+                if (trim((string) ($engForm->datos_json['linea'] ?? '')) !== '' && trim($this->linea) === '') {
+                    $this->linea = trim((string) $engForm->datos_json['linea']);
+                }
+                $this->toleranciaDefault = number_format((float) ($engForm->datos_json['tolerancia_default'] ?? DimensionalEvaluator::DEFAULT_TOLERANCE), 3, '.', '');
+                if (trim((string) ($engForm->datos_json['no_colada'] ?? '')) !== '') {
+                    $this->noColada = trim((string) $engForm->datos_json['no_colada']);
+                }
                 $engList = $this->extractEngineeringSpec($engForm->datos_json);
                 if ($engList !== []) {
                     $measuredByIndex = [];
@@ -191,6 +298,7 @@ class DimensionalReportModal extends Component
         }
 
         $this->formId = $form->id;
+        $this->originalSnapshot = $this->buildSnapshot();
         $this->dispatch('validation-form-updated');
         $this->dispatch('dimensional-form-saved');
         $msg = $form->fuera_de_tolerancia
@@ -254,15 +362,22 @@ class DimensionalReportModal extends Component
     public function restoreDraft(array $draft): void
     {
         $this->authorizeRole();
+        if ($this->isReadOnlyForCurrentUser()) {
+            return;
+        }
 
-        foreach (['descripcion', 'codigo', 'revDibujo', 'noColada', 'fechaInspeccion', 'toleranciaDefault', 'operador', 'linea', 'inspecciono', 'observaciones'] as $field) {
+        $restorableFields = $this->formType === ValidationForm::TYPE_ING_RDM
+            ? ['codigo', 'revDibujo', 'linea', 'noColada', 'fechaInspeccion', 'toleranciaDefault', 'observaciones']
+            : ['linea', 'fechaInspeccion', 'observaciones'];
+
+        if ($this->formType === ValidationForm::TYPE_CCL_RDM && $this->engineeringNoColada === '') {
+            $restorableFields[] = 'noColada';
+        }
+
+        foreach ($restorableFields as $field) {
             if (isset($draft[$field]) && is_string($draft[$field])) {
                 $this->{$field} = $draft[$field];
             }
-        }
-
-        if (isset($draft['prototipo'])) {
-            $this->prototipo = (bool) $draft['prototipo'];
         }
 
         if (is_array($draft['cotas'] ?? null) && $draft['cotas'] !== []) {
@@ -324,8 +439,15 @@ class DimensionalReportModal extends Component
             ? 'livewire.engineering.dimensional-engineering-form'
             : 'livewire.quality.dimensional-quality-form';
 
+        $isSigned = (bool) $form?->isSigned();
+        $isMaster = (bool) $this->currentUser()?->isMaster();
+        $isReadOnly = $isSigned && ! ($isMaster && $this->masterEditUnlocked);
+
         return view($viewName, [
             'form' => $form,
+            'isSigned' => $isSigned,
+            'isMaster' => $isMaster,
+            'isReadOnly' => $isReadOnly,
             'order' => $order,
             'history' => $history,
             'eval' => $eval,
@@ -334,11 +456,33 @@ class DimensionalReportModal extends Component
         ]);
     }
 
+    private function isReadOnlyForCurrentUser(): bool
+    {
+        if (! $this->isCurrentFormSigned()) {
+            return false;
+        }
+
+        return ! ($this->currentUser()?->isMaster() && $this->masterEditUnlocked);
+    }
+
+    private function isCurrentFormSigned(): bool
+    {
+        if ($this->formId === null) {
+            return false;
+        }
+
+        return ValidationForm::query()
+            ->whereKey($this->formId)
+            ->where('estatus', ValidationForm::STATUS_SIGNED)
+            ->whereNotNull('adjunto_firmado_id')
+            ->exists();
+    }
+
     private function loadFromForm(?ValidationForm $existing, ValidationFormService $forms): void
     {
         $user = $this->currentUser();
         $order = Order::query()
-            ->with(['product:id,nombre', 'warehouseModel:id,codigo_interno'])
+            ->with(['product:id,nombre,codigo_interno', 'warehouseModel:id,codigo_interno'])
             ->findOrFail($this->orderId);
 
         $engForm = $this->formType === ValidationForm::TYPE_CCL_RDM
@@ -346,6 +490,7 @@ class DimensionalReportModal extends Component
             : null;
 
         $this->engineeringFolio = $engForm?->folio;
+        $this->engineeringNoColada = trim((string) ($engForm?->datos_json['no_colada'] ?? ''));
         $engSpec = ($engForm && is_array($engForm->datos_json))
             ? $this->extractEngineeringSpec($engForm->datos_json)
             : [];
@@ -355,18 +500,43 @@ class DimensionalReportModal extends Component
         $source = $existing ?? $engForm;
         $datos = is_array($source?->datos_json) ? $source->datos_json : [];
 
+        $defaultPartCode = (string) ($order->warehouseModel?->codigo_interno ?: ($order->product?->codigo_interno ?: ''));
+        $storedCode = trim((string) ($datos['codigo'] ?? ''));
+
         $this->formId = $existing?->id;
-        $this->descripcion = (string) ($datos['descripcion'] ?? $order->product?->nombre ?? '');
-        $this->codigo = (string) ($datos['codigo'] ?? $order->warehouseModel?->codigo_interno ?? $order->codigo);
-        $this->revDibujo = (string) ($datos['rev_dibujo'] ?? '00');
-        $this->prototipo = (bool) ($datos['prototipo'] ?? $order->es_proyecto_nuevo);
-        $this->noColada = (string) ($datos['no_colada'] ?? '');
-        $this->fechaInspeccion = $existing?->fecha_inspeccion?->toDateString() ?? now()->toDateString();
-        $this->toleranciaDefault = number_format((float) ($datos['tolerancia_default'] ?? DimensionalEvaluator::DEFAULT_TOLERANCE), 3, '.', '');
-        $this->operador = (string) ($datos['operador'] ?? ($this->formType === ValidationForm::TYPE_ING_RDM ? ($user?->nombre ?? '') : ''));
-        $this->linea = (string) ($datos['linea'] ?? '');
-        $this->inspecciono = (string) ($datos['inspecciono'] ?? ($this->formType === ValidationForm::TYPE_CCL_RDM ? ($user?->nombre ?? '') : ''));
-        $this->observaciones = (string) ($existing?->observaciones ?? '');
+        $this->descripcion = (string) ($order->product?->nombre ?? '');
+        $this->codigo = ($storedCode !== '' && $storedCode !== $order->codigo) ? $storedCode : $defaultPartCode;
+        $this->prototipo = (bool) $order->es_proyecto_nuevo;
+
+        if ($existing) {
+            $this->revDibujo = (string) ($datos['rev_dibujo'] ?? '');
+            $this->noColada = $this->engineeringNoColada !== ''
+                ? $this->engineeringNoColada
+                : (string) ($datos['no_colada'] ?? '');
+            $this->fechaInspeccion = $existing->fecha_inspeccion?->toDateString() ?? '';
+            $this->toleranciaDefault = isset($datos['tolerancia_default'])
+                ? number_format((float) $datos['tolerancia_default'], 3, '.', '')
+                : '';
+            $this->operador = $this->formType === ValidationForm::TYPE_ING_RDM
+                ? (string) ($user?->nombre ?? $datos['operador'] ?? '')
+                : (string) ($datos['operador'] ?? '');
+            $this->linea = (string) ($datos['linea'] ?? '');
+            $this->inspecciono = $this->formType === ValidationForm::TYPE_CCL_RDM
+                ? (string) ($user?->nombre ?? $datos['inspecciono'] ?? '')
+                : (string) ($datos['inspecciono'] ?? '');
+            $this->observaciones = (string) ($existing->observaciones ?? '');
+        } else {
+            $this->revDibujo = $this->lockedByEngineering ? (string) ($datos['rev_dibujo'] ?? '') : '';
+            $this->noColada = $this->engineeringNoColada;
+            $this->fechaInspeccion = '';
+            $this->toleranciaDefault = $this->lockedByEngineering && isset($datos['tolerancia_default'])
+                ? number_format((float) $datos['tolerancia_default'], 3, '.', '')
+                : '';
+            $this->operador = $this->formType === ValidationForm::TYPE_ING_RDM ? (string) ($user?->nombre ?? '') : '';
+            $this->linea = $this->lockedByEngineering ? (string) ($datos['linea'] ?? '') : '';
+            $this->inspecciono = $this->formType === ValidationForm::TYPE_CCL_RDM ? (string) ($user?->nombre ?? '') : '';
+            $this->observaciones = '';
+        }
 
         if ($this->lockedByEngineering) {
             $existingMeasured = [];
@@ -383,10 +553,37 @@ class DimensionalReportModal extends Component
                 return $spec;
             }, $engSpec);
 
+            $this->originalSnapshot = $existing ? $this->buildSnapshot() : '';
+
             return;
         }
 
         $this->cotas = $this->extractDynamicCotas($datos, $existing !== null);
+        $this->originalSnapshot = $existing ? $this->buildSnapshot() : '';
+    }
+
+    private function buildSnapshot(): string
+    {
+        return (string) json_encode([
+            'descripcion' => trim($this->descripcion),
+            'codigo' => trim($this->codigo),
+            'prototipo' => $this->prototipo,
+            'revDibujo' => trim($this->revDibujo),
+            'noColada' => trim($this->noColada),
+            'fechaInspeccion' => trim($this->fechaInspeccion),
+            'toleranciaDefault' => trim($this->toleranciaDefault),
+            'operador' => trim($this->operador),
+            'linea' => trim($this->linea),
+            'inspecciono' => trim($this->inspecciono),
+            'observaciones' => trim($this->observaciones),
+            'cotas' => array_map(static fn (array $c): array => [
+                'codigo' => trim((string) ($c['codigo'] ?? '')),
+                'nominal' => trim((string) ($c['nominal'] ?? '')),
+                'tol_mas' => trim((string) ($c['tol_mas'] ?? '')),
+                'tol_menos' => trim((string) ($c['tol_menos'] ?? '')),
+                'medido' => trim((string) ($c['medido'] ?? '')),
+            ], $this->cotas),
+        ], JSON_UNESCAPED_UNICODE);
     }
 
     /**
@@ -449,20 +646,24 @@ class DimensionalReportModal extends Component
         }
 
         if ($list === [] && $this->formType === ValidationForm::TYPE_ING_RDM) {
-            foreach (['A', 'B', 'C', 'D', 'E'] as $letter) {
-                $list[] = [
-                    'codigo' => $letter,
-                    'descripcion' => '',
-                    'nominal' => '',
-                    'tol_mas' => '',
-                    'tol_menos' => '',
-                    'ref_ingenieria' => '',
-                    'medido' => '',
-                ];
-            }
+            return $this->emptyShellCotas();
         }
 
         return $list;
+    }
+
+    /** @return list<array{codigo: string, descripcion: string, nominal: string, tol_mas: string, tol_menos: string, ref_ingenieria: string, medido: string}> */
+    private function emptyShellCotas(): array
+    {
+        return array_fill(0, 5, [
+            'codigo' => '',
+            'descripcion' => '',
+            'nominal' => '',
+            'tol_mas' => '',
+            'tol_menos' => '',
+            'ref_ingenieria' => '',
+            'medido' => '',
+        ]);
     }
 
     private function authorizeRole(): User

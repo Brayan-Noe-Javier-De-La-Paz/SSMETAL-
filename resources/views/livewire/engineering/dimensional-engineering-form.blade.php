@@ -13,7 +13,16 @@
         confirmExitOpen: false,
         saveTimer: null,
         init() {
-            this.autoRestoreDraft();
+            @if ($isSigned)
+                this.discardLocalDraft();
+            @else
+                this.autoRestoreDraft();
+            @endif
+            @if ($focusSection === 'signed')
+                this.$nextTick(() => {
+                    document.getElementById('signed-upload-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                });
+            @endif
         },
         autoRestoreDraft() {
             try {
@@ -29,12 +38,38 @@
                 }
             } catch (e) { this.hasDraft = false; }
         },
+        currentSnapshot() {
+            const cotas = Array.isArray($wire.cotas) ? $wire.cotas : [];
+            return JSON.stringify({
+                descripcion: String($wire.descripcion || '').trim(),
+                codigo: String($wire.codigo || '').trim(),
+                prototipo: Boolean($wire.prototipo),
+                revDibujo: String($wire.revDibujo || '').trim(),
+                noColada: String($wire.noColada || '').trim(),
+                fechaInspeccion: String($wire.fechaInspeccion || '').trim(),
+                toleranciaDefault: String($wire.toleranciaDefault || '').trim(),
+                operador: String($wire.operador || '').trim(),
+                linea: String($wire.linea || '').trim(),
+                inspecciono: String($wire.inspecciono || '').trim(),
+                observaciones: String($wire.observaciones || '').trim(),
+                cotas: cotas.map(c => ({
+                    codigo: String(c?.codigo || '').trim(),
+                    nominal: String(c?.nominal || '').trim(),
+                    tol_mas: String(c?.tol_mas || '').trim(),
+                    tol_menos: String(c?.tol_menos || '').trim(),
+                    medido: String(c?.medido || '').trim(),
+                })),
+            });
+        },
+        hasChanges() {
+            if (!$wire.formId) return true;
+            return this.currentSnapshot() !== ($wire.originalSnapshot || '');
+        },
         collectDraft() {
             return {
-                descripcion: $wire.descripcion,
                 codigo: $wire.codigo,
                 revDibujo: $wire.revDibujo,
-                prototipo: $wire.prototipo,
+                linea: $wire.linea,
                 noColada: $wire.noColada,
                 fechaInspeccion: $wire.fechaInspeccion,
                 toleranciaDefault: $wire.toleranciaDefault,
@@ -44,6 +79,10 @@
             };
         },
         markDirty() {
+            if (@js($isReadOnly) || !this.hasChanges()) {
+                this.dirty = false;
+                return;
+            }
             this.dirty = true;
             clearTimeout(this.saveTimer);
             this.saveTimer = setTimeout(() => this.persistLocalDraft(), 350);
@@ -75,7 +114,10 @@
             this.dirty = false;
         },
         requestExit() {
-            if (this.dirty) { this.confirmExitOpen = true; return; }
+            if (!@js($isReadOnly) && this.dirty && this.hasChanges()) {
+                this.confirmExitOpen = true;
+                return;
+            }
             $wire.close();
         },
         keepDraftAndExit() {
@@ -93,48 +135,68 @@
     x-on:change="markDirty()"
     x-on:dimensional-form-saved.window="discardLocalDraft()"
 >
-    <x-ui.card variant="solid" class="space-y-4">
-        <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-white/10">
-            <div class="min-w-0 space-y-1">
-                <div class="flex items-center gap-2 flex-wrap">
+    <x-ui.card variant="solid" class="space-y-5">
+        <div class="space-y-4 pb-4 border-b border-white/10">
+            {{-- Fila 1: Navegación y acciones secundarias bien separadas --}}
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 flex-wrap">
                     <x-ui.btn size="sm" variant="ghost" icon="action.back" x-on:click="requestExit()">
                         Volver al tablero
                     </x-ui.btn>
                     <x-ui.badge variant="info">F-ING-RDM · Ver. C</x-ui.badge>
-                    <x-ui.badge variant="neutral">Rol: Ingeniería (define cotas)</x-ui.badge>
                     @if ($form)
-                        <span class="text-xs font-mono text-slate-300">{{ $form->folio }}</span>
                         <x-ui.badge group="validation_form_status" :value="$form->estatus" />
                     @else
                         <x-ui.badge variant="neutral">Nuevo formato</x-ui.badge>
                     @endif
                 </div>
-                <h2 class="text-section font-bold text-slate-50">
-                    Reporte Dimensional de Modelo · Ingeniería
-                </h2>
-                <p class="text-meta">
-                    {{ $order?->codigo }} · {{ $order?->purchaseOrder?->client?->nombre }} · {{ $order?->product?->nombre }}
-                </p>
+
+                @if (! $isReadOnly)
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <x-ui.btn size="sm" variant="ghost" icon="action.refresh" x-on:click="discardLocalDraft()" wire:click="clearForm" title="Vaciar los valores capturados y reiniciar el formato">
+                            Vaciar formato
+                        </x-ui.btn>
+                    </div>
+                @endif
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <x-ui.btn size="sm" variant="secondary" icon="action.add" x-on:click="discardLocalDraft()" wire:click="startNewForm" title="Crear un nuevo reporte dimensional de Ingeniería">
-                    Nuevo formato
-                </x-ui.btn>
-                @if ($form)
-                    <a
-                        href="{{ route('exports.pdf.validation-form', $form) }}"
-                        target="_blank"
-                        rel="noopener"
-                        class="{{ Presets::cls('btn.base') }} {{ Presets::get('btn.secondary') }} min-h-11 floor:min-h-12 px-3.5 text-sm"
-                    >
-                        <x-ui.icon name="action.download" size="sm" />
-                        <span>Descargar PDF {{ $form->folio }}</span>
-                    </a>
-                @endif
-                <x-ui.btn variant="primary" icon="action.save" wire:click="saveForm" wire:target="saveForm" wire:loading.attr="disabled">
-                    {{ $form ? 'Guardar cambios' : 'Guardar y generar PDF' }}
-                </x-ui.btn>
+            {{-- Fila 2: Título protagonista + datos clave del pedido y acciones principales --}}
+            <div class="flex flex-wrap items-end justify-between gap-4 pt-1">
+                <div class="min-w-0 space-y-1.5">
+                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-50">
+                        Reporte Dimensional de Modelo · Ingeniería
+                    </h2>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:text-base text-slate-200">
+                        <span class="font-mono font-bold text-ember-300">{{ $order?->codigo }}</span>
+                        <span class="text-slate-500">·</span>
+                        <span class="font-semibold text-slate-100">{{ $order?->purchaseOrder?->client?->nombre }}</span>
+                        <span class="text-slate-500">·</span>
+                        <span class="text-slate-200">{{ $order?->product?->nombre }}</span>
+                        @if ($form)
+                            <span class="text-slate-500">·</span>
+                            <span class="font-mono text-xs sm:text-sm text-slate-300">Folio {{ $form->folio }}</span>
+                        @endif
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 shrink-0">
+                    @if ($form)
+                        <a
+                            href="{{ route('exports.pdf.validation-form', $form) }}"
+                            target="_blank"
+                            rel="noopener"
+                            class="{{ Presets::cls('btn.base') }} {{ Presets::get('btn.secondary') }} min-h-11 floor:min-h-12 px-4 text-sm"
+                        >
+                            <x-ui.icon name="action.download" size="sm" />
+                            <span>Descargar PDF {{ $form->folio }}</span>
+                        </a>
+                    @endif
+                    @if (! $isReadOnly)
+                        <x-ui.btn variant="primary" icon="action.save" wire:click="saveForm" wire:target="saveForm" wire:loading.attr="disabled" x-bind:disabled="!hasChanges()">
+                            {{ $form ? 'Guardar cambios' : 'Guardar y generar PDF' }}
+                        </x-ui.btn>
+                    @endif
+                </div>
             </div>
         </div>
 
@@ -179,46 +241,97 @@
         </div>
 
         <div wire:loading.remove wire:target="selectForm,startNewForm" class="space-y-4">
+            @if ($isSigned)
+                @if ($isMaster && $masterEditUnlocked)
+                    <x-ui.alert variant="warn" title="Modo edición Master activo sobre formato firmado">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <p class="text-xs sm:text-sm">Como Master puedes corregir datos/cotas, volver a descargar el PDF, vaciar el formato o reemplazar el archivo firmado (queda registrado en bitácora).</p>
+                            <x-ui.btn size="sm" variant="ghost" icon="action.close" wire:click="toggleMasterEdit">
+                                Volver a solo lectura
+                            </x-ui.btn>
+                        </div>
+                    </x-ui.alert>
+                @else
+                    <x-ui.alert variant="ok" title="Formato firmado y cerrado (solo lectura)">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <p class="text-xs sm:text-sm">Este formato ya cuenta con documento firmado cargado y no admite modificaciones.</p>
+                            @if ($isMaster)
+                                <x-ui.btn size="sm" variant="secondary" icon="action.edit" wire:click="toggleMasterEdit">
+                                    Editar formato (Master)
+                                </x-ui.btn>
+                            @endif
+                        </div>
+                    </x-ui.alert>
+                @endif
+            @endif
+
             @if ($eval['has_out_of_tolerance'])
                 <x-ui.alert variant="warn" title="Aviso: cotas fuera de tolerancia (no bloquea el guardado)">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <p class="text-xs sm:text-sm">{{ $eval['summary'] }}</p>
-                        <x-ui.btn size="sm" variant="secondary" icon="action.edit" wire:click="appendOutToObservations">
-                            Agregar a Observaciones
-                        </x-ui.btn>
+                        @if (! $isReadOnly)
+                            <x-ui.btn size="sm" variant="secondary" icon="action.edit" wire:click="appendOutToObservations">
+                                Agregar a Observaciones
+                            </x-ui.btn>
+                        @endif
                     </div>
                 </x-ui.alert>
             @endif
 
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <x-ui.field name="descripcion" label="Descripción" wire:model="descripcion" class="sm:col-span-2" />
-                <x-ui.field name="codigo" label="Código" wire:model="codigo" />
-                <x-ui.field name="revDibujo" label="Rev. dibujo" wire:model="revDibujo" />
-                <x-ui.field name="noColada" label="No. colada" wire:model="noColada" />
-                <x-ui.field name="fechaInspeccion" label="Fecha" type="date" wire:model="fechaInspeccion" />
-                <x-ui.field name="toleranciaDefault" label="Tolerancia base por defecto (±)" wire:model="toleranciaDefault" placeholder="0.070" />
-                <x-ui.field name="operador" label="Operador (Ingeniería)" wire:model="operador" />
+            <fieldset @disabled($isReadOnly) class="space-y-4 min-w-0 border-0 p-0 m-0">
+
+            {{-- Sección 1: Datos heredados del pedido (solo lectura) + datos que captura Ingeniería --}}
+            <div class="space-y-3">
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 rounded-xl border border-white/10 bg-white/3 px-4 py-3">
+                    <div class="min-w-0">
+                        <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Descripción de la pieza</div>
+                        <div class="text-sm sm:text-base font-semibold text-slate-50 truncate mt-0.5">{{ $descripcion ?: '—' }}</div>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Pedido</div>
+                        <div class="text-sm sm:text-base font-mono font-semibold text-ember-300 truncate mt-0.5">{{ $order?->codigo ?: '—' }}</div>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Prototipo</div>
+                        <div class="text-sm sm:text-base font-semibold text-slate-100 mt-0.5">{{ $prototipo ? 'Sí' : 'No' }}</div>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Operador (Ingeniería)</div>
+                        <div class="text-sm sm:text-base font-semibold text-slate-100 truncate mt-0.5">{{ $operador ?: '—' }}</div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="text-label">1. Datos de captura de Ingeniería (F-ING-RDM)</div>
+                    <p class="text-meta">Descripción, Pedido, Prototipo y Operador se asignan automáticamente (solo lectura). Captura aquí el código del plano/pieza, línea, revisión y datos de esta inspección.</p>
+                </div>
+
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <x-ui.field name="codigo" label="Código (plano / pieza)" wire:model="codigo" placeholder="Ej. QLP48CX-A-17" />
+                    <x-ui.field name="revDibujo" label="Rev. dibujo" wire:model="revDibujo" placeholder="Ej. 00" />
+                    <x-ui.field name="linea" label="Línea" wire:model="linea" placeholder="Ej. Línea 1 / Producción" />
+                    <x-ui.field name="noColada" label="No. colada (opcional)" wire:model="noColada" placeholder="Vacío si no aplica" />
+                    <x-ui.field name="fechaInspeccion" label="Fecha" type="date" wire:model="fechaInspeccion" />
+                    <x-ui.field name="toleranciaDefault" label="Tolerancia base (±)" wire:model="toleranciaDefault" placeholder="Ej. 0.070" />
+                </div>
             </div>
 
-            <label class="inline-flex items-center gap-2 text-sm text-slate-200 cursor-pointer">
-                <input type="checkbox" wire:model="prototipo" class="h-4 w-4 rounded border-white/25 bg-ink-900 text-ember-500">
-                <span>Prototipo</span>
-            </label>
-
-            <div class="space-y-3">
+            <div class="space-y-3 pt-2 border-t border-white/10">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <div class="text-label">1. Cotas base del plano ({{ count($cotas) }}) · Ingeniería define variables y tolerancias</div>
-                        <p class="text-meta">Estas cotas y tolerancias pasarán en solo lectura a Control de Calidad para su verificación independiente.</p>
+                        <div class="text-label">2. Cotas base del plano ({{ count($cotas) }}) · Ingeniería define variables y tolerancias</div>
+                        <p class="text-meta">Estas cotas y tolerancias pasan a Control de Calidad en solo lectura; las filas inferiores del PDF quedan libres para las mediciones.</p>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <x-ui.btn size="sm" variant="secondary" icon="action.add" wire:click="addCota">
-                            Agregar cota
-                        </x-ui.btn>
-                        <x-ui.btn size="sm" variant="secondary" icon="action.add" wire:click="addMultipleCotas(5)">
-                            +5 cotas
-                        </x-ui.btn>
-                    </div>
+                    @if (! $isReadOnly)
+                        <div class="flex flex-wrap items-center gap-2">
+                            <x-ui.btn size="sm" variant="secondary" icon="action.add" wire:click="addCota">
+                                Agregar cota
+                            </x-ui.btn>
+                            <x-ui.btn size="sm" variant="secondary" icon="action.add" wire:click="addMultipleCotas(5)">
+                                +5 cotas
+                            </x-ui.btn>
+                        </div>
+                    @endif
                 </div>
 
                 @foreach ($blocks as $bIdx => $indices)
@@ -234,10 +347,10 @@
                                                     type="text"
                                                     aria-label="Nombre de variable {{ $idx + 1 }}"
                                                     wire:model="cotas.{{ $idx }}.codigo"
-                                                    placeholder="Cota"
-                                                    class="w-full min-h-9 rounded-lg border border-info/40 bg-info/10 px-2 py-1 text-center text-xs font-bold text-slate-100 focus:border-info focus:outline-none transition-colors duration-150"
+                                                    placeholder="Cota {{ $idx + 1 }}"
+                                                    class="w-full min-h-9 rounded-lg border border-info/40 bg-info/10 px-2 py-1 text-center text-xs font-bold text-slate-100 placeholder:text-slate-500 placeholder:font-normal focus:border-info focus:outline-none transition-colors duration-150"
                                                 />
-                                                @if (count($cotas) > 1)
+                                                @if (! $isReadOnly && count($cotas) > 1)
                                                     <button
                                                         type="button"
                                                         wire:click="removeCota({{ $idx }})"
@@ -254,21 +367,6 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-white/10">
-                                <tr>
-                                    <td class="sticky left-0 z-10 bg-ink-950 px-2.5 py-2 font-medium text-slate-400 border-r border-white/15">Descripción</td>
-                                    @foreach ($indices as $idx)
-                                        <td class="p-1.5 border-r border-white/10 last:border-r-0">
-                                            <input
-                                                type="text"
-                                                aria-label="Descripción de cota {{ $cotas[$idx]['codigo'] ?? ($idx + 1) }}"
-                                                wire:model="cotas.{{ $idx }}.descripcion"
-                                                placeholder="Opcional…"
-                                                class="w-full min-h-9 rounded-lg border border-white/10 bg-ink-900/70 px-2 py-1 text-center text-[11px] text-slate-300 placeholder:text-slate-500 focus:border-ember-500/50 focus:outline-none transition-colors duration-150"
-                                            />
-                                        </td>
-                                    @endforeach
-                                </tr>
-
                                 <tr>
                                     <td class="sticky left-0 z-10 bg-ink-950 px-2.5 py-2 font-bold text-slate-300 uppercase tracking-wide border-r border-white/15">C. Nominal</td>
                                     @foreach ($indices as $idx)
@@ -320,15 +418,25 @@
             </div>
 
             <x-ui.field name="observaciones" label="Observaciones de Ingeniería" type="textarea" wire:model="observaciones" placeholder="Notas dimensionales de Ingeniería…" />
+            </fieldset>
 
-            @include('livewire.shared.partials.signed-form-upload-box', ['form' => $form, 'formCode' => 'F-ING-RDM', 'signedFile' => $signedFile])
+            @if (! $isReadOnly)
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span x-show="$wire.formId && !hasChanges()" x-cloak class="text-xs text-slate-400">
+                        Sin cambios pendientes por guardar.
+                    </span>
+                    <span x-show="!$wire.formId || hasChanges()" class="text-xs text-slate-400"></span>
+                    <x-ui.btn variant="primary" icon="action.save" wire:click="saveForm" wire:target="saveForm" wire:loading.attr="disabled" x-bind:disabled="!hasChanges()">
+                        {{ $form ? 'Guardar cambios F-ING-RDM' : 'Guardar y generar PDF' }}
+                    </x-ui.btn>
+                </div>
+            @endif
+
+            @include('livewire.shared.partials.signed-form-upload-box', ['form' => $form, 'formCode' => 'F-ING-RDM', 'signedFile' => $signedFile, 'canReplaceSigned' => $isMaster && $masterEditUnlocked])
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10">
+        <div class="flex flex-wrap items-center justify-start gap-2 pt-3 border-t border-white/10">
             <x-ui.btn variant="ghost" icon="action.back" x-on:click="requestExit()">Volver al tablero</x-ui.btn>
-            <x-ui.btn variant="secondary" icon="action.save" wire:click="saveForm" wire:target="saveForm" wire:loading.attr="disabled">
-                {{ $form ? 'Guardar cambios F-ING-RDM' : 'Guardar y generar PDF' }}
-            </x-ui.btn>
         </div>
     </x-ui.card>
 </div>

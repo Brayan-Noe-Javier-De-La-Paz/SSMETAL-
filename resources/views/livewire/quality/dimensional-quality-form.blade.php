@@ -13,7 +13,16 @@
         confirmExitOpen: false,
         saveTimer: null,
         init() {
-            this.autoRestoreDraft();
+            @if ($isSigned)
+                this.discardLocalDraft();
+            @else
+                this.autoRestoreDraft();
+            @endif
+            @if ($focusSection === 'signed')
+                this.$nextTick(() => {
+                    document.getElementById('signed-upload-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                });
+            @endif
         },
         autoRestoreDraft() {
             try {
@@ -29,6 +38,30 @@
                 }
             } catch (e) { this.hasDraft = false; }
         },
+        currentSnapshot() {
+            const cotas = Array.isArray($wire.cotas) ? $wire.cotas : [];
+            return JSON.stringify({
+                revDibujo: String($wire.revDibujo || '').trim(),
+                noColada: String($wire.noColada || '').trim(),
+                fechaInspeccion: String($wire.fechaInspeccion || '').trim(),
+                toleranciaDefault: String($wire.toleranciaDefault || '').trim(),
+                operador: String($wire.operador || '').trim(),
+                linea: String($wire.linea || '').trim(),
+                inspecciono: String($wire.inspecciono || '').trim(),
+                observaciones: String($wire.observaciones || '').trim(),
+                cotas: cotas.map(c => ({
+                    codigo: String(c?.codigo || '').trim(),
+                    nominal: String(c?.nominal || '').trim(),
+                    tol_mas: String(c?.tol_mas || '').trim(),
+                    tol_menos: String(c?.tol_menos || '').trim(),
+                    medido: String(c?.medido || '').trim(),
+                })),
+            });
+        },
+        hasChanges() {
+            if (!$wire.formId) return true;
+            return this.currentSnapshot() !== ($wire.originalSnapshot || '');
+        },
         collectDraft() {
             return {
                 linea: $wire.linea,
@@ -40,6 +73,10 @@
             };
         },
         markDirty() {
+            if (@js($isReadOnly) || !this.hasChanges()) {
+                this.dirty = false;
+                return;
+            }
             this.dirty = true;
             clearTimeout(this.saveTimer);
             this.saveTimer = setTimeout(() => this.persistLocalDraft(), 350);
@@ -71,7 +108,10 @@
             this.dirty = false;
         },
         requestExit() {
-            if (this.dirty) { this.confirmExitOpen = true; return; }
+            if (!@js($isReadOnly) && this.dirty && this.hasChanges()) {
+                this.confirmExitOpen = true;
+                return;
+            }
             $wire.close();
         },
         keepDraftAndExit() {
@@ -89,51 +129,68 @@
     x-on:change="markDirty()"
     x-on:dimensional-form-saved.window="discardLocalDraft()"
 >
-    <x-ui.card variant="solid" class="space-y-4">
-        <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-white/10">
-            <div class="min-w-0 space-y-1">
-                <div class="flex items-center gap-2 flex-wrap">
+    <x-ui.card variant="solid" class="space-y-5">
+        <div class="space-y-4 pb-4 border-b border-white/10">
+            {{-- Fila 1: Navegación y acciones secundarias bien separadas --}}
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 flex-wrap">
                     <x-ui.btn size="sm" variant="ghost" icon="action.back" x-on:click="requestExit()">
                         Volver al tablero
                     </x-ui.btn>
                     <x-ui.badge variant="ember">F-CCL-RDM · Ver. C</x-ui.badge>
-                    <x-ui.badge variant="ok">Rol: Control de Calidad (verifica cotas)</x-ui.badge>
                     @if ($form)
-                        <span class="text-xs font-mono text-slate-300">{{ $form->folio }}</span>
                         <x-ui.badge group="validation_form_status" :value="$form->estatus" />
                     @else
                         <x-ui.badge variant="neutral">Nueva verificación</x-ui.badge>
                     @endif
                 </div>
-                <h2 class="text-section font-bold text-slate-50">
-                    Verificación Dimensional de Modelo · Control de Calidad
-                </h2>
-                <p class="text-meta">
-                    {{ $order?->codigo }} · {{ $order?->purchaseOrder?->client?->nombre }} · {{ $order?->product?->nombre }}
-                    @if ($engineeringFolio)
-                        · Referencia Ingeniería: <strong class="font-mono text-slate-200">{{ $engineeringFolio }}</strong>
-                    @endif
-                </p>
+
+                @if (! $isReadOnly)
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <x-ui.btn size="sm" variant="ghost" icon="action.refresh" x-on:click="discardLocalDraft()" wire:click="clearForm" title="Vaciar las mediciones capturadas">
+                            Vaciar mediciones
+                        </x-ui.btn>
+                    </div>
+                @endif
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <x-ui.btn size="sm" variant="secondary" icon="action.add" x-on:click="discardLocalDraft()" wire:click="startNewForm" title="Crear nueva verificación dimensional">
-                    Nueva verificación
-                </x-ui.btn>
-                @if ($form)
-                    <a
-                        href="{{ route('exports.pdf.validation-form', $form) }}"
-                        target="_blank"
-                        rel="noopener"
-                        class="{{ Presets::cls('btn.base') }} {{ Presets::get('btn.secondary') }} min-h-11 floor:min-h-12 px-3.5 text-sm"
-                    >
-                        <x-ui.icon name="action.download" size="sm" />
-                        <span>Descargar PDF {{ $form->folio }}</span>
-                    </a>
-                @endif
-                <x-ui.btn variant="primary" icon="action.save" wire:click="saveForm" wire:target="saveForm" wire:loading.attr="disabled">
-                    {{ $form ? 'Guardar verificación' : 'Guardar y generar PDF' }}
-                </x-ui.btn>
+            {{-- Fila 2: Título protagonista + datos clave del pedido y acciones principales --}}
+            <div class="flex flex-wrap items-end justify-between gap-4 pt-1">
+                <div class="min-w-0 space-y-1.5">
+                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-50">
+                        Verificación Dimensional de Modelo · Control de Calidad
+                    </h2>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:text-base text-slate-200">
+                        <span class="font-mono font-bold text-ember-300">{{ $order?->codigo }}</span>
+                        <span class="text-slate-500">·</span>
+                        <span class="font-semibold text-slate-100">{{ $order?->purchaseOrder?->client?->nombre }}</span>
+                        <span class="text-slate-500">·</span>
+                        <span class="text-slate-200">{{ $order?->product?->nombre }}</span>
+                        @if ($engineeringFolio)
+                            <span class="text-slate-500">·</span>
+                            <span class="font-mono text-xs sm:text-sm text-slate-300">Ref. Ing: {{ $engineeringFolio }}</span>
+                        @endif
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 shrink-0">
+                    @if ($form)
+                        <a
+                            href="{{ route('exports.pdf.validation-form', $form) }}"
+                            target="_blank"
+                            rel="noopener"
+                            class="{{ Presets::cls('btn.base') }} {{ Presets::get('btn.secondary') }} min-h-11 floor:min-h-12 px-4 text-sm"
+                        >
+                            <x-ui.icon name="action.download" size="sm" />
+                            <span>Descargar PDF {{ $form->folio }}</span>
+                        </a>
+                    @endif
+                    @if (! $isReadOnly)
+                        <x-ui.btn variant="primary" icon="action.save" wire:click="saveForm" wire:target="saveForm" wire:loading.attr="disabled" x-bind:disabled="!hasChanges()">
+                            {{ $form ? 'Guardar verificación' : 'Guardar y generar PDF' }}
+                        </x-ui.btn>
+                    @endif
+                </div>
             </div>
         </div>
 
@@ -175,6 +232,30 @@
         </div>
 
         <div wire:loading.remove wire:target="selectForm,startNewForm" class="space-y-4">
+            @if ($isSigned)
+                @if ($isMaster && $masterEditUnlocked)
+                    <x-ui.alert variant="warn" title="Modo edición Master activo sobre verificación firmada">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <p class="text-xs sm:text-sm">Como Master puedes corregir mediciones, volver a descargar el PDF, vaciar el formato o reemplazar el archivo firmado (queda registrado en bitácora).</p>
+                            <x-ui.btn size="sm" variant="ghost" icon="action.close" wire:click="toggleMasterEdit">
+                                Volver a solo lectura
+                            </x-ui.btn>
+                        </div>
+                    </x-ui.alert>
+                @else
+                    <x-ui.alert variant="ok" title="Verificación firmada y cerrada (solo lectura)">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <p class="text-xs sm:text-sm">Este formato ya cuenta con documento firmado cargado y no admite modificaciones.</p>
+                            @if ($isMaster)
+                                <x-ui.btn size="sm" variant="secondary" icon="action.edit" wire:click="toggleMasterEdit">
+                                    Editar formato (Master)
+                                </x-ui.btn>
+                            @endif
+                        </div>
+                    </x-ui.alert>
+                @endif
+            @endif
+
             @if (! $lockedByEngineering)
                 <x-ui.alert variant="warn" title="Ingeniería aún no ha registrado el formato F-ING-RDM">
                     <p class="text-xs sm:text-sm">
@@ -195,20 +276,46 @@
             @endif
 
             {{-- Datos de verificación propios de Calidad --}}
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <fieldset @disabled($isReadOnly) class="space-y-4 min-w-0 border-0 p-0 m-0">
+            <div class="grid gap-3 sm:grid-cols-2 {{ $engineeringNoColada !== '' ? 'lg:grid-cols-3' : 'lg:grid-cols-4' }}">
                 <x-ui.field name="linea" label="Línea" wire:model="linea" placeholder="Ej. Línea 1" />
-                <x-ui.field name="inspecciono" label="Inspeccionó (Calidad)" wire:model="inspecciono" />
-                <x-ui.field name="noColada" label="No. colada" wire:model="noColada" />
+                @if ($engineeringNoColada === '')
+                    <x-ui.field name="noColada" label="No. colada" wire:model="noColada" />
+                @endif
                 <x-ui.field name="fechaInspeccion" label="Fecha de verificación" type="date" wire:model="fechaInspeccion" />
+                <div class="min-w-0 rounded-xl border border-white/10 bg-white/3 px-3.5 py-2 flex flex-col justify-center">
+                    <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Inspeccionó (Calidad)</span>
+                    <span class="text-sm font-semibold text-slate-100 truncate mt-0.5">{{ $inspecciono ?: '—' }}</span>
+                </div>
             </div>
 
             {{-- Resumen de cabecera heredada de Ingeniería (solo lectura) --}}
-            <div class="rounded-xl border border-white/10 bg-white/3 px-3.5 py-2.5 flex flex-wrap items-center gap-x-6 gap-y-1 text-xs text-slate-300">
-                <span><strong class="text-slate-400">Descripción:</strong> {{ $descripcion ?: '—' }}</span>
-                <span><strong class="text-slate-400">Código:</strong> <span class="font-mono">{{ $codigo ?: '—' }}</span></span>
-                <span><strong class="text-slate-400">Rev. dibujo:</strong> {{ $revDibujo }}</span>
-                <span><strong class="text-slate-400">Prototipo:</strong> {{ $prototipo ? 'Sí' : 'No' }}</span>
-                <span><strong class="text-slate-400">Tol. base:</strong> ±{{ $toleranciaDefault }}</span>
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 rounded-xl border border-white/10 bg-white/3 px-4 py-3">
+                <div class="min-w-0 sm:col-span-2 lg:col-span-1">
+                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Descripción</div>
+                    <div class="text-sm font-semibold text-slate-50 truncate mt-0.5">{{ $descripcion ?: '—' }}</div>
+                </div>
+                <div class="min-w-0">
+                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Código</div>
+                    <div class="text-sm font-mono font-semibold text-ember-300 truncate mt-0.5">{{ $codigo ?: '—' }}</div>
+                </div>
+                <div class="min-w-0">
+                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Rev. dibujo</div>
+                    <div class="text-sm font-semibold text-slate-100 mt-0.5">{{ $revDibujo }}</div>
+                </div>
+                <div class="min-w-0">
+                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Prototipo</div>
+                    <div class="text-sm font-semibold text-slate-100 mt-0.5">{{ $prototipo ? 'Sí' : 'No' }}</div>
+                </div>
+                <div class="min-w-0">
+                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Tol. base @if ($engineeringNoColada !== '') · Colada @endif</div>
+                    <div class="text-sm font-semibold text-slate-100 mt-0.5">
+                        ±{{ $toleranciaDefault }}
+                        @if ($engineeringNoColada !== '')
+                            <span class="text-slate-400">·</span> {{ $engineeringNoColada }}
+                        @endif
+                    </div>
+                </div>
             </div>
 
             <div class="space-y-3">
@@ -282,11 +389,6 @@
                                             @foreach ($indices as $idx)
                                                 <th class="px-2 py-2 text-center font-bold min-w-36 border-r border-white/10 last:border-r-0">
                                                     <div class="text-ember-300 text-sm">{{ $cotas[$idx]['codigo'] }}</div>
-                                                    @if (($cotas[$idx]['descripcion'] ?? '') !== '')
-                                                        <div class="text-[10px] font-normal text-slate-400 truncate max-w-32 mx-auto" title="{{ $cotas[$idx]['descripcion'] }}">
-                                                            {{ $cotas[$idx]['descripcion'] }}
-                                                        </div>
-                                                    @endif
                                                 </th>
                                             @endforeach
                                         </tr>
@@ -373,15 +475,25 @@
             </div>
 
             <x-ui.field name="observaciones" label="Observaciones de Control de Calidad" type="textarea" wire:model="observaciones" placeholder="Observaciones de verificación dimensional…" />
+            </fieldset>
 
-            @include('livewire.shared.partials.signed-form-upload-box', ['form' => $form, 'formCode' => 'F-CCL-RDM', 'signedFile' => $signedFile])
+            @if (! $isReadOnly)
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span x-show="$wire.formId && !hasChanges()" x-cloak class="text-xs text-slate-400">
+                        Sin cambios pendientes por guardar.
+                    </span>
+                    <span x-show="!$wire.formId || hasChanges()" class="text-xs text-slate-400"></span>
+                    <x-ui.btn variant="primary" icon="action.save" wire:click="saveForm" wire:target="saveForm" wire:loading.attr="disabled" x-bind:disabled="!hasChanges()">
+                        {{ $form ? 'Guardar verificación F-CCL-RDM' : 'Guardar y generar PDF' }}
+                    </x-ui.btn>
+                </div>
+            @endif
+
+            @include('livewire.shared.partials.signed-form-upload-box', ['form' => $form, 'formCode' => 'F-CCL-RDM', 'signedFile' => $signedFile, 'canReplaceSigned' => $isMaster && $masterEditUnlocked])
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10">
+        <div class="flex flex-wrap items-center justify-start gap-2 pt-3 border-t border-white/10">
             <x-ui.btn variant="ghost" icon="action.back" x-on:click="requestExit()">Volver al tablero</x-ui.btn>
-            <x-ui.btn variant="secondary" icon="action.save" wire:click="saveForm" wire:target="saveForm" wire:loading.attr="disabled">
-                {{ $form ? 'Guardar verificación F-CCL-RDM' : 'Guardar y generar PDF' }}
-            </x-ui.btn>
         </div>
     </x-ui.card>
 </div>
