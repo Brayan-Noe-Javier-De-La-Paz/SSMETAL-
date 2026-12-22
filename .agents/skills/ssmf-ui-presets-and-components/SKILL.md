@@ -129,7 +129,14 @@ Reglas de tabla:
 - **Etiquetas, títulos y opciones atómicas (prohibido combinar dos nombres):**
   - Nunca escribir etiquetas de campo, títulos de sección ni opciones de selector combinando dos conceptos con `/` u `o` (ej. `Tratamiento / Título`, `Puesto o área`, `Dirección / planta`). Usa siempre un único nombre directo y natural del negocio (`Cargo`, `Puesto`, `Dirección de entrega`).
 
-## 6. Anti-patrones
+## 6. Iconos (Lucide vía `config/ui_icons.php` y `<x-ui.icon>`)
+
+- **Una sola librería:** Lucide (`mallardduck/blade-lucide-icons`). Prohibido Font Awesome, Heroicons, emojis como iconos, `<i class="…">` o SVGs pegados a mano.
+- **Clave semántica, nunca nombre Lucide en vistas:** usa `<x-ui.icon name="nav.furnaces" />` o la prop `icon="action.save"` en `x-ui.*`. Cambiar un icono = editar una línea en `config/ui_icons.php` (grupos `nav.*`, `view.*`, `kpi.*`, `action.*`, `state.*`, `phase.*`, `field.*`, `misc.*`).
+- **Tamaños fijos:** `sm` (`size-4` botones/badges/tablas), `md` (`size-5` default menú/campos), `lg` (`size-6` títulos), `xl` (`size-8` KPIs/vacíos). Color heredado vía `currentColor` (`text-*`), hover sincronizado con `group-hover:*`.
+- **Accesibilidad:** `x-ui.icon` lleva `aria-hidden="true"`. Botón de solo icono requiere `aria-label` y `size="icon"` (≥ 44 px). Un icono acompaña al texto, nunca lo sustituye para comunicar estado.
+
+## 7. Anti-patrones
 
 | ❌                                                               | ✅                                                          |
 | ---------------------------------------------------------------- | ----------------------------------------------------------- |

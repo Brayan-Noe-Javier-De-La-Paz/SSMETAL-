@@ -1,37 +1,52 @@
 ---
 name: ssmf-reports-and-files
-version: 1.0.0
-description: Generación eficiente de reportes (PDF/Excel/CSV) y manejo seguro de archivos y evidencias en SSMF.
+version: 2.0.0
+description: >-
+  Generación eficiente de reportes (PDF/Excel/CSV) y arquitectura SSOT de archivos y evidencias en SSMF · SFS
+  (DocumentCategory Enum, DocumentPathResolver, AttachmentService, disco documents y nombres oficiales).
 ---
 
-# SSMF · Reportes, Exportaciones y Archivos
+# SSMF · Reportes, Exportaciones y Archivos (SSOT)
 
-- **Usar cuando:** Se implementan reportes de producción/fundición, exportaciones a Excel/CSV/PDF o carga/descarga de evidencias (planos, fotos de piezas o modelos).
+- **Usar cuando:** Se implementan o modifican reportes PDF/Excel/CSV, subidas/descargas de evidencias o nuevas categorías documentales.
 - **NO usar cuando:** Vistas web estándar sin descarga de archivos ni adjuntos.
 
-## 1. Reportes y exportaciones sin timeouts
-- **Prohibido `Model::all()`** para exportar: usar `chunk()` / `lazyById()` o streaming (`response()->streamDownload(...)`) para CSV/Excel.
-- Reutilizar obligatoriamente los mismos **Services/Scopes de filtrado** que la vista web y las utilidades `Format` y `Labels` para garantizar que totales, fechas, pesos y etiquetas coincidan al 100 % con pantalla.
-- Todo reporte descargable incluye metadatos visibles en encabezado/pie: fecha/hora de generación, filtros aplicados y usuario que generó el archivo.
-- Si un reporte cruza grandes volúmenes históricos, obligar rango de fechas acotado en la validación (ej. máximo 90 o 365 días por descarga síncrona).
+## 1. Arquitectura SSOT de almacenamiento (`DOCUMENTACION_SSMF_AND_SFM`)
+Todos los adjuntos y PDFs de negocio viven en el disco privado `documents` (`storage/app/DOCUMENTACION_SSMF_AND_SFM/`, definido en `config/filesystems.php`). **Ningún controlador, Livewire o Job concatena rutas manualmente.**
 
-## 2. Almacenamiento seguro de archivos y evidencias
-- Guardar evidencias y documentos internos en el disco privado (`local` / `private`), **nunca** directamente accesibles en `public/storage` sin control de sesión/rol.
-- Servir descargas o previsualizaciones a través de un controlador/ruta protegida con `$this->authorize(...)` y `Storage::disk('local')->response(...)`.
-- Validar siempre:
-  - Extensión y MIME real (`mimes:pdf,jpg,jpeg,png,webp`).
-  - Peso máximo explícito (`max:5120` o límite definido por negocio).
-  - Nombre de archivo generado por el sistema (UUID/hash + extensión sanitizada), guardando el nombre original solo como metadato en BD.
-- Limpiar archivos temporales generados durante exportaciones o usar `deleteFileAfterSend(true)`.
+- **Categorías tipadas:** [`app/Enums/DocumentCategory.php`](../../../app/Enums/DocumentCategory.php) es la única fuente de verdad (incluye categorías actuales y futuras de `05_PRODUCCION`, `06_LOGISTICA` y `04_PROVEEDORES`).
+- **Resolvedor de rutas y nombres:** [`app/Services/Engineering/DocumentPathResolver.php`](../../../app/Services/Engineering/DocumentPathResolver.php) sanitiza estrictamente segmentos/slugs (ASCII, sin acentos, sin `..`, `/`, `\`, ni caracteres inválidos en Windows/Linux).
+- **Servicio único de persistencia:** [`app/Services/Engineering/AttachmentService.php`](../../../app/Services/Engineering/AttachmentService.php) (`store`, `storeBinary`, `replace`, `delete`) con **creación perezosa (lazy)**: nunca se crean carpetas vacías por adelantado.
 
-## Anti-patrones prohibidos
-- Duplicar fórmulas de kilos/piezas dentro de una vista Blade de PDF en lugar de llamar al Service de negocio.
-- Guardar archivos usando `$file->getClientOriginalName()` directo en disco (riesgo de colisión y path traversal).
-- Exponer rutas predecibles `/storage/evidencias/ot-1042.pdf` sin verificación de rol.
-- Cargar imágenes de 10 MB sin validar tamaño ni generar compresión/límite para vistas de tableta.
+### Estructura estándar de directorios
+```text
+DOCUMENTACION_SSMF_AND_SFM/
+├── 01_CLIENTES/{cliente_id}-{SLUG}/          (FISCAL, COMERCIAL)
+├── 02_PEDIDOS/{ANIO}/{EMPRESA}/{FOLIO}/
+│   ├── 01_COMERCIAL/                         (OC_CLIENTE, OC_INTERNA, BOSQUEJOS)
+│   ├── 02_INGENIERIA/                        (PLANOS_TECNICOS, DIBUJO_MODELO, HOJAS_PROCESO, F_ING_RDM/{GENERADOS,FIRMADOS})
+│   ├── 03_MODELOS_Y_ALMACEN/                 (ACREDITACION_VISUAL, RESGUARDOS)
+│   ├── 04_CALIDAD/                           (F_CCL_*/{GENERADOS,FIRMADOS}, LIBERACIONES/{GENERADOS,FIRMADOS}, CAR_SCAR/{FOLIO_CAR}, CERTIFICADOS)
+│   ├── 05_PRODUCCION/                        (LABORATORIO, EVIDENCIAS_PROCESO)
+│   └── 06_LOGISTICA/                         (REMISIONES, EVIDENCIA_ENTREGA)
+├── 03_CATALOGOS/
+│   ├── MATERIALES/{material_id}-{SLUG}/      (ESPECIFICACIONES, CERTIFICADOS)
+│   └── MODELOS/{codigo_interno}/             (FOTOS, PLANOS_BASE, MANTENIMIENTO)
+└── 04_PROVEEDORES/{proveedor_id}-{SLUG}/     (FISCAL, ORDENES_COMPRA)
+```
 
-## Añadidos para cubrir huecos
-- Reportes grandes: en cola y por fragmentos (chunkById o lazyById).
-- Neutraliza celdas de CSV/Excel que empiecen con =, +, - o @ cuando vengan de usuarios.
-- Evidencias en disco privado, descarga autorizada, validación de tipo y tamaño, nombre generado.
-- El reporte indica filtros, fecha de emisión y zona horaria.
+### Convención de nombres
+- **En disco (auditoría):** `{YYYY-MM-DD}_{TIPO_DOC}_{REFERENCIA}_{short_uuid}.{ext}` (vía `DocumentPathResolver::buildFilename()`).
+- **En descarga de PDFs oficiales ligados a pedido:** `{FORMATO}_{FOLIO_PEDIDO}_{OC_INTERNA}.pdf` (vía `DocumentPathResolver::buildOrderDocumentFilename()`), ej. `F-ING-RDM_SSMF-PF-2026-00001_OCI-2026-001.pdf`.
+- **Descarga y vista previa:** siempre vía rutas protegidas (`AttachmentController` / `ExportController`) con autorización activa; nunca exponer evidencias en `public/storage`.
+
+## 2. Validación de archivos
+- Validar siempre extensión real y peso máximo (`AttachmentService::MAX_BYTES` = 20 MB; `ALLOWED_EXTENSIONS` = `pdf, dwg, jpg, jpeg, png, webp`; `constancia_situacion_fiscal` solo `pdf, jpg, jpeg, png, webp`).
+- Nunca guardar archivos con `$file->getClientOriginalName()` directo en disco (solo se conserva como metadato `nombre_original`).
+
+## 3. Reportes PDF y Excel sin timeouts
+- **Prohibido `Model::all()`** en exportaciones: usar `chunkById()` / `lazyById()` o streaming (`response()->streamDownload(...)`).
+- Reutilizar los mismos Services/Queries de filtrado que la vista web y `Format`/`Labels`.
+- Todo reporte incluye metadatos visibles (fecha/hora, zona horaria, filtros y usuario) y acota rangos de fechas en descargas síncronas.
+- En CSV/Excel, neutralizar celdas que inicien con `=`, `+`, `-` o `@` cuando provengan de entrada de usuario.
+- Limpiar temporales tras descargar (`deleteFileAfterSend(true)`).

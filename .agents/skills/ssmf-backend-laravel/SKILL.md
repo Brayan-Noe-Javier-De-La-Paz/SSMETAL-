@@ -115,7 +115,13 @@ return DB::transaction(function () use ($data, $user) {
 - Tras cambiar el esquema: actualizar `database/SCHEMA.md` y, si cambia el esquema inicial, regenerar con `tools/export-sql.php`.
 - Las pruebas usan SQLite en memoria: la migración debe correr también en SQLite (sin SQL específico de MySQL sin guardia).
 
-## 9. Seguridad
+## 9. Máquinas de estado (Enums PHP 8.4) y auditoría inmutable
+
+- **Enums como SSOT:** toda entidad con ciclo de vida o categoría tipada usa Backed Enums (`string`) en `app/Enums/` (ej. `DocumentCategory`, estados de OT/pedido/etapa). Prohibido duplicar matrices de transición en Blade o Livewire: la UI pregunta al Enum/Policy qué transiciones son válidas.
+- **Checklist de 13 etapas y transiciones:** cada avance, retroceso o cierre pasa por su Service dedicado con `lockForUpdate()`, revalidando estado actual, permisos del rol e invariantes de dominio. Todo retroceso o cancelación exige motivo obligatorio.
+- **Auditoría inmutable (`AuditLog`):** todo cambio de estado, etapa, franja manual, ajuste de colada, documento o cancelación registra un evento `append-only` dentro de la misma transacción (usuario, acción, entidad, ID, estado anterior/nuevo, motivo y detalles JSON **sin contraseñas ni secretos**). Revertir siempre crea un evento nuevo; nunca se edita el historial.
+
+## 10. Seguridad
 
 - CSRF en todo formulario; sesiones y límite de intentos de login ya configurados: no los desactives.
 - Salida escapada (`{{ }}`); `{!! !!}` solo para HTML generado por el sistema, nunca por el usuario.
@@ -123,7 +129,7 @@ return DB::transaction(function () use ($data, $user) {
 - No expongas IDs o datos de otros roles en JSON/Livewire: filtra en servidor.
 - `APP_DEBUG=false` en producción; `.env` fuera de Git.
 
-## 10. Errores y registro
+## 11. Errores y registro
 
 ```php
 try {

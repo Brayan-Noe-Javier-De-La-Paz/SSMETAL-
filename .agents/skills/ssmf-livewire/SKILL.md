@@ -125,17 +125,25 @@ class AdvanceWorkOrderForm extends Component
 - **Toasts:** un componente `Shared\Toasts` escucha `toast`. Prohibido `session('success')` + recarga en pantallas Livewire.
 - **Confirmaciones destructivas:** diálogo `x-ui` con texto explícito de la acción (fricción positiva); nunca `confirm()` del navegador.
 
-## 6. Rendimiento y estados
+## 6. Seguridad, rendimiento y GPU (Livewire 4)
+
+- **Propiedades inmutables con `#[Locked]`:** todo ID de registro (`$otId`, `$pedidoId`, `$hornoId`), tipo de operación o contexto no editable lleva `#[Locked]`.
+- **Autorización por acción (anti-IDOR):** todo método público es invocable vía `/livewire/update`; autorizar dentro de cada mutación (`abort_unless` / `$this->authorize()`), nunca solo en `mount()`. Los auxiliares van como `private`/`protected`. Nunca exponer modelos Eloquent completos en propiedades públicas.
+- **Medir antes de optimizar:** metas iniciales < 20 consultas por vista, < 300 ms por interacción, respuesta Livewire < 100 KB.
+- **Pestañas en Livewire:** consultar **solo** los datos de la pestaña activa; nunca cargar colecciones de pestañas ocultas.
+- **Caché seguro en Laravel 13:** `Cache::remember()` (30–60 s, omitido en `runningUnitTests()`) **solo con arrays planos y escalares** (`cache.serializable_classes = false`: nunca cachear `Model`, `Collection` ni `Carbon`).
+- **Presupuesto de GPU/blur:** `backdrop-blur` solo en capas estructurales fijas (sidebar, topbar, drawer, modal); **prohibido** dentro de `@foreach` (tablas, tarjetas Kanban, botones repetidos). Prohibido listeners `wheel` globales con `{ passive: false }` o `MutationObserver` sobre `document.body`.
 
 | Tema | Regla |
 |---|---|
-| Carga inicial pesada | `#[Lazy]` + `placeholder()` con esqueleto |
-| Datos que cambian solos (hornos, tablero) | `wire:poll.30s` (visible solo si la pestaña está activa: `wire:poll.visible.30s`) |
-| Cargando | `wire:loading` / `wire:target` en el botón o la sección afectada; deshabilitar el botón mientras envía |
-| Listas largas | Paginar; nada de 500 filas en el DOM |
-| Cálculos repetidos | `#[Computed]` (cacheado por petición) |
-| Entradas rápidas | `.blur` o `.debounce` en lugar de `.live` a secas |
-| Archivos | Subir con `WithFileUploads` + validación de tipo/tamaño |
+| Navegación SPA | `wire:navigate` entre módulos (`wire:navigate:scroll` en v4); verificar que scripts no se dupliquen |
+| Carga diferida | `#[Lazy]` o `@island(name: '...', defer: true)` + `@placeholder` con `<x-ui.skeleton />` |
+| Polling en vivo | `wire:poll.visible.15s` (o `30s`), solo en la zona que cambia; nunca sin `.visible` ni < 5s |
+| Cargando | `wire:loading` / `wire:target` + deshabilitar botón; cero spinners (`ssmf-btn-loading`) |
+| Listas largas | Paginar (`cursorPaginate()` en bitácoras); `wire:key="entidad-{{ $x->id }}"` estable |
+| Cálculos repetidos | `#[Computed]` (cacheado por petición; nunca guardar `Collection` en propiedades públicas) |
+| Entradas rápidas | `wire:model.live.debounce.350ms` para búsqueda o `.blur` en formularios |
+| Archivos | Subir con `WithFileUploads` + validación real en servidor (`AttachmentService`) |
 
 ## 7. Migrar un controlador a Livewire (checklist)
 

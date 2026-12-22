@@ -1,85 +1,48 @@
 ---
 name: ssmf-database-and-concurrency
-version: 1.1.0
-description: Integridad relacional, folios consecutivos, bloqueo pesimista, índices, borrado seguro y portabilidad PostgreSQL 17 / MySQL para SSMF.
+version: 2.0.0
+description: >-
+  Integridad relacional, folios consecutivos, bloqueo pesimista, índices, búsquedas con DbSearch/pg_trgm/unaccent,
+  borrado seguro y portabilidad PostgreSQL 17 / MySQL / SQLite para SSMF · SFS.
 ---
 
-# SSMF · Base de Datos y Concurrencia
+# SSMF · Base de Datos, Búsquedas y Concurrencia
 
-- **Usar cuando:** Se crean/modifican migraciones, consultas pesadas, generación de folios (`PF`/`PM`/`OTI`/`OTE`), coladas parciales, fusiones multi-horno/multi-OT o cierres de producción.
+- **Usar cuando:** Se crean/modifican migraciones, consultas pesadas, buscadores, generación de folios (`PF`/`PM`/`OTI`/`OTE`/`CAR`), coladas parciales, fusiones o cierres de producción.
 - **NO usar cuando:** Cambios puramente visuales en Blade/CSS o textos de interfaz.
 
 ## 1. Integridad a nivel motor (PostgreSQL 17 / MySQL mandan)
-Nunca delegues la integridad únicamente a Form Requests o Livewire:
-- Llaves foráneas explícitas (`foreignId()->constrained()`) con política definida (`restrictOnDelete()` en catálogos y órdenes activas).
-- Índices `UNIQUE` reales en folios (`tipo`, `folio`), códigos de modelo y combinaciones irrepetibles.
-- Columnas numéricas de peso/cantidad con precisión fija (`decimal(12, 3)` para kilos, `unsignedInteger` para piezas), nunca `float`.
+- Llaves foráneas explícitas (`foreignId()->constrained()->restrictOnDelete()` en catálogos y órdenes activas).
+- Índices `UNIQUE` reales en folios, códigos de modelo y combinaciones irrepetibles.
+- Pesos/montos con precisión fija (`decimal(12, 3)` kilos, `decimal(12, 2)` montos, `unsignedInteger` piezas), nunca `float`.
+- Esquema limpio en **6 migraciones base consolidadas** (`database/migrations/`); todo cambio futuro sobre datos vivos va como migración incremental y se refleja en `database/SCHEMA.md`.
 
 ## 2. Concurrencia y bloqueos (`lockForUpdate`)
-Operaciones críticas que **obligatoriamente** corren dentro de `DB::transaction(..., attempts: 3)`:
-- Generación de folios consecutivos (`PF`, `PM`, `OTI`, `OTE`).
-- Registro o ajuste de coladas parciales (descuento de piezas/kilos pendientes).
-- Asignación de OTs a fusiones multi-horno / multi-OT.
-- Cambios de etapa que afectan inventario de modelos o estado global del pedido.
+Operaciones críticas siempre dentro de `DB::transaction(..., 3)` (reintenta ante interbloqueo):
+- Generación de folios consecutivos (`consecutivos_documentos` con índice único por empresa/serie/año).
+- Registro o ajuste de coladas parciales y asignación de OTs a fusiones.
+- Cambios de etapa que afectan inventario de modelos o estado del pedido.
 
 ### Orden fijo de bloqueo (anti-deadlock)
-Cuando una transacción bloquee múltiples tablas, adquirir `lockForUpdate()` siempre en este orden jerárquico:
-1. `pedidos` (PF / PM)
-2. `ordenes_trabajo` (OTI / OTE) ordenadas por `id ASC`
-3. `hornos` / `fusiones` ordenados por `id ASC`
-4. `coladas` / `modelos`
+Adquirir `lockForUpdate()` siempre en este orden jerárquico:
+1. `pedidos` → 2. `ordenes_trabajo` (`id ASC`) → 3. `hornos` / `fusiones` (`id ASC`) → 4. `coladas` / `modelos`.
+- Prohibido hacer llamadas HTTP, generar PDFs o enviar correos dentro de una `DB::transaction()`.
 
-```php
-// BIEN: Bloqueo pesimista ordenado dentro de transacción corta
-DB::transaction(function () use ($otId, $piezasColadas): void {
-    $ot = OrdenTrabajo::query()
-        ->whereKey($otId)
-        ->lockForUpdate()
-        ->firstOrFail();
+## 3. Búsquedas, índices y consultas eficientes
+- **Buscador unificado `App\Support\DbSearch` (obligatorio):**
+  - `DbSearch::whereText()` / `orWhereText()` para columnas de texto humano: usa `ssmf_unaccent(col) ILIKE ssmf_unaccent(?)` en PostgreSQL 17 (insensible a mayúsculas y acentos, acelerado por `GIN (ssmf_unaccent(col) gin_trgm_ops)`) y `whereLike()` en MySQL/SQLite.
+  - `DbSearch::whereCode()` / `orWhereCode()` para códigos/folios/RFC: usa `whereLike()` (acelerado por `GIN (col gin_trgm_ops)` en PostgreSQL).
+  - `DbSearch::applyOrderSearch($query, $term)` para cualquier listado de `pedidos` (busca por UUID, folio, producto, código interno/cliente, OC interna/externa, cliente y razón social sin duplicar lógica).
+- **Índices compuestos:** todo filtro combinado lleva índice compuesto (igualdad primero, rango/fecha al final), verificado con `EXPLAIN`.
+- **Consolidar agregaciones:** combinar múltiples `count()`/`sum()` en un solo `selectRaw(...)` usando `IS TRUE`/`IS FALSE`. Reusar `$paginator->total()`.
+- **Cero N+1:** `Model::preventLazyLoading(! app()->isProduction())`, `with([...])` con columnas explícitas, `withCount()`/`withSum()`, `cursorPaginate()` en bitácoras largas. Nunca queries dentro de `foreach`.
 
-    if ($piezasColadas > $ot->piezas_pendientes) {
-        throw new DomainException('Las piezas exceden el saldo pendiente de la OT.');
-    }
+## 4. Portabilidad PostgreSQL 17 / MySQL / SQLite
+- Nunca usar `'like'` directo para búsquedas insensibles a mayúsculas (en PostgreSQL es case-sensitive); usar `DbSearch` o `whereLike()`.
+- Booleanos en SQL crudo: `IS TRUE` / `IS FALSE` (nunca `= 1`).
+- Columnas no texto: enteros validando `ctype_digit($term)` + `=`; JSON con `CAST(col AS TEXT) ILIKE ?` (`pgsql`) / `CAST(col AS CHAR) LIKE ?` (`mysql`/`mariadb`).
+- DDL crudo: envolver identificadores con `DB::getQueryGrammar()->wrap(...)`, nunca backticks fijos. En PostgreSQL usar `SESSION_DRIVER=file` y `CACHE_STORE=file`.
+- **Optimizaciones nativas PostgreSQL 17** (protegidas con `DB::getDriverName() === 'pgsql'`): extensiones `pg_trgm` y `unaccent`, función inmutable `ssmf_unaccent(text)`, columnas `jsonb` con GIN, 34 índices GIN (trigram + jsonb), índices únicos parciales y restricciones `CHECK`.
 
-    $ot->coladas()->create(['piezas' => $piezasColadas]);
-    $ot->decrement('piezas_pendientes', $piezasColadas);
-}, 3);
-```
-
-## 3. Índices y consultas eficientes
-- Todo filtro combinado del Kanban, backlog, checklist o reportes debe estar respaldado por un índice compuesto (columna más selectiva / igualdad primero, rango/fecha al final).
-- Índices clave mantenidos: `checklist_procesos(numero, estado, pedido_id)`, `pedidos(pedido_padre_id, actualizado_en)`, `pedidos(cantidad_pendiente, inicio_programacion)`, `ordenes_compra(empresa_id, fecha_compromiso)` y `ordenes_trabajo(estado, terminado_en)`.
-- **Consolidar agregaciones:** múltiples `count()` / `sum()` sobre la misma tabla o filtro deben consolidarse en una sola consulta con `selectRaw('COUNT(*) ..., SUM(CASE WHEN ... THEN 1 ELSE 0 END) ...')` usando `IS TRUE`/`IS FALSE`. Reusar `$paginator->total()` en lugar de repetir `count()`.
-- **Cero N+1:** eager-load obligatorio con `with([...])` (incluyendo `checklistSteps` antes de evaluar `ensureForOrder`, y `material`/`company`/`client` en listados de catálogos). En controladores multi-catálogo, cargar solo los dropdowns que usa la pestaña activa.
-- Prohibido `SELECT *` en agregaciones o listados grandes; usar `select([...])`, `with([...])` con columnas explícitas y `withCount()`/`withSum()`.
-- Nunca ejecutar queries dentro de loops (`foreach`) ni dentro de accessors llamados en tablas.
-
-## 4. Política de borrado y preservación histórica
-- **Prohibido `DELETE` físico** en pedidos (`PF`/`PM`), órdenes (`OTI`/`OTE`), coladas, fusiones y bitácora de etapas.
-- Usar estado terminal (`cancelado`) o `SoftDeletes` acompañado de `cancelado_por`, `cancelado_en` y `motivo_cancelacion`.
-
-## 5. Portabilidad PostgreSQL 17 / MySQL / SQLite
-- **Búsquedas insensibles a mayúsculas:** usar `whereLike()` / `orWhereLike()` (genera `ILIKE` en PostgreSQL y `LIKE` en MySQL/SQLite), nunca `'like'` directo cuando deba ignorar mayúsculas.
-- **Expresiones booleanas SQL:** usar `IS TRUE` / `IS FALSE` en `selectRaw`/`whereRaw`, nunca comparar booleano contra entero (`= 1`).
-- **Columnas no texto en buscadores:** nunca aplicar `LIKE`/`ILIKE` directo sobre `integer`/`smallint` o `json` — para enteros validar `ctype_digit($term)` y usar `=`; para `json` usar `CAST(col AS TEXT) ILIKE ?` en `pgsql` y `CAST(col AS CHAR) LIKE ?` en `mysql`/`mariadb`.
-- **DDL y vistas adaptadoras:** en SQL crudo envolver identificadores con `DB::getQueryGrammar()->wrap(...)`, nunca comillas invertidas fijas `` `...` ``. En PostgreSQL usar `SESSION_DRIVER=file` y `CACHE_STORE=file` para evitar `ON CONFLICT` sobre vistas `adaptador_*`.
-- **Optimizaciones nativas PostgreSQL 17 (protegidas con `DB::getDriverName() === 'pgsql'`):**
-  - Extensiones `pg_trgm` y `unaccent` habilitadas en la migración base.
-  - Columnas JSON (`pedidos.hoja_proceso_datos`, `bitacora_sistema.detalles`) en `jsonb` con índices `GIN`.
-  - Búsquedas parciales respaldadas por índices trigram `GIN (col gin_trgm_ops)`.
-  - Reglas de unicidad condicional e invariantes en el motor mediante índices únicos parciales (`WHERE estado = 'abierto'`, `WHERE estado = 'en_proceso' AND horno_id IS NOT NULL`) y restricciones `CHECK` (`avance BETWEEN 0 AND 100`, `SCAR` con `proveedor_externo` obligatorio, cantidades/pesos no negativos).
-
-## Anti-patrones prohibidos
-- Usar backticks `` `tabla` ``, `col = 1` sobre booleanos, o `LIKE` sobre columnas `json`/`smallint` en SQL crudo.
-- Calcular el siguiente folio con `MAX(folio) + 1` fuera de transacción y sin bloqueo.
-- Ejecutar llamadas HTTP, generación de PDFs o envío de correos dentro de una `DB::transaction()` (mantiene locks abiertos).
-- Guardar sumas/totales en `float` o `double` provocando errores de redondeo en kilos.
-- Agregar índices duplicados o indexar columnas booleanas aisladas de baja cardinalidad sin criterio.
-- Modificar registros críticos con `update()` masivo saltando reglas del Service.
-
-## Añadidos para cubrir huecos
-- lockForUpdate() solo protege dentro de una transacción.
-- Si aún no existe fila que bloquear (primer folio del año), usa una tabla de contadores y un índice único.
-- Reintenta ante interbloqueo: DB::transaction($fn, 3).
-- Cada filtro u orden frecuente tiene un índice comprobado con EXPLAIN.
-- Prueba la portabilidad en ambos motores antes de afirmarla.
+## 5. Política de borrado y preservación histórica
+- **Prohibido `DELETE` físico** en pedidos, OTs, coladas, fusiones y bitácora: usar estado terminal (`cancelado`) o `SoftDeletes` con usuario, fecha y motivo.

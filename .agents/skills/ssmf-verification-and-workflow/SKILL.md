@@ -1,111 +1,59 @@
 ---
 name: ssmf-verification-and-workflow
+version: 2.0.0
 description: >-
-  Cómo verificar, compilar y cerrar una tarea en SSMF · SFS en Windows/PowerShell: Invoke-ProjectPhp (PHP
-  8.4+), php -l, artisan test, auditoría de tamaño de archivos, build de Vite/Tailwind cuando exista, limpieza
-  de archivos temporales, checklist de cierre, convención de commits y disciplina de git. Usar al terminar
-  cualquier cambio y antes de reportar éxito.
-version: 1.1.0
+  Planificación previa, entorno PowerShell PHP 8.4+, pruebas PHPUnit/Livewire, auditoría de tamaño,
+  build Vite, despliegue seguro, seeders y disciplina Git/commits en SSMF · SFS.
 ---
 
-# SSMF — Verificación y flujo de trabajo
+# SSMF · Verificación, Testing, Git y Despliegue
 
-## 1. Entorno (importante en esta máquina)
+## 1. Planificación previa (cambios > 3 archivos)
+Si la tarea toca más de 3 archivos o altera BD / reglas de negocio, define primero un plan breve: **alcance** (qué entra y qué queda fuera), **mapa de archivos**, **impacto en BD/estados** y **verificación**. Revisa `git status` antes de empezar y no toques cambios ajenos.
 
-El PHP global puede ser **8.2**; el proyecto exige **8.4+** (Symfony 8 en `composer.lock`). Todo comando PHP/Artisan/Composer pasa por el runtime del proyecto (`tools/runtime.ps1` habilita automáticamente `pdo_pgsql` + `pgsql` y `pdo_mysql`):
+## 2. Entorno Windows / PowerShell (PHP 8.4+)
+El PHP global puede ser 8.2; el proyecto exige 8.4+. **Siempre** carga `runtime.ps1` en la misma invocación:
 
 ```powershell
-. .\tools\runtime.ps1                       # elige PHP 8.4+, configura pdo_mysql local
-Invoke-ProjectPhp artisan test --compact    # pruebas (SQLite en memoria; no toca MySQL)
-Invoke-ProjectPhp artisan route:list --name=process
-Invoke-ProjectPhp tools/file-sizes.php      # auditoría de tamaño de archivos
+. .\tools\runtime.ps1                       # elige PHP 8.4+, habilita pdo_pgsql y pdo_mysql
+Invoke-ProjectPhp artisan test --compact    # pruebas en SQLite en memoria
+Invoke-ProjectPhp tools/file-sizes.php 20   # auditoría de tamaño (aviso > 500, tope 2 000)
 ```
 
-- Cada llamada del agente corre en una sesión nueva: **vuelve a cargar** `runtime.ps1` en el mismo comando.
-- Nunca ejecutes `migrate:fresh`, `db:wipe` ni borres tablas: la base `ssmf_laravel` tiene datos importados. Solo `migrate` incremental.
-- Archivos siempre **UTF-8 sin BOM**. Si ves `Ã¡`, `â€¦` o `?` en lugar de acentos, es mojibake: corrige el archivo, no lo "adornes".
+- Archivos siempre **UTF-8 sin BOM**. En PowerShell revisa `$LASTEXITCODE` tras comandos nativos.
+- Nunca ejecutes `migrate:fresh` ni `db:wipe` salvo autorización expresa del usuario en entorno local.
 
-## 2. Verificación por tipo de cambio
-
-| Cambié… | Corro |
-|---|---|
-| Cualquier `.php` | `Invoke-ProjectPhp -l <archivo>` + `artisan test --compact` |
-| Utilidades (`Format`, `Labels`, `Presets`, `ui_icons`) o `x-ui.*` | `artisan test --compact` (`tests/Unit/*`) |
-| Rutas | `artisan route:list --name=<nombre>` + tests de flujo |
-| Migración | `artisan migrate --pretend` y luego `migrate`; actualizar `database/SCHEMA.md` |
-| Vistas/CSS/JS (con Vite instalado) | `npm run build` sin errores |
-| Cualquier archivo grande o dividido | `Invoke-ProjectPhp tools/file-sizes.php` (nada > 500 sin motivo, nunca > 2 000) |
-| Servicio de negocio | Prueba nueva en `tests/Feature` que cubra la regla (incluye el caso de error) |
-
-La verificación **visual** (se ve bien, responsive, glass) la valida el usuario en su navegador, salvo que pida expresamente una revisión con navegador. Aun así, el agente revisa la matriz de `ssmf-responsive-design` leyendo el marcado.
-
-## 3. Pruebas
-
-- Ubicación: `tests/Unit` (utilidades puras, componentes, límites) y `tests/Feature` (flujos HTTP/Livewire).
-- Línea base actual: **133 pruebas en verde**. Un cambio nunca deja menos pruebas ni rojas.
-- Convención: nombre descriptivo (`test_progress_is_clamped_and_accessible`), un comportamiento por prueba, datos generados (no dependas de filas reales).
-- Una utilidad nueva (`Format`, `Labels`, `Presets`, `x-ui.*`) **trae su prueba** en el mismo cambio.
-- Bug corregido → prueba que lo reproduce **antes** del arreglo.
-- `FileSizeLimitTest` falla si un archivo supera 2 000 líneas: se divide, no se sube el tope.
-
-## 4. Checklist de cierre (antes de decir "listo")
-
-- [ ] Leí la skill aplicable y respeté sus reglas.
-- [ ] `php -l` de cada PHP tocado y `artisan test --compact` en verde.
-- [ ] `tools/file-sizes.php`: ningún archivo nuevo > 500 líneas ni > 2 000.
-- [ ] Sin duplicar utilidades: usé `Format`, `Labels`, `Presets`, `x-ui.*`, `ui_icons`.
-- [ ] Sin `style=""`, hex sueltos, `dd()`, `dump()`, `console.log` ni código muerto/comentado.
-- [ ] Sin archivos temporales (`scratch_*`, `test_*.php`, `.bak`); `git status` solo muestra lo intencional.
-- [ ] Si cambió el esquema: migración incremental + `SCHEMA.md`.
-- [ ] Si descubrí una regla nueva: actualicé la skill (y la tabla de estado en `ssmf-master`).
-- [ ] Resumen al usuario: qué cambió, qué verifiqué y qué debe revisar él en pantalla.
-
-## 5. Git y commits
-
-- Trabaja en rama (no en `main`/`master`). El rediseño va en `rediseno-glass` (ramas por fase si crece).
-- **Commit solo si el usuario lo pide.** Nunca `push --force`, nunca `reset --hard` ni `clean -fd` sin autorización.
-- Mensaje: `TIPO/JAER: English description in imperative` — tipos `FEAT`, `FIX`, `REFACTOR`, `STYLE`, `DOCS`, `TEST`, `CHORE`, `PERF` (siempre en inglés).
-  Ejemplo: `FEAT/JAER: add model warehouse, engineering PDF/DWG uploads and quality double gate`.
-- Un commit = un cambio lógico y verificable. No mezcles refactor con funcionalidad.
-- `public/build/` (assets compilados) **sí** se versiona; `node_modules/` y `.env` no.
-
-## 6. Búsqueda eficiente (ahorra tiempo y contexto)
-
-`rg` (ripgrep) **no está instalado** en esta máquina; usa PowerShell (o `rg` si algún día se instala, con la misma intención):
-
+### Búsqueda rápida en PowerShell (`rg` no está instalado)
 ```powershell
-# Función de búsqueda recursiva (pégala al inicio del comando)
 function Find-Code($pattern, $paths = @('app','resources','routes','tests','config')) {
     Get-ChildItem $paths -Recurse -File -ErrorAction SilentlyContinue |
         Select-String -Pattern $pattern | ForEach-Object { "{0}:{1}: {2}" -f $_.Path.Replace((Get-Location).Path + '\', ''), $_.LineNumber, $_.Line.Trim() }
 }
-
-Find-Code 'number_format' @('resources\views')        # vistas que aún no usan Format
-Find-Code "route\('process'"                           # impacto de renombrar una ruta
-Find-Code 'nav\.viejo'                                 # usos de una clave de icono
-Invoke-ProjectPhp tools/file-sizes.php 20              # archivos más grandes
 ```
 
-- Busca antes de crear (regla de reutilización). Lee solo los fragmentos que necesitas (rangos de líneas).
-- Para entender impacto de un cambio, busca usos con `rg` en `app`, `resources`, `routes` y `tests`.
+## 3. Estrategia de pruebas (PHPUnit + Livewire 4)
+- **Prioridad por riesgo:** Services de negocio (folios, coladas, fusiones, franjas), máquinas de estado (transición válida, prohibida y auditoría), autorización Livewire/rutas (rol autorizado 200, no autorizado 403, `#[Locked]`), y regresión obligatoria por cada bug corregido.
+- **Convenciones:** `tests/Feature/<Area>/` (con `RefreshDatabase` y Factories) y `tests/Unit/<Dominio>/` (cálculos puros, utilidades nuevas como `DbSearch`, `DocumentPathResolver`, `Format`, `Labels`).
+- **Aislamiento:** prohibido depender de datos previos de la BD local o llamadas externas reales (`Http::fake()`, `Storage::fake()`, `Carbon::setTestNow()`). La concurrencia real se prueba en PostgreSQL/MySQL, no solo SQLite.
+- `FileSizeLimitTest` falla si cualquier archivo supera 2 000 líneas: se divide, nunca se sube el tope.
 
-## 7. Cuando algo falla
+## 4. Verificación por tipo de cambio
+| Cambié… | Corro |
+|---|---|
+| Cualquier `.php` | `Invoke-ProjectPhp -l <archivo>` + `artisan test --compact` |
+| Rutas | `artisan route:list --name=<nombre>` + tests de flujo |
+| Migración | `artisan migrate --pretend` → `migrate` + actualizar `database/SCHEMA.md` |
+| Vistas / CSS / JS | `artisan view:clear` + `npm run build` sin errores |
+| Archivo grande / refactor | `Invoke-ProjectPhp tools/file-sizes.php 20` |
 
-1. Lee el **mensaje completo** (archivo y línea). No adivines.
-2. Reproduce con la prueba más pequeña posible (`artisan test --filter=NombrePrueba`).
-3. Corrige la **causa**, no el síntoma; agrega la prueba que lo cubre.
-4. Si el fallo fue por no seguir una regla, **escribe la lección** en la skill correspondiente.
-5. Si estás bloqueado por permisos, red o infraestructura: repórtalo; no lo rodees.
+## 5. Despliegue seguro y separación de seeders
+- **Zero Data Loss en producción:** nunca editar una migración ya aplicada en producción; usar estrategia Expand & Contract en 2 despliegues y respaldar BD antes de `artisan migrate --force`.
+- **Seeders:** catálogos de producción (`DatabaseSeeder`) son **100 % idempotentes** (`firstOrCreate`/`updateOrCreate`); datos de prueba solo en entorno local (`app()->isLocal()`).
+- **Post-deploy:** `npm run build` (`public/build/` se versiona en Git), `php artisan optimize` (`config:cache`, `route:cache`, `view:cache`), `queue:restart` y smoke test revisando `storage/logs/laravel.log`. Nunca `env()` directo fuera de `config/*.php`.
 
-## 8. Lecciones aprendidas
-
-_(Formato: fecha — síntoma → causa → regla nueva.)_
-
-- 2026-11-30 — `composer`/`artisan` fallan con el PHP global (8.2) → el proyecto exige 8.4+ → usar siempre `Invoke-ProjectPhp` tras cargar `tools/runtime.ps1`.
-- 2026-11-30 — `bootstrap/cache/services.php` aparecía como "archivo grande" → es generado → la auditoría de tamaño no escanea `bootstrap/`.
-
-## Añadidos para cubrir huecos
-- No declares terminado sin mostrar la salida de los comandos.
-- En PowerShell revisa $LASTEXITCODE después de cada comando nativo.
-- Cambios visuales: capturas con ssmf-ui-review.
-- No hagas commit ni push sin autorización.
+## 6. Checklist de cierre y disciplina Git
+- [ ] `php -l`, `artisan test --compact`, `tools/file-sizes.php` y `npm run build` (si tocó UI) ejecutados con salida comprobada.
+- [ ] Sin `style=""`, hex sueltos, `dd()`, `dump()`, `console.log` ni archivos temporales (`scratch_*`, `.bak`).
+- [ ] **Commit/push solo si el usuario lo pide.** Nunca `push --force`, `reset --hard` ni `clean -fd` sin autorización.
+- [ ] **Formato de commit (único):** `TIPO/JAER: English description in imperative` (`FEAT`, `FIX`, `REFACTOR`, `STYLE`, `DOCS`, `TEST`, `CHORE`, `PERF`). Un commit = un cambio lógico.
+- [ ] Informar al usuario qué cambió, qué se verificó y qué no.
