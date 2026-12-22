@@ -42,6 +42,21 @@ class ValidationFormService
         'formato_f_ccl_rdm_firmado',
     ];
 
+    /** @var list<string> */
+    public const VERDICT_ATTACHMENT_CATEGORIES = [
+        'formato_liberacion_generado',
+        'formato_liberacion_firmado',
+        'formato_car_apertura_generado',
+        'formato_car_apertura_firmado',
+    ];
+
+    /** @var list<string> */
+    public const CAR_ATTACHMENT_CATEGORIES = [
+        'evidencia_car',
+        'formato_car_generado',
+        'formato_car_firmado',
+    ];
+
     public function __construct(
         private readonly DimensionalEvaluator $evaluator,
         private readonly AttachmentService $attachments,
@@ -97,12 +112,18 @@ class ValidationFormService
         ];
 
         $observaciones = trim((string) ($payload['observaciones'] ?? ''));
+        $fechaInspeccion = trim((string) ($payload['fecha_inspeccion'] ?? ''));
+        if ($fechaInspeccion === '' || strtotime($fechaInspeccion) === false) {
+            throw ValidationException::withMessages([
+                'fechaInspeccion' => 'Captura una fecha válida antes de guardar el formato.',
+            ]);
+        }
 
         return $this->upsertForm(
             orderId: $orderId,
             workOrderId: null,
             type: $type,
-            fechaInspeccion: (string) ($payload['fecha_inspeccion'] ?? now()->toDateString()),
+            fechaInspeccion: $fechaInspeccion,
             datos: $datos,
             observaciones: $observaciones !== '' ? $observaciones : null,
             outOfTolerance: $eval['has_out_of_tolerance'],
@@ -345,11 +366,25 @@ class ValidationFormService
     }
 
     /**
-     * Ciclo de validación activo del pedido (Ciclo 1 sin CARs; cada CAR/SCAR abre un nuevo ciclo).
+     * Ciclo de validación activo del pedido (Ciclo 1 sin CARs atendidos; cada CAR/SCAR reenviado abre un nuevo ciclo).
      */
     public function activeCycleNumber(int $orderId): int
     {
-        return CarRequest::query()->where('pedido_id', $orderId)->count() + 1;
+        return CarRequest::query()
+            ->where('pedido_id', $orderId)
+            ->where('estado', '!=', 'abierto')
+            ->count() + 1;
+    }
+
+    public function activeCycleNumberForOrder(Order $order): int
+    {
+        if ($order->relationLoaded('carRequests')) {
+            return $order->carRequests
+                ->filter(static fn (CarRequest $car): bool => $car->estado !== 'abierto')
+                ->count() + 1;
+        }
+
+        return $this->activeCycleNumber($order->id);
     }
 
     public function formCycleNumber(ValidationForm $form): int
@@ -358,60 +393,186 @@ class ValidationFormService
     }
 
     /**
-     * Separa los adjuntos del pedido en la carpeta del ciclo activo (Ventas, Modelos, Planos y formatos del ciclo actual)
-     * y los formatos dimensionales de ciclos anteriores (archivados como historial).
+     * Separa los adjuntos del pedido en la carpeta del ciclo activo (documentos base del pedido + formatos del ciclo actual)
+     * y los documentos de ciclos anteriores (formatos dimensionales, dictámenes y CAR/SCAR ya atendidos), agrupados por ciclo.
      *
      * @param  Collection<int, Attachment>  $attachments
      * @param  Collection<int, ValidationForm>  $dimensionalForms
-     * @return array{cycle: int, active: Collection<int, Attachment>, previous: Collection<int, Attachment>}
+     * @return array{
+     *     cycle: int,
+     *     active: Collection<int, Attachment>,
+     *     previous: Collection<int, Attachment>,
+     *     previousByCycle: array<int, Collection<int, Attachment>>
+     * }
      */
     public function partitionAttachmentsForCycle(Order $order, Collection $attachments, Collection $dimensionalForms): array
     {
-        $cycle = $order->relationLoaded('carRequests')
-            ? $order->carRequests->count() + 1
-            : $this->activeCycleNumber($order->id);
+        $cycle = $this->activeCycleNumberForOrder($order);
 
         if ($cycle <= 1) {
             return [
                 'cycle' => 1,
                 'active' => $attachments,
                 'previous' => collect(),
+                'previousByCycle' => [],
             ];
         }
 
-        $currentCycleForms = $dimensionalForms->filter(
-            fn (ValidationForm $f): bool => $this->formCycleNumber($f) === $cycle,
-        );
-        $activeSignedIds = $currentCycleForms
-            ->pluck('adjunto_firmado_id')
-            ->filter()
-            ->map(static fn ($id): int => (int) $id)
-            ->all();
-        $activeGeneratedNames = $currentCycleForms
-            ->map(fn (ValidationForm $f): string => $this->generatedFilename($f))
-            ->all();
+        $formCycleBySignedId = [];
+        $formCycleByFolio = [];
+        foreach ($dimensionalForms as $form) {
+            $formCycle = $this->formCycleNumber($form);
+            if ($form->adjunto_firmado_id !== null) {
+                $formCycleBySignedId[(int) $form->adjunto_firmado_id] = $formCycle;
+            }
+            $folio = trim((string) $form->folio);
+            if ($folio !== '') {
+                $formCycleByFolio[$folio] = $formCycle;
+            }
+        }
+
+        $carCyclesByCode = $this->carCyclesByCode($order);
 
         $active = collect();
         $previous = collect();
+        /** @var array<int, Collection<int, Attachment>> $previousByCycle */
+        $previousByCycle = [];
+
+        $archiveToCycle = static function (Attachment $att, int $attCycle) use ($previous, &$previousByCycle): void {
+            $safeCycle = max(1, $attCycle);
+            $previous->push($att);
+            if (! isset($previousByCycle[$safeCycle])) {
+                $previousByCycle[$safeCycle] = collect();
+            }
+            $previousByCycle[$safeCycle]->push($att);
+        };
 
         foreach ($attachments as $att) {
-            if (! in_array($att->categoria, self::VALIDATION_ATTACHMENT_CATEGORIES, true)) {
-                $active->push($att);
+            $category = (string) $att->categoria;
+
+            if (in_array($category, self::VALIDATION_ATTACHMENT_CATEGORIES, true)) {
+                $attCycle = $this->resolveDimensionalAttachmentCycle($att, $formCycleBySignedId, $formCycleByFolio);
+                if ($attCycle === $cycle) {
+                    $active->push($att);
+                } else {
+                    $archiveToCycle($att, $attCycle ?? 1);
+                }
+
                 continue;
             }
 
-            if (in_array((int) $att->id, $activeSignedIds, true) || in_array((string) $att->nombre_original, $activeGeneratedNames, true)) {
-                $active->push($att);
-            } else {
-                $previous->push($att);
+            if (in_array($category, self::VERDICT_ATTACHMENT_CATEGORIES, true)) {
+                $attCycle = $this->extractCycleFromAttachment($att);
+                if ($attCycle === $cycle) {
+                    $active->push($att);
+                } else {
+                    $archiveToCycle($att, $attCycle ?? 1);
+                }
+
+                continue;
             }
+
+            if (in_array($category, self::CAR_ATTACHMENT_CATEGORIES, true)) {
+                $attCycle = $this->resolveCarAttachmentCycle($att, $carCyclesByCode);
+                if ($attCycle === $cycle) {
+                    $active->push($att);
+                } else {
+                    $archiveToCycle($att, $attCycle ?? 1);
+                }
+
+                continue;
+            }
+
+            $active->push($att);
         }
+
+        krsort($previousByCycle, SORT_NUMERIC);
 
         return [
             'cycle' => $cycle,
             'active' => $active,
             'previous' => $previous,
+            'previousByCycle' => $previousByCycle,
         ];
+    }
+
+    /**
+     * @param  array<int, int>  $formCycleBySignedId
+     * @param  array<string, int>  $formCycleByFolio
+     */
+    private function resolveDimensionalAttachmentCycle(
+        Attachment $att,
+        array $formCycleBySignedId,
+        array $formCycleByFolio,
+    ): ?int {
+        $id = (int) $att->id;
+        if (isset($formCycleBySignedId[$id])) {
+            return $formCycleBySignedId[$id];
+        }
+
+        $notes = (string) ($att->notas ?? '');
+        foreach ($formCycleByFolio as $folio => $formCycle) {
+            if (str_contains($notes, "({$folio})")) {
+                return $formCycle;
+            }
+        }
+
+        return $this->extractCycleFromAttachment($att);
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function carCyclesByCode(Order $order): array
+    {
+        $cars = $order->relationLoaded('carRequests')
+            ? $order->carRequests
+            : $order->carRequests()->get(['id', 'codigo', 'numero_ciclo']);
+
+        $map = [];
+        foreach ($cars as $car) {
+            $code = trim((string) $car->codigo);
+            if ($code !== '') {
+                $map[$code] = max(1, (int) $car->numero_ciclo);
+            }
+        }
+
+        return $map;
+    }
+
+    private function extractCycleFromAttachment(Attachment $att): ?int
+    {
+        $notes = (string) ($att->notas ?? '');
+        if (preg_match('/Ciclo\s*#\s*(\d+)/i', $notes, $m) === 1) {
+            return (int) $m[1];
+        }
+
+        $name = (string) ($att->nombre_original ?? '');
+        if (preg_match('/_C(\d+)(?:[_.])/i', $name, $m) === 1) {
+            return (int) $m[1];
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, int>  $carCyclesByCode
+     */
+    private function resolveCarAttachmentCycle(Attachment $att, array $carCyclesByCode): ?int
+    {
+        $haystack = implode(' ', [
+            (string) ($att->notas ?? ''),
+            (string) ($att->nombre_original ?? ''),
+            (string) ($att->ruta_storage ?? ''),
+        ]);
+
+        foreach ($carCyclesByCode as $code => $carCycle) {
+            if (str_contains($haystack, $code)) {
+                return $carCycle;
+            }
+        }
+
+        return $this->extractCycleFromAttachment($att);
     }
 
     /**
@@ -434,7 +595,7 @@ class ValidationFormService
 
         $activeCycle = $this->activeCycleNumber($orderId);
 
-        return $query->get()->contains(fn (ValidationForm $f): bool => $this->formCycleNumber($f) === $activeCycle);
+        return $query->get()->contains(fn (mixed $f): bool => $f instanceof ValidationForm && $this->formCycleNumber($f) === $activeCycle);
     }
 
     public function latestFor(int $orderId, string $type, ?int $workOrderId = null): ?ValidationForm
@@ -614,12 +775,13 @@ class ValidationFormService
             ->where('entidad_tipo', Order::class)
             ->where('entidad_id', $form->pedido_id)
             ->where('categoria', $category)
-            ->where('nombre_original', $filename)
+            ->where('notas', 'like', "%({$form->folio})%")
             ->first();
 
         if ($existing) {
             Storage::disk(AttachmentService::DISK)->put($existing->ruta_storage, $pdfBytes);
             $existing->update([
+                'nombre_original' => $filename,
                 'subido_por' => $user->id,
                 'tamano_bytes' => strlen($pdfBytes),
             ]);
