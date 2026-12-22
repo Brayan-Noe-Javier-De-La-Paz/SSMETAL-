@@ -5,23 +5,115 @@
     use App\Support\Ui\Presets;
 @endphp
 
-<div class="rounded-xl border border-white/10 bg-white/3 p-4 space-y-3">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="space-y-0.5 min-w-0">
-            <div class="text-label text-slate-100">Dictamen y liberación de modelo · Control de Calidad</div>
-            <p class="text-xs text-slate-300">
-                Aprueba y libera el modelo una vez cargado el formato F-CCL-RDM firmado, o rechaza generando un reporte CAR / SCAR.
+@php
+    $staticBorder = match (true) {
+        $released => 'border-ok/45 border-l-ok',
+        $openCar !== null => 'border-bad/45 border-l-bad',
+        default => 'border-ember-500/45 border-l-ember-500',
+    };
+    $orderProduct = $order->product?->nombre ?: 'Modelo sin descripción';
+    $orderClient = $order->purchaseOrder?->client?->nombre ?: '';
+    $orderPo = $order->purchaseOrder?->numero_interno ?: '';
+@endphp
+
+<div
+    class="rounded-2xl border border-l-4 bg-ink-900/90 p-5 sm:p-6 space-y-5 shadow-xl shadow-black/35 transition-colors duration-200 {{ ! $canShowQualityForm ? $staticBorder : '' }}"
+    @if ($canShowQualityForm)
+        x-data="{
+            mode: $wire.entangle('mode'),
+            notes: $wire.entangle('notes'),
+            action: $wire.entangle('carAction'),
+            targetDate: $wire.entangle('carTargetDate'),
+            followUpText: $wire.entangle('carFollowUpText'),
+            carType: $wire.entangle('carType'),
+            carOrigin: $wire.entangle('carOrigin'),
+            carSeverity: $wire.entangle('carSeverity'),
+            carDetectedAt: $wire.entangle('carDetectedAt'),
+            carDisposition: $wire.entangle('carDisposition'),
+            carSupplier: $wire.entangle('carSupplier'),
+            rejectionReady() {
+                return (this.carType === 'CAR' || this.carType === 'SCAR')
+                    && (this.carType !== 'CAR' || (this.carOrigin || '').trim() !== '')
+                    && (this.carType !== 'SCAR' || (this.carSupplier || '').trim() !== '')
+                    && (this.carSeverity || '').trim() !== ''
+                    && (this.carDetectedAt || '').trim() !== ''
+                    && (this.carDisposition || '').trim() !== ''
+                    && (this.targetDate || '').trim() !== ''
+                    && (this.notes || '').trim().length >= 5
+                    && (this.followUpText || '').trim().length >= 5
+                    && (this.action || '').trim().length >= 5;
+            }
+        }"
+        :class="mode === 'approve'
+            ? 'border-ok/45 border-l-ok bg-linear-to-br from-ok/8 via-ink-900/95 to-ink-900/95'
+            : (mode === 'reject'
+                ? 'border-bad/50 border-l-bad bg-linear-to-br from-bad/10 via-ink-900/95 to-ink-900/95'
+                : 'border-ember-500/45 border-l-ember-500')"
+    @endif
+>
+    <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-white/10">
+        <div class="space-y-2 min-w-0">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <h3 class="text-lg sm:text-xl font-bold tracking-tight text-slate-50">
+                    Liberación de modelo
+                </h3>
+                @if ($canShowQualityForm)
+                    <span
+                        x-show="mode === ''"
+                        class="inline-flex items-center gap-1.5 rounded-full border border-ember-500/40 bg-ember-500/12 px-3 py-0.5 text-xs font-semibold text-ember-300"
+                    >
+                        <x-ui.icon name="action.view" size="sm" />
+                        Selecciona un dictamen
+                    </span>
+                    <span
+                        x-show="mode === 'approve'"
+                        x-cloak
+                        class="inline-flex items-center gap-1.5 rounded-full border border-ok/45 bg-ok/15 px-3 py-0.5 text-xs font-semibold text-ok"
+                    >
+                        <x-ui.icon name="state.approved" size="sm" />
+                        Aprobando modelo
+                    </span>
+                    <span
+                        x-show="mode === 'reject'"
+                        x-cloak
+                        class="inline-flex items-center gap-1.5 rounded-full border border-bad/50 bg-bad/15 px-3 py-0.5 text-xs font-semibold text-bad"
+                    >
+                        <x-ui.icon name="state.car" size="sm" />
+                        Rechazando modelo
+                    </span>
+                @endif
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-200">
+                <span class="font-mono font-semibold text-ember-300 whitespace-nowrap">{{ $order->codigo }}</span>
+                @if ($orderPo !== '')
+                    <span class="text-slate-500">·</span>
+                    <span class="font-mono text-xs text-slate-300 whitespace-nowrap">{{ $orderPo }}</span>
+                @endif
+                <span class="text-slate-500">·</span>
+                <span class="font-semibold text-slate-100">{{ $orderProduct }}</span>
+                @if ($orderClient !== '')
+                    <span class="text-slate-500">·</span>
+                    <span class="text-slate-300">{{ $orderClient }}</span>
+                @endif
+            </div>
+
+            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Aprueba y libera este modelo una vez cargado el formato F-CCL-RDM firmado, o recházalo levantando un reporte CAR o SCAR.
             </p>
         </div>
-        @if ($released)
-            <x-ui.badge variant="ok">Modelo liberado</x-ui.badge>
-        @elseif ($openCar !== null)
-            <x-ui.badge variant="bad">Incidencia abierta</x-ui.badge>
-        @elseif ($waitingSignedForm)
-            <x-ui.badge variant="warn">Falta formato firmado</x-ui.badge>
-        @elseif ($isReadyForQuality)
-            <x-ui.badge variant="ember">Listo para dictaminar</x-ui.badge>
-        @endif
+
+        <div class="shrink-0">
+            @if ($released)
+                <x-ui.badge variant="ok">Modelo liberado</x-ui.badge>
+            @elseif ($openCar !== null)
+                <x-ui.badge variant="bad">Incidencia abierta</x-ui.badge>
+            @elseif ($waitingSignedForm)
+                <x-ui.badge variant="warn">Falta formato firmado</x-ui.badge>
+            @elseif ($isReadyForQuality)
+                <x-ui.badge variant="ember">Listo para dictaminar</x-ui.badge>
+            @endif
+        </div>
     </div>
 
     @if ($errors->any())
@@ -35,7 +127,7 @@
     @endif
 
     @if ($order->hasEngineeringModelRelease() || $waitingEngValidation)
-        <div class="rounded-xl border {{ ! $order->hasEngineeringModelRelease() ? 'border-warn/40 bg-warn/10 text-warn' : 'border-ok/35 bg-ok/10 text-slate-100' }} px-3 py-2.5 text-xs space-y-1.5">
+        <div class="rounded-xl border {{ ! $order->hasEngineeringModelRelease() ? 'border-warn/40 bg-warn/10 text-warn' : 'border-ok/35 bg-ok/10 text-slate-100' }} px-4 py-3 text-sm space-y-1.5">
             @if ($order->requiresDoubleModelRelease() && ! $hasModelDrawing)
                 <div><strong>Falta Dibujo de modelo:</strong> Calidad requiere el plano de modelo con contracción y sobrematerial para inspeccionar.</div>
             @endif
@@ -59,38 +151,69 @@
     @endif
 
     @if ($canShowQualityForm)
-        <div
-            class="space-y-3 pt-2 border-t border-white/10"
-            x-data="{
-                mode: 'approve',
-                notes: $wire.entangle('notes'),
-                action: $wire.entangle('carAction')
-            }"
-        >
+        <div class="space-y-4">
             {{-- Selector exclusivo: Aprobar vs Rechazar --}}
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                     type="button"
                     x-on:click="mode = 'approve'"
-                    class="min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5"
-                    :class="mode === 'approve' ? 'border-ok/60 bg-ok/15 text-ok' : 'border-white/10 bg-white/3 text-slate-300 hover:bg-white/6'"
+                    class="min-h-13 rounded-xl border-2 px-4 py-3 text-sm sm:text-base font-bold transition-colors duration-150 cursor-pointer flex items-center justify-center gap-2"
+                    :class="mode === 'approve' ? 'border-ok/70 bg-ok/18 text-ok' : 'border-white/12 bg-white/4 text-slate-200 hover:bg-white/8'"
                 >
-                    <x-ui.icon name="state.approved" size="sm" />
-                    <span>Aprobar y liberar</span>
+                    <x-ui.icon name="state.approved" size="md" />
+                    <span>Aprobar y liberar modelo</span>
                 </button>
                 <button
                     type="button"
                     x-on:click="mode = 'reject'"
-                    class="min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5"
-                    :class="mode === 'reject' ? 'border-bad/60 bg-bad/15 text-bad' : 'border-white/10 bg-white/3 text-slate-300 hover:bg-white/6'"
+                    class="min-h-13 rounded-xl border-2 px-4 py-3 text-sm sm:text-base font-bold transition-colors duration-150 cursor-pointer flex items-center justify-center gap-2"
+                    :class="mode === 'reject' ? 'border-bad/70 bg-bad/18 text-bad' : 'border-white/12 bg-white/4 text-slate-200 hover:bg-white/8'"
                 >
-                    <x-ui.icon name="state.car" size="sm" />
-                    <span>Rechazar (CAR / SCAR)</span>
+                    <x-ui.icon name="state.car" size="md" />
+                    <span>Rechazar y levantar CAR o SCAR</span>
                 </button>
             </div>
 
+            {{-- Guía inicial antes de elegir dictamen --}}
+            <div x-show="mode === ''" class="space-y-3">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div class="rounded-xl border border-ok/25 bg-ok/6 p-4 space-y-2">
+                        <div class="flex items-center gap-2 text-sm font-bold text-ok">
+                            <x-ui.icon name="state.approved" size="sm" />
+                            <span>¿Qué hace «Aprobar y liberar modelo»?</span>
+                        </div>
+                        <p class="text-xs text-slate-300 leading-relaxed">
+                            Úsala cuando el modelo cumple con las cotas, tolerancias y acabado del plano en el formato <strong class="text-slate-100">F-CCL-RDM</strong>.
+                        </p>
+                        <ol class="list-decimal list-inside space-y-1 text-xs text-slate-300">
+                            <li>Genera y descarga el <strong class="text-slate-100">Acta de liberación en PDF</strong>.</li>
+                            <li>Recaba las firmas requeridas y sube el acta firmada.</li>
+                            <li>Libera definitivamente el modelo y envía el pedido a <strong class="text-slate-100">Ingeniería (Hoja de proceso)</strong>.</li>
+                        </ol>
+                    </div>
+
+                    <div class="rounded-xl border border-bad/25 bg-bad/6 p-4 space-y-2">
+                        <div class="flex items-center gap-2 text-sm font-bold text-bad">
+                            <x-ui.icon name="state.car" size="sm" />
+                            <span>¿Qué hace «Rechazar y levantar CAR o SCAR»?</span>
+                        </div>
+                        <p class="text-xs text-slate-300 leading-relaxed">
+                            Úsala cuando existan desviaciones dimensionales, daños o no conformidades que impidan liberar el modelo.
+                        </p>
+                        <ol class="list-decimal list-inside space-y-1 text-xs text-slate-300">
+                            <li>Llena el dictamen técnico (<strong class="text-slate-100">CAR</strong> interno o <strong class="text-slate-100">SCAR</strong> para proveedor externo).</li>
+                            <li>Genera el <strong class="text-slate-100">PDF de apertura</strong>, recaba firmas y súbelo escaneado.</li>
+                            <li>Retiene el modelo y turna la incidencia a <strong class="text-slate-100">Incidencias CAR y SCAR</strong>; al corregirse iniciará el siguiente ciclo.</li>
+                        </ol>
+                    </div>
+                </div>
+                <p class="text-xs text-slate-400 text-center">
+                    Selecciona una opción arriba para comenzar. Una vez que generes el PDF de liberación o de apertura CAR/SCAR, esa opción quedará fijada automáticamente para este ciclo.
+                </p>
+            </div>
+
             {{-- Formulario 1: Aprobar y liberar (respaldado por F-CCL-RDM firmado + Acta de liberación firmada) --}}
-            <div x-show="mode === 'approve'" class="rounded-xl border border-ok/30 bg-ink-950/55 p-4 space-y-3.5">
+            <div x-show="mode === 'approve'" x-cloak class="rounded-xl border border-ok/30 bg-ink-950/55 p-4 space-y-3.5">
                 <x-ui.field
                     name="notes"
                     label="Observaciones de liberación de Calidad (opcional)"
@@ -99,28 +222,17 @@
                 />
 
                 {{-- Paso 1: Generar y descargar Acta de liberación --}}
-                <div class="rounded-xl border {{ $releaseGeneratedAtt ? 'border-ok/35 bg-ok/8' : 'border-ember-500/35 bg-ember-500/8' }} p-3 space-y-2">
+                <div class="rounded-xl border {{ $releaseGeneratedAtt ? 'border-ok/35 bg-ok/8' : 'border-ember-500/35 bg-ember-500/8' }} p-4 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2 flex-wrap">
-                            <span class="text-label text-slate-100">1. Acta de liberación (PDF)</span>
+                            <span class="text-sm sm:text-base font-bold text-slate-100">1. Acta de liberación en PDF</span>
                             <x-ui.badge :variant="$releaseGeneratedAtt ? 'ok' : 'neutral'">
                                 {{ $releaseGeneratedAtt ? 'PDF generado' : 'Pendiente' }}
                             </x-ui.badge>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <x-ui.btn size="sm" variant="secondary" icon="action.save" wire:click="generateReleasePdf" wire:target="generateReleasePdf" wire:loading.attr="disabled">
-                                {{ $releaseGeneratedAtt ? 'Regenerar PDF de liberación' : 'Generar PDF de liberación' }}
-                            </x-ui.btn>
-                            <a
-                                href="{{ route('exports.pdf.model-release', $order) }}"
-                                target="_blank"
-                                rel="noopener"
-                                class="{{ Presets::cls('btn.base') }} {{ Presets::get('btn.secondary') }} min-h-10 px-3 text-xs"
-                            >
-                                <x-ui.icon name="action.download" size="sm" />
-                                <span>Descargar PDF</span>
-                            </a>
-                        </div>
+                        <x-ui.btn size="sm" :variant="$releaseGeneratedAtt ? 'secondary' : 'primary'" icon="action.save" wire:click="generateReleasePdf" wire:target="generateReleasePdf" wire:loading.attr="disabled">
+                            {{ $releaseGeneratedAtt ? 'Regenerar PDF de liberación' : 'Generar PDF de liberación' }}
+                        </x-ui.btn>
                     </div>
                     @if ($releaseGeneratedAtt)
                         <x-ui.attachment-row :attachment="$releaseGeneratedAtt" />
@@ -128,9 +240,9 @@
                 </div>
 
                 {{-- Paso 2: Subir Acta de liberación firmada (se habilita al generar el PDF del paso 1) --}}
-                <div class="rounded-xl border {{ $releaseSignedAtt ? 'border-ok/35 bg-ok/8' : 'border-ember-500/35 bg-ember-500/8' }} p-3 space-y-2">
+                <div class="rounded-xl border {{ $releaseSignedAtt ? 'border-ok/35 bg-ok/8' : 'border-ember-500/35 bg-ember-500/8' }} p-4 space-y-2.5">
                     <div class="flex items-center gap-2 flex-wrap">
-                        <span class="text-label {{ $releaseSignedAtt ? 'text-ok' : 'text-ember-300' }}">2. Acta de liberación firmada (obligatorio)</span>
+                        <span class="text-sm sm:text-base font-bold {{ $releaseSignedAtt ? 'text-ok' : 'text-ember-300' }}">2. Acta de liberación firmada · Obligatorio</span>
                         <x-ui.badge :variant="$releaseSignedAtt ? 'ok' : ($releaseGeneratedAtt ? 'warn' : 'neutral')">
                             {{ $releaseSignedAtt ? 'Firmada y cargada' : ($releaseGeneratedAtt ? 'Falta firmada' : 'Bloqueado · Genera el PDF primero') }}
                         </x-ui.badge>
@@ -138,11 +250,13 @@
                     @if ($releaseSignedAtt)
                         <x-ui.attachment-row
                             :attachment="$releaseSignedAtt"
+                            :can-replace="true"
+                            replace-action="$set('replacingReleaseSigned', true)"
                             :can-delete="true"
                             :delete-action="'deleteSignedRelease(' . $releaseSignedAtt->id . ')'"
                         />
                     @endif
-                    @if ($releaseGeneratedAtt)
+                    @if ($releaseGeneratedAtt && (! $releaseSignedAtt || $replacingReleaseSigned))
                         <x-ui.dropzone
                             name="releaseSignedFile"
                             id="dz-rel-signed-{{ $order->id }}"
@@ -164,11 +278,18 @@
                                 placeholder="Nota del acta firmada (opcional)…"
                                 class="{{ Presets::cls('field.control') }} text-xs flex-1 min-w-44"
                             />
-                            <x-ui.btn size="sm" variant="primary" icon="action.upload_file" wire:click="uploadSignedRelease" wire:target="uploadSignedRelease" wire:loading.attr="disabled" :disabled="! $releaseSignedFile">
-                                Subir acta firmada
-                            </x-ui.btn>
+                            <div class="flex items-center gap-2">
+                                @if ($replacingReleaseSigned)
+                                    <x-ui.btn size="sm" variant="ghost" wire:click="$set('replacingReleaseSigned', false)">
+                                        Cancelar
+                                    </x-ui.btn>
+                                @endif
+                                <x-ui.btn size="sm" variant="primary" icon="action.upload_file" wire:click="uploadSignedRelease" wire:target="uploadSignedRelease" wire:loading.attr="disabled" :disabled="! $releaseSignedFile">
+                                    {{ $releaseSignedAtt ? 'Reemplazar acta firmada' : 'Subir acta firmada' }}
+                                </x-ui.btn>
+                            </div>
                         </div>
-                    @else
+                    @elseif (! $releaseGeneratedAtt)
                         <div class="rounded-lg border border-white/10 bg-ink-950/50 px-3 py-2 text-xs text-slate-400">
                             Genera primero el PDF de liberación en el paso 1 para descargar, recabar firmas y habilitar la carga del documento firmado.
                         </div>
@@ -250,12 +371,16 @@
                 {{-- Fila 1: Tipo, Origen / Proveedor y Severidad --}}
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <div class="min-w-0 space-y-1">
-                        <label for="mrp-car-type" class="{{ Presets::get('field.label') }}">Tipo de incidencia</label>
-                        <select id="mrp-car-type" wire:model.live="carType" class="{{ Presets::cls('field.control') }} text-xs">
+                        <label for="mrp-car-type" class="{{ Presets::get('field.label') }}">Tipo de incidencia <span class="text-ember-400" aria-hidden="true">*</span></label>
+                        <select id="mrp-car-type" required wire:model.live="carType" class="{{ Presets::cls('field.control') }} text-xs">
+                            <option value="">Selecciona tipo de incidencia…</option>
                             @foreach (Labels::options('car_type') as $typeKey => $typeLabel)
                                 <option wire:key="mrp-type-{{ $typeKey }}" value="{{ $typeKey }}">{{ $typeLabel }}</option>
                             @endforeach
                         </select>
+                        @error('carType')
+                            <p class="text-xs text-bad">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     @if ($carType === 'SCAR')
@@ -264,6 +389,7 @@
                             <input
                                 id="mrp-car-supplier"
                                 type="text"
+                                required
                                 wire:model="carSupplier"
                                 placeholder="Nombre del proveedor externo…"
                                 class="{{ Presets::cls('field.control') }} text-sm"
@@ -274,55 +400,75 @@
                         </div>
                     @else
                         <div class="min-w-0 space-y-1">
-                            <label for="mrp-car-origin" class="{{ Presets::get('field.label') }}">Origen de la no conformidad</label>
-                            <select id="mrp-car-origin" wire:model="carOrigin" class="{{ Presets::cls('field.control') }} text-xs">
+                            <label for="mrp-car-origin" class="{{ Presets::get('field.label') }}">Origen de la no conformidad <span class="text-ember-400" aria-hidden="true">*</span></label>
+                            <select id="mrp-car-origin" required wire:model="carOrigin" class="{{ Presets::cls('field.control') }} text-xs">
+                                <option value="">Selecciona origen…</option>
                                 @foreach (CarService::CAR_ORIGIN_CATEGORIES as $originKey)
                                     <option wire:key="mrp-origin-{{ $originKey }}" value="{{ $originKey }}">
                                         {{ Labels::get('car_origin_category', $originKey) }}
                                     </option>
                                 @endforeach
                             </select>
+                            @error('carOrigin')
+                                <p class="text-xs text-bad">{{ $message }}</p>
+                            @enderror
                         </div>
                     @endif
 
                     <div class="min-w-0 space-y-1">
-                        <label for="mrp-car-severity" class="{{ Presets::get('field.label') }}">Severidad</label>
-                        <select id="mrp-car-severity" wire:model="carSeverity" class="{{ Presets::cls('field.control') }} text-xs">
+                        <label for="mrp-car-severity" class="{{ Presets::get('field.label') }}">Severidad <span class="text-ember-400" aria-hidden="true">*</span></label>
+                        <select id="mrp-car-severity" required wire:model="carSeverity" class="{{ Presets::cls('field.control') }} text-xs">
+                            <option value="">Selecciona severidad…</option>
                             @foreach ($severityOptions as $sevKey => $sevLabel)
                                 <option wire:key="mrp-sev-{{ $sevKey }}" value="{{ $sevKey }}">{{ $sevLabel }}</option>
                             @endforeach
                         </select>
+                        @error('carSeverity')
+                            <p class="text-xs text-bad">{{ $message }}</p>
+                        @enderror
                     </div>
                 </div>
 
                 {{-- Fila 2: Detectado en, Disposición del modelo y Fecha compromiso --}}
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <div class="min-w-0 space-y-1">
-                        <label for="mrp-car-detected" class="{{ Presets::get('field.label') }}">Detectado en</label>
-                        <select id="mrp-car-detected" wire:model="carDetectedAt" class="{{ Presets::cls('field.control') }} text-xs">
+                        <label for="mrp-car-detected" class="{{ Presets::get('field.label') }}">Detectado en <span class="text-ember-400" aria-hidden="true">*</span></label>
+                        <select id="mrp-car-detected" required wire:model="carDetectedAt" class="{{ Presets::cls('field.control') }} text-xs">
+                            <option value="">Selecciona etapa o punto…</option>
                             @foreach ($detectedAtOptions as $detKey => $detLabel)
                                 <option wire:key="mrp-det-{{ $loop->index }}" value="{{ $detKey }}">{{ $detLabel }}</option>
                             @endforeach
                         </select>
+                        @error('carDetectedAt')
+                            <p class="text-xs text-bad">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div class="min-w-0 space-y-1">
-                        <label for="mrp-car-disposition" class="{{ Presets::get('field.label') }}">Disposición del modelo</label>
-                        <select id="mrp-car-disposition" wire:model="carDisposition" class="{{ Presets::cls('field.control') }} text-xs">
+                        <label for="mrp-car-disposition" class="{{ Presets::get('field.label') }}">Disposición del modelo <span class="text-ember-400" aria-hidden="true">*</span></label>
+                        <select id="mrp-car-disposition" required wire:model="carDisposition" class="{{ Presets::cls('field.control') }} text-xs">
+                            <option value="">Selecciona disposición…</option>
                             @foreach ($dispositionOptions as $dispKey => $dispLabel)
                                 <option wire:key="mrp-disp-{{ $loop->index }}" value="{{ $dispKey }}">{{ $dispLabel }}</option>
                             @endforeach
                         </select>
+                        @error('carDisposition')
+                            <p class="text-xs text-bad">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div class="min-w-0 space-y-1">
-                        <label for="mrp-car-target-date" class="{{ Presets::get('field.label') }}">Fecha compromiso de corrección (opcional)</label>
+                        <label for="mrp-car-target-date" class="{{ Presets::get('field.label') }}">Fecha compromiso de corrección <span class="text-ember-400" aria-hidden="true">*</span></label>
                         <input
                             id="mrp-car-target-date"
                             type="date"
+                            required
                             wire:model="carTargetDate"
                             class="{{ Presets::cls('field.control') }} text-sm"
                         />
+                        @error('carTargetDate')
+                            <p class="text-xs text-bad">{{ $message }}</p>
+                        @enderror
                     </div>
                 </div>
 
@@ -353,9 +499,9 @@
                             <label
                                 for="mrp-car-followup"
                                 class="{{ Presets::get('field.label') }}"
-                                x-text="followUpType === 'causa_raiz' ? 'Causa raíz preliminar (opcional)' : 'Contención inmediata (opcional)'"
                             >
-                                Contención inmediata (opcional)
+                                <span x-text="followUpType === 'causa_raiz' ? 'Causa raíz preliminar' : 'Contención inmediata'">Contención inmediata</span>
+                                <span class="text-ember-400" aria-hidden="true">*</span>
                             </label>
                             <div class="inline-flex rounded-xl border border-white/10 bg-ink-950/70 p-0.5 gap-0.5" role="group" aria-label="Elegir entre contención inmediata o causa raíz preliminar">
                                 @foreach ($followUpTypes as $fKey => $fLabel)
@@ -375,12 +521,16 @@
                         <input
                             id="mrp-car-followup"
                             type="text"
+                            required
                             wire:model="carFollowUpText"
                             :placeholder="followUpType === 'causa_raiz'
                                 ? 'Ej. Desgaste en caja de corazones o lectura incorrecta de plano rev. vigente…'
                                 : 'Ej. Identificar modelo como no conforme y retener en área de cuarentena…'"
                             class="{{ Presets::cls('field.control') }} text-sm"
                         />
+                        @error('carFollowUpText')
+                            <p class="text-xs text-bad">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div class="space-y-1">
@@ -402,24 +552,24 @@
                 </div>
 
                 {{-- Paso 1: Generar PDF de apertura del CAR/SCAR --}}
-                <div class="rounded-xl border {{ $rejectionGeneratedAtt ? 'border-ok/35 bg-ok/8' : 'border-ember-500/35 bg-ember-500/8' }} p-3 space-y-2">
+                <div class="rounded-xl border {{ $rejectionGeneratedAtt ? 'border-ok/35 bg-ok/8' : 'border-ember-500/35 bg-ember-500/8' }} p-4 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2 flex-wrap">
-                            <span class="text-label text-slate-100">1. Formato oficial de apertura {{ $carType }} (PDF)</span>
+                            <span class="text-sm sm:text-base font-bold text-slate-100">1. Formato oficial de apertura {{ $carType }} en PDF</span>
                             <x-ui.badge :variant="$rejectionGeneratedAtt ? 'ok' : 'neutral'">
                                 {{ $rejectionGeneratedAtt ? 'PDF generado' : 'Pendiente' }}
                             </x-ui.badge>
                         </div>
                         <x-ui.btn
                             size="sm"
-                            variant="secondary"
+                            :variant="$rejectionGeneratedAtt ? 'secondary' : 'primary'"
                             icon="action.save"
                             wire:click="generateRejectionPdf"
                             wire:target="generateRejectionPdf"
                             wire:loading.attr="disabled"
-                            x-bind:disabled="(notes || '').trim().length < 5 || (action || '').trim().length < 5"
+                            x-bind:disabled="!rejectionReady()"
                         >
-                            {{ $rejectionGeneratedAtt ? "Regenerar PDF {$carType}" : "Generar PDF {$carType}" }}
+                            {{ $rejectionGeneratedAtt ? 'Regenerar PDF ' . ($carType ?: 'CAR/SCAR') : 'Generar PDF ' . ($carType ?: 'CAR/SCAR') }}
                         </x-ui.btn>
                     </div>
                     @if ($rejectionGeneratedAtt)
@@ -430,9 +580,9 @@
                 </div>
 
                 {{-- Paso 2: Subir formato de apertura CAR/SCAR firmado (se habilita al generar el PDF del paso 1) --}}
-                <div class="rounded-xl border {{ $rejectionSignedAtt ? 'border-ok/35 bg-ok/8' : 'border-ember-500/35 bg-ember-500/8' }} p-3 space-y-2">
+                <div class="rounded-xl border {{ $rejectionSignedAtt ? 'border-ok/35 bg-ok/8' : 'border-ember-500/35 bg-ember-500/8' }} p-4 space-y-2.5">
                     <div class="flex items-center gap-2 flex-wrap">
-                        <span class="text-label {{ $rejectionSignedAtt ? 'text-ok' : 'text-ember-300' }}">2. Formato de apertura {{ $carType }} firmado (obligatorio)</span>
+                        <span class="text-sm sm:text-base font-bold {{ $rejectionSignedAtt ? 'text-ok' : 'text-ember-300' }}">2. Formato de apertura {{ $carType }} firmado · Obligatorio</span>
                         <x-ui.badge :variant="$rejectionSignedAtt ? 'ok' : ($rejectionGeneratedAtt ? 'warn' : 'neutral')">
                             {{ $rejectionSignedAtt ? 'Firmado y cargado' : ($rejectionGeneratedAtt ? 'Falta firmado' : 'Bloqueado · Genera el PDF primero') }}
                         </x-ui.badge>
@@ -440,11 +590,13 @@
                     @if ($rejectionSignedAtt)
                         <x-ui.attachment-row
                             :attachment="$rejectionSignedAtt"
+                            :can-replace="true"
+                            replace-action="$set('replacingRejectionSigned', true)"
                             :can-delete="true"
                             :delete-action="'deleteSignedRejection(' . $rejectionSignedAtt->id . ')'"
                         />
                     @endif
-                    @if ($rejectionGeneratedAtt)
+                    @if ($rejectionGeneratedAtt && (! $rejectionSignedAtt || $replacingRejectionSigned))
                         <x-ui.dropzone
                             name="rejectionSignedFile"
                             id="dz-rej-signed-{{ $order->id }}"
@@ -466,11 +618,18 @@
                                 placeholder="Nota del formato firmado (opcional)…"
                                 class="{{ Presets::cls('field.control') }} text-xs flex-1 min-w-44"
                             />
-                            <x-ui.btn size="sm" variant="primary" icon="action.upload_file" wire:click="uploadSignedRejection" wire:target="uploadSignedRejection" wire:loading.attr="disabled" :disabled="! $rejectionSignedFile">
-                                Subir apertura firmada
-                            </x-ui.btn>
+                            <div class="flex items-center gap-2">
+                                @if ($replacingRejectionSigned)
+                                    <x-ui.btn size="sm" variant="ghost" wire:click="$set('replacingRejectionSigned', false)">
+                                        Cancelar
+                                    </x-ui.btn>
+                                @endif
+                                <x-ui.btn size="sm" variant="primary" icon="action.upload_file" wire:click="uploadSignedRejection" wire:target="uploadSignedRejection" wire:loading.attr="disabled" :disabled="! $rejectionSignedFile">
+                                    {{ $rejectionSignedAtt ? 'Reemplazar apertura firmada' : 'Subir apertura firmada' }}
+                                </x-ui.btn>
+                            </div>
                         </div>
-                    @else
+                    @elseif (! $rejectionGeneratedAtt)
                         <div class="rounded-lg border border-white/10 bg-ink-950/50 px-3 py-2 text-xs text-slate-400">
                             Genera primero el PDF de apertura {{ $carType }} en el paso 1 para descargar, recabar firmas y habilitar la carga del documento firmado.
                         </div>
@@ -488,13 +647,13 @@
                         </span>
                     @endif
                     <x-ui.btn
-                        variant="danger"
+                        variant="danger-solid"
                         icon="state.car"
                         wire:click="releaseModel(false)"
                         wire:target="releaseModel(false)"
                         wire:loading.attr="disabled"
                         :disabled="! $canRejectQuality"
-                        x-bind:disabled="{{ $canRejectQuality ? 'false' : 'true' }} || (notes || '').trim().length < 5 || (action || '').trim().length < 5"
+                        x-bind:disabled="{{ $canRejectQuality ? 'false' : 'true' }} || !rejectionReady()"
                     >
                         Rechazar y generar {{ $carType }}
                     </x-ui.btn>

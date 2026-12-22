@@ -76,6 +76,8 @@ class CarResolutionBoard extends Component
 
     public string $signedCarNotes = '';
 
+    public bool $replacingSignedCar = false;
+
     public ?int $replacingEvidenceId = null;
 
     /** @var UploadedFile|null */
@@ -260,9 +262,15 @@ class CarResolutionBoard extends Component
     {
         $user = $this->currentUser();
         abort_unless($user && $user->canFabricateModel(), 403);
-        $this->resetErrorBag(['executionOrigin', 'carSolution', 'externalSupplier']);
+        $this->resetErrorBag(['executionOrigin', 'carSolution', 'externalSupplier', 'correctionDate']);
 
         if ($this->selectedCarId === null) {
+            return;
+        }
+
+        if (trim($this->correctionDate) === '' || strtotime($this->correctionDate) === false) {
+            $this->addError('correctionDate', 'Indica la fecha de corrección (obligatoria para auditoría).');
+
             return;
         }
 
@@ -313,7 +321,8 @@ class CarResolutionBoard extends Component
 
         $carPdf->syncGeneratedAttachment($car->refresh(), $user, (string) $user->nombre);
         $this->dispatch('car-draft-saved');
-        $this->dispatch('toast', type: 'success', message: "PDF oficial {$car->tipo} {$car->codigo} actualizado con la corrección. Descárgalo, recaba firmas y súbelo escaneado.");
+        $this->dispatch('ssmf-download-pdf', url: route('exports.pdf.car', $car));
+        $this->dispatch('toast', type: 'success', message: "PDF oficial {$car->tipo} {$car->codigo} guardado. Descargando archivo para recabar firmas…");
     }
 
     public function uploadSignedCar(CarPdfService $carPdf): void
@@ -344,7 +353,7 @@ class CarResolutionBoard extends Component
             trim($this->signedCarNotes) !== '' ? trim($this->signedCarNotes) : null,
         );
 
-        $this->reset(['signedCarFile', 'signedCarNotes']);
+        $this->reset(['signedCarFile', 'signedCarNotes', 'replacingSignedCar']);
         $this->dispatch('toast', type: 'success', message: "Formato {$car->tipo} {$car->codigo} firmado cargado correctamente.");
     }
 
@@ -366,6 +375,7 @@ class CarResolutionBoard extends Component
             ->firstOrFail();
 
         $attachments->delete($attachment, $user);
+        $this->replacingSignedCar = false;
         $this->dispatch('toast', type: 'info', message: "Formato {$car->tipo} firmado eliminado.");
     }
 

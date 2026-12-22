@@ -571,46 +571,57 @@
                                             @if ($signedCarAttachment)
                                                 <x-ui.attachment-row
                                                     :attachment="$signedCarAttachment"
+                                                    :can-replace="$canFabricateModel"
+                                                    replace-action="$set('replacingSignedCar', true)"
                                                     :can-delete="$canFabricateModel"
                                                     :delete-action="'deleteSignedCar(' . $signedCarAttachment->id . ')'"
                                                 />
                                             @endif
 
-                                            <div class="pt-2.5 border-t border-white/10 space-y-2.5">
-                                                <x-ui.dropzone
-                                                    name="signedCarFile"
-                                                    id="dz-car-signed-{{ $selectedCar->id }}"
-                                                    label="{{ $hasSignedCar ? 'Reemplazar formato ' . $selectedCar->tipo . ' firmado (.pdf, .jpg, .png)' : 'Subir formato ' . $selectedCar->tipo . ' firmado (.pdf, .jpg, .png)' }}"
-                                                    wire-model="signedCarFile"
-                                                    :file="$signedCarFile"
-                                                    accept=".pdf,.jpg,.jpeg,.png,.webp"
-                                                    :compact="true"
-                                                    :required="! $hasSignedCar"
-                                                    clear-action="$set('signedCarFile', null)"
-                                                />
-                                                @error('signedCarFile')
-                                                    <p class="{{ Presets::get('field.error') }}" role="alert">{{ $message }}</p>
-                                                @enderror
-                                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                                    <input
-                                                        type="text"
-                                                        wire:model.blur="signedCarNotes"
-                                                        placeholder="Nota del formato firmado (opcional)…"
-                                                        class="{{ Presets::cls('field.control') }} text-xs flex-1 min-w-44"
+                                            @if (! $signedCarAttachment || $replacingSignedCar)
+                                                <div class="pt-2.5 border-t border-white/10 space-y-2.5">
+                                                    <x-ui.dropzone
+                                                        name="signedCarFile"
+                                                        id="dz-car-signed-{{ $selectedCar->id }}"
+                                                        label="{{ $hasSignedCar ? 'Reemplazar formato ' . $selectedCar->tipo . ' firmado (.pdf, .jpg, .png)' : 'Subir formato ' . $selectedCar->tipo . ' firmado (.pdf, .jpg, .png)' }}"
+                                                        wire-model="signedCarFile"
+                                                        :file="$signedCarFile"
+                                                        accept=".pdf,.jpg,.jpeg,.png,.webp"
+                                                        :compact="true"
+                                                        :required="! $hasSignedCar"
+                                                        clear-action="$set('signedCarFile', null)"
                                                     />
-                                                    <x-ui.btn
-                                                        size="sm"
-                                                        variant="primary"
-                                                        icon="action.upload_file"
-                                                        wire:click="uploadSignedCar"
-                                                        wire:target="uploadSignedCar"
-                                                        wire:loading.attr="disabled"
-                                                        :disabled="! $signedCarFile"
-                                                    >
-                                                        Subir {{ $selectedCar->tipo }} firmado
-                                                    </x-ui.btn>
+                                                    @error('signedCarFile')
+                                                        <p class="{{ Presets::get('field.error') }}" role="alert">{{ $message }}</p>
+                                                    @enderror
+                                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                                        <input
+                                                            type="text"
+                                                            wire:model.blur="signedCarNotes"
+                                                            placeholder="Nota del formato firmado (opcional)…"
+                                                            class="{{ Presets::cls('field.control') }} text-xs flex-1 min-w-44"
+                                                        />
+                                                        <div class="flex items-center gap-2">
+                                                            @if ($replacingSignedCar)
+                                                                <x-ui.btn size="sm" variant="ghost" wire:click="$set('replacingSignedCar', false)">
+                                                                    Cancelar
+                                                                </x-ui.btn>
+                                                            @endif
+                                                            <x-ui.btn
+                                                                size="sm"
+                                                                variant="primary"
+                                                                icon="action.upload_file"
+                                                                wire:click="uploadSignedCar"
+                                                                wire:target="uploadSignedCar"
+                                                                wire:loading.attr="disabled"
+                                                                :disabled="! $signedCarFile"
+                                                            >
+                                                                {{ $hasSignedCar ? "Reemplazar {$selectedCar->tipo} firmado" : "Subir {$selectedCar->tipo} firmado" }}
+                                                            </x-ui.btn>
+                                                        </div>
+                                                    </div>
                                                 </div>
-                                            </div>
+                                            @endif
                                         @else
                                             <div class="rounded-lg border border-white/10 bg-ink-950/50 px-3 py-2 text-xs text-slate-400">
                                                 Guarda primero la corrección aplicada para generar el PDF oficial y habilitar la carga del formato firmado.

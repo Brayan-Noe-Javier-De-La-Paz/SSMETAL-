@@ -126,6 +126,13 @@ class ModelReleasePdfService
     public function syncReleaseGenerated(Order $order, User $user, string $notes = ''): Attachment
     {
         $cycle = $this->validationForms->activeCycleNumber($order->id);
+        $this->purgeCycleDrafts(
+            $order,
+            [self::CATEGORY_REJECTION_GENERATED, self::CATEGORY_REJECTION_SIGNED],
+            $cycle,
+            $user,
+        );
+
         $filename = $this->releaseFilename($order, $cycle);
         $binary = $this->renderRelease($order, (string) $user->nombre, $notes)->output();
 
@@ -164,6 +171,13 @@ class ModelReleasePdfService
     {
         $order->loadMissing(['purchaseOrder.client', 'product', 'material']);
         $cycle = $this->validationForms->activeCycleNumber($order->id);
+        $this->purgeCycleDrafts(
+            $order,
+            [self::CATEGORY_RELEASE_GENERATED, self::CATEGORY_RELEASE_SIGNED],
+            $cycle,
+            $user,
+        );
+
         $tipo = strtoupper($draft['tipo'] ?: 'CAR');
         $filename = $this->attachments->pathResolver()->buildOrderDocumentFilename(
             "RECHAZO-{$tipo}",
@@ -287,6 +301,35 @@ class ModelReleasePdfService
             })
             ->latest('id')
             ->first();
+    }
+
+    /**
+     * Elimina borradores (generados y firmados) del dictamen opuesto en el ciclo activo
+     * para garantizar exclusión mutua entre Liberación de modelo y Rechazo CAR/SCAR.
+     *
+     * @param  list<string>  $categories
+     */
+    private function purgeCycleDrafts(Order $order, array $categories, int $cycle, User $user): int
+    {
+        $stale = Attachment::query()
+            ->where('entidad_tipo', Order::class)
+            ->where('entidad_id', $order->id)
+            ->whereIn('categoria', $categories)
+            ->where(function ($q) use ($cycle): void {
+                $q->whereLike('nombre_original', "%_C{$cycle}_%")
+                    ->orWhereLike('nombre_original', "%_C{$cycle}.%");
+            })
+            ->get();
+
+        foreach ($stale as $attachment) {
+            $path = $attachment->ruta_storage;
+            $attachment->delete();
+            if ($path) {
+                AttachmentService::resolveDiskForPath($path)?->delete($path);
+            }
+        }
+
+        return $stale->count();
     }
 
     private function upsertGeneratedPdf(

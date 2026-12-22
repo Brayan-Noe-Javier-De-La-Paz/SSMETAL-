@@ -58,25 +58,31 @@ class ModelReleasePanel extends Component
     #[Locked]
     public int $orderId;
 
+    public string $mode = '';
+
     public string $notes = '';
 
     public string $carAction = '';
 
-    public string $carType = 'CAR';
+    public string $carType = '';
 
-    public string $carOrigin = 'fabricacion_interna';
+    public string $carOrigin = '';
 
     public string $carSupplier = '';
 
-    public string $carSeverity = 'mayor';
+    public string $carSeverity = '';
 
-    public string $carDetectedAt = 'Verificación dimensional de modelo';
+    public string $carDetectedAt = '';
 
-    public string $carDisposition = 'Reparación en taller';
+    public string $carDisposition = '';
 
     public string $carFollowUpType = 'contencion';
 
     public string $carFollowUpText = '';
+
+    public bool $replacingReleaseSigned = false;
+
+    public bool $replacingRejectionSigned = false;
 
     public string $carTargetDate = '';
 
@@ -92,10 +98,66 @@ class ModelReleasePanel extends Component
 
     public string $rejectionSignedNotes = '';
 
-    public function mount(int $orderId): void
+    public function mount(int $orderId, ModelReleasePdfService $releasePdf, ValidationFormService $forms): void
     {
         abort_unless($this->currentUser()?->activo, 403);
         $this->orderId = $orderId;
+        $this->hydrateSavedDraft($releasePdf, $forms);
+    }
+
+    private function hydrateSavedDraft(ModelReleasePdfService $releasePdf, ValidationFormService $forms): void
+    {
+        $cycle = $forms->activeCycleNumber($this->orderId);
+        $hasRejDraft = $releasePdf->latestForCycle($this->orderId, ModelReleasePdfService::CATEGORY_REJECTION_GENERATED, $cycle) !== null
+            || $releasePdf->latestForCycle($this->orderId, ModelReleasePdfService::CATEGORY_REJECTION_SIGNED, $cycle) !== null;
+        $hasRelDraft = $releasePdf->latestForCycle($this->orderId, ModelReleasePdfService::CATEGORY_RELEASE_GENERATED, $cycle) !== null
+            || $releasePdf->latestForCycle($this->orderId, ModelReleasePdfService::CATEGORY_RELEASE_SIGNED, $cycle) !== null;
+
+        $cclForm = $this->latestCclRdmForm();
+        $draft = is_array($cclForm?->datos_json['dictamen_borrador'] ?? null)
+            ? $cclForm->datos_json['dictamen_borrador']
+            : [];
+
+        if ($hasRejDraft) {
+            $this->mode = 'reject';
+            $this->carType = (string) ($draft['carType'] ?? '');
+            $this->carOrigin = (string) ($draft['carOrigin'] ?? '');
+            $this->carSupplier = (string) ($draft['carSupplier'] ?? '');
+            $this->carSeverity = (string) ($draft['carSeverity'] ?? '');
+            $this->carDetectedAt = (string) ($draft['carDetectedAt'] ?? '');
+            $this->carDisposition = (string) ($draft['carDisposition'] ?? '');
+            $this->carTargetDate = (string) ($draft['carTargetDate'] ?? '');
+            $this->notes = (string) ($draft['notes'] ?? '');
+            $this->carFollowUpType = (string) ($draft['carFollowUpType'] ?? 'contencion');
+            $this->carFollowUpText = (string) ($draft['carFollowUpText'] ?? '');
+            $this->carAction = (string) ($draft['carAction'] ?? '');
+
+            return;
+        }
+
+        if ($hasRelDraft) {
+            $this->mode = 'approve';
+            if (isset($draft['notes'])) {
+                $this->notes = (string) $draft['notes'];
+            }
+
+            return;
+        }
+
+        $this->mode = '';
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function persistDraftToCclForm(array $payload): void
+    {
+        $cclForm = $this->latestCclRdmForm();
+        if (! $cclForm) {
+            return;
+        }
+
+        $datos = is_array($cclForm->datos_json) ? $cclForm->datos_json : [];
+        $datos['dictamen_borrador'] = $payload;
+        $cclForm->update(['datos_json' => $datos]);
     }
 
     #[On('validation-form-updated')]
@@ -124,8 +186,15 @@ class ModelReleasePanel extends Component
         abort_unless($user && $user->canInspect(), 403);
 
         $order = Order::query()->findOrFail($this->orderId);
-        $pdf->syncReleaseGenerated($order, $user, $this->notes);
-        $this->dispatch('toast', type: 'success', message: 'Acta de liberación (PDF) generada. Descárgala, recaba firmas y súbela escaneada.');
+        $attachment = $pdf->syncReleaseGenerated($order, $user, $this->notes);
+        $this->mode = 'approve';
+        $this->persistDraftToCclForm([
+            'modo' => 'approve',
+            'notes' => $this->notes,
+        ]);
+        $this->reset(['rejectionSignedFile', 'rejectionSignedNotes', 'replacingRejectionSigned']);
+        $this->dispatch('ssmf-download-pdf', url: route('attachments.download', $attachment));
+        $this->dispatch('toast', type: 'success', message: 'Acta de liberación (PDF) generada. Descargando archivo para recabar firmas…');
     }
 
     public function uploadSignedRelease(ModelReleasePdfService $pdf): void
@@ -155,7 +224,12 @@ class ModelReleasePanel extends Component
             trim($this->releaseSignedNotes) !== '' ? trim($this->releaseSignedNotes) : null,
         );
 
-        $this->reset(['releaseSignedFile', 'releaseSignedNotes']);
+        $this->mode = 'approve';
+        $this->persistDraftToCclForm([
+            'modo' => 'approve',
+            'notes' => $this->notes,
+        ]);
+        $this->reset(['releaseSignedFile', 'releaseSignedNotes', 'replacingReleaseSigned']);
         $this->dispatch('toast', type: 'success', message: 'Acta de liberación firmada cargada. Ya puedes liberar el modelo.');
     }
 
@@ -171,7 +245,8 @@ class ModelReleasePanel extends Component
             ->where('categoria', ModelReleasePdfService::CATEGORY_RELEASE_SIGNED)
             ->firstOrFail();
 
-        $attachments->delete($attachment, $user, [ModelReleasePdfService::CATEGORY_RELEASE_SIGNED]);
+        $attachments->delete($attachment, $user);
+        $this->replacingReleaseSigned = false;
         $this->dispatch('toast', type: 'info', message: 'Acta de liberación firmada eliminada.');
     }
 
@@ -179,26 +254,25 @@ class ModelReleasePanel extends Component
     {
         $user = $this->currentUser();
         abort_unless($user && $user->canInspect(), 403);
-        $this->resetErrorBag(['notas', 'accion_requerida', 'proveedor_externo']);
+        $this->resetErrorBag([
+            'notas',
+            'accion_requerida',
+            'proveedor_externo',
+            'carType',
+            'carOrigin',
+            'carSeverity',
+            'carDetectedAt',
+            'carDisposition',
+            'carTargetDate',
+            'carFollowUpText',
+        ]);
 
-        if (mb_strlen(trim($this->notes)) < 5) {
-            $this->addError('notas', 'Indica el motivo técnico del rechazo (mínimo 5 caracteres) antes de generar el PDF.');
-
-            return;
-        }
-        if (mb_strlen(trim($this->carAction)) < 5) {
-            $this->addError('accion_requerida', 'Indica la acción correctiva requerida (mínimo 5 caracteres) antes de generar el PDF.');
-
-            return;
-        }
-        if ($this->carType === 'SCAR' && trim($this->carSupplier) === '') {
-            $this->addError('proveedor_externo', 'Indica el proveedor externo para generar el PDF del SCAR.');
-
+        if (! $this->validateRejectionAuditFields()) {
             return;
         }
 
         $order = Order::query()->findOrFail($this->orderId);
-        $pdf->syncRejectionDraftPdf($order, [
+        $attachment = $pdf->syncRejectionDraftPdf($order, [
             'tipo' => $this->carType,
             'categoria_origen' => $this->carOrigin,
             'proveedor_externo' => trim($this->carSupplier) !== '' ? trim($this->carSupplier) : null,
@@ -206,7 +280,73 @@ class ModelReleasePanel extends Component
             'accion_requerida' => $this->buildStructuredAction(),
         ], $user);
 
-        $this->dispatch('toast', type: 'success', message: "PDF oficial de apertura {$this->carType} generado. Descárgalo, recaba firmas y súbelo escaneado.");
+        $this->mode = 'reject';
+        $this->persistDraftToCclForm([
+            'modo' => 'reject',
+            'carType' => $this->carType,
+            'carOrigin' => $this->carOrigin,
+            'carSupplier' => $this->carSupplier,
+            'carSeverity' => $this->carSeverity,
+            'carDetectedAt' => $this->carDetectedAt,
+            'carDisposition' => $this->carDisposition,
+            'carTargetDate' => $this->carTargetDate,
+            'notes' => $this->notes,
+            'carFollowUpType' => $this->carFollowUpType,
+            'carFollowUpText' => $this->carFollowUpText,
+            'carAction' => $this->carAction,
+        ]);
+        $this->reset(['releaseSignedFile', 'releaseSignedNotes', 'replacingReleaseSigned']);
+        $this->dispatch('ssmf-download-pdf', url: route('attachments.download', $attachment));
+        $this->dispatch('toast', type: 'success', message: "PDF oficial de apertura {$this->carType} generado. Descargando archivo para recabar firmas…");
+    }
+
+    private function validateRejectionAuditFields(): bool
+    {
+        $valid = true;
+
+        if (! in_array($this->carType, ['CAR', 'SCAR'], true)) {
+            $this->addError('carType', 'Selecciona el tipo de incidencia (CAR o SCAR).');
+            $valid = false;
+        }
+        if ($this->carType === 'CAR' && trim($this->carOrigin) === '') {
+            $this->addError('carOrigin', 'Selecciona el origen de la no conformidad.');
+            $valid = false;
+        }
+        if ($this->carType === 'SCAR' && trim($this->carSupplier) === '') {
+            $this->addError('proveedor_externo', 'Indica el proveedor externo responsable para el SCAR.');
+            $valid = false;
+        }
+        if (trim($this->carSeverity) === '') {
+            $this->addError('carSeverity', 'Selecciona la severidad de la incidencia.');
+            $valid = false;
+        }
+        if (trim($this->carDetectedAt) === '') {
+            $this->addError('carDetectedAt', 'Selecciona dónde fue detectada la incidencia.');
+            $valid = false;
+        }
+        if (trim($this->carDisposition) === '') {
+            $this->addError('carDisposition', 'Selecciona la disposición del modelo.');
+            $valid = false;
+        }
+        if (trim($this->carTargetDate) === '' || strtotime($this->carTargetDate) === false) {
+            $this->addError('carTargetDate', 'Captura la fecha compromiso de corrección (obligatoria para auditoría).');
+            $valid = false;
+        }
+        if (mb_strlen(trim($this->notes)) < 5) {
+            $this->addError('notas', 'Indica el motivo técnico del rechazo (mínimo 5 caracteres).');
+            $valid = false;
+        }
+        if (mb_strlen(trim($this->carFollowUpText)) < 5) {
+            $label = $this->carFollowUpType === 'causa_raiz' ? 'la causa raíz preliminar' : 'la contención inmediata';
+            $this->addError('carFollowUpText', "Indica {$label} (mínimo 5 caracteres, obligatorio para auditoría).");
+            $valid = false;
+        }
+        if (mb_strlen(trim($this->carAction)) < 5) {
+            $this->addError('accion_requerida', 'Indica la acción correctiva requerida (mínimo 5 caracteres).');
+            $valid = false;
+        }
+
+        return $valid;
     }
 
     public function uploadSignedRejection(ModelReleasePdfService $pdf): void
@@ -236,7 +376,8 @@ class ModelReleasePanel extends Component
             trim($this->rejectionSignedNotes) !== '' ? trim($this->rejectionSignedNotes) : null,
         );
 
-        $this->reset(['rejectionSignedFile', 'rejectionSignedNotes']);
+        $this->mode = 'reject';
+        $this->reset(['rejectionSignedFile', 'rejectionSignedNotes', 'replacingRejectionSigned']);
         $this->dispatch('toast', type: 'success', message: "Formato de apertura {$this->carType} firmado cargado. Ya puedes confirmar el rechazo.");
     }
 
@@ -252,7 +393,8 @@ class ModelReleasePanel extends Component
             ->where('categoria', ModelReleasePdfService::CATEGORY_REJECTION_SIGNED)
             ->firstOrFail();
 
-        $attachments->delete($attachment, $user, [ModelReleasePdfService::CATEGORY_REJECTION_SIGNED]);
+        $attachments->delete($attachment, $user);
+        $this->replacingRejectionSigned = false;
         $this->dispatch('toast', type: 'info', message: "Formato de apertura {$this->carType} firmado eliminado.");
     }
 
@@ -287,6 +429,10 @@ class ModelReleasePanel extends Component
 
                 return;
             }
+        }
+
+        if (! $approved && ! $this->validateRejectionAuditFields()) {
+            return;
         }
 
         if (! $approved && ! $isMasterBypass) {
@@ -350,7 +496,7 @@ class ModelReleasePanel extends Component
         $this->dispatch('close-validation-form-modal');
     }
 
-    public function render(ChecklistService $checklist): View
+    public function render(ChecklistService $checklist, ValidationFormService $validationForms): View
     {
         $user = $this->currentUser();
         abort_unless($user && $user->activo, 403);
@@ -416,7 +562,7 @@ class ModelReleasePanel extends Component
         );
 
         $releasePdf = app(ModelReleasePdfService::class);
-        $cycleNumber = $order->carRequests->count() + 1;
+        $cycleNumber = $validationForms->activeCycleNumberForOrder($order);
         $releaseGeneratedAtt = $releasePdf->latestForCycle($order->id, ModelReleasePdfService::CATEGORY_RELEASE_GENERATED, $cycleNumber);
         $releaseSignedAtt = $releasePdf->latestForCycle($order->id, ModelReleasePdfService::CATEGORY_RELEASE_SIGNED, $cycleNumber);
         $rejectionGeneratedAtt = $releasePdf->latestForCycle($order->id, ModelReleasePdfService::CATEGORY_REJECTION_GENERATED, $cycleNumber);
@@ -443,7 +589,7 @@ class ModelReleasePanel extends Component
             'hasSignedCclRdm' => $hasSignedCclRdm,
             'outOfToleranceSummary' => $outOfToleranceSummary,
             'inspectorName' => (string) $user->nombre,
-            'nextCycle' => $order->carRequests->count() + 1,
+            'nextCycle' => $cycleNumber,
             'isReadyForQuality' => $isReadyForQuality,
             'waitingEngValidation' => $waitingEngValidation,
             'isMaster' => $isMaster,

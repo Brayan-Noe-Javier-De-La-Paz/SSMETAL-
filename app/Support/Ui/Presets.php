@@ -40,6 +40,7 @@ final class Presets
             'quick' => 'border border-ember-400/75 bg-transparent text-ember-400 font-semibold hover:border-ember-400 hover:bg-ember-500/15 hover:text-ember-300 active:brightness-95',
             'ghost' => 'ssmf-btn-cancel border border-white/15 bg-white/6 text-slate-200 hover:border-bad/60 hover:bg-bad/18 hover:text-bad active:brightness-95',
             'danger' => 'ssmf-btn-danger border border-bad/45 bg-bad/15 text-bad hover:bg-bad/25 hover:border-bad/75',
+            'danger-solid' => 'ssmf-btn-danger bg-linear-135 from-red-600 to-red-700 text-slate-50 font-semibold shadow-lg shadow-bad/30 hover:from-red-500 hover:to-red-600 active:brightness-95',
             'sm' => 'px-3 text-sm',
             'md' => 'px-4 text-sm',
             'lg' => 'px-5 text-base',
