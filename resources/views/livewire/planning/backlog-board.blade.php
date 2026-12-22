@@ -6,8 +6,8 @@
     $isModelTab = $backlogType === 'modelo';
 @endphp
 
-<div wire:poll.visible.15s class="space-y-5 min-w-0 w-full">
-    <x-ui.page>
+<div wire:poll.visible.15s class="min-w-0 w-full lg:h-full flex flex-col">
+    <x-ui.page class="max-w-none w-full py-0! pb-0! flex flex-col gap-3 lg:h-full lg:overflow-hidden">
         <x-ui.page-header
             title="Backlog de pedidos"
             eyebrow="01 · Comercial y Planeación"
@@ -33,7 +33,7 @@
         </x-ui.page-header>
 
         {{-- Selector principal: Fundición vs Modelos --}}
-        <x-ui.card variant="flat">
+        <x-ui.card variant="flat" class="shrink-0">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="{{ Presets::get('tabs.list') }}" role="tablist" aria-label="Separación de backlog por tipo">
                     <button
@@ -64,6 +64,7 @@
             </div>
         </x-ui.card>
 
+        <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-5 pb-4">
         {{-- KPIs del backlog filtrado --}}
         <x-ui.skeleton variant="kpi" :count="4" wire:loading />
         <section class="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]" wire:loading.remove>
@@ -117,6 +118,7 @@
                     'isModelTab' => $isModelTab,
                 ])
             @endforeach
+        </div>
         </div>
     </x-ui.page>
 

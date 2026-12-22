@@ -3,6 +3,7 @@
 @section('title', 'Usuarios · SSMF · SFS')
 
 @section('content')
+    <div class="min-w-0 w-full flex-1 min-h-0 flex flex-col gap-3 lg:h-full lg:overflow-hidden">
     <x-ui.page-header
         eyebrow="Control de acceso"
         title="Usuarios"
@@ -10,14 +11,14 @@
         icon="view.users"
     />
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
-        <div class="lg:col-span-4 min-w-0">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start min-w-0 flex-1 min-h-0">
+        <div class="lg:col-span-4 min-w-0 min-h-0 lg:max-h-full lg:overflow-y-auto pr-1">
             <x-ui.card
                 variant="raised"
                 :title="$editing->exists ? 'Editar usuario' : 'Agregar usuario'"
                 :icon="$editing->exists ? 'action.edit' : 'action.add'"
             >
-                <form method="post" action="{{ route('users.save', $editing->id) }}" class="space-y-4">
+                <form data-dirty-guard method="post" action="{{ route('users.save', $editing->id) }}" class="space-y-4">
                     @csrf
                     <x-ui.field
                         name="nombre"
@@ -93,9 +94,10 @@
                     <p class="text-meta">Al editar, deja la contraseña vacía para conservarla.</p>
 
                     <div class="flex flex-wrap items-center gap-2.5">
-                        <x-ui.btn type="submit" variant="primary" icon="action.save">
+                        <x-ui.btn type="submit" variant="primary" icon="action.save" data-dirty-submit disabled>
                             Guardar usuario
                         </x-ui.btn>
+                        <span data-dirty-hint class="text-xs text-slate-400">Sin cambios pendientes por guardar.</span>
                         @if ($editing->exists)
                             <x-ui.btn variant="ghost" icon="action.close" :href="route('users.index')">
                                 Cancelar edición
@@ -106,7 +108,7 @@
             </x-ui.card>
         </div>
 
-        <div class="lg:col-span-8 min-w-0">
+        <div class="lg:col-span-8 min-w-0 min-h-0 lg:h-full lg:overflow-y-auto pr-1">
             <x-ui.table>
                 <table>
                     <thead>
@@ -189,5 +191,6 @@
                 </x-slot:cards>
             </x-ui.table>
         </div>
+    </div>
     </div>
 @endsection

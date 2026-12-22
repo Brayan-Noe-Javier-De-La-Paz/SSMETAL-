@@ -289,7 +289,7 @@
             <span class="num" x-text="progress + '%'"></span>
         </div>
         <div class="h-1.5 rounded-full bg-white/10 overflow-hidden">
-            <div class="h-full bg-ember-500 transition-all" :style="'width: ' + progress + '%'"></div>
+            <div class="h-full bg-ember-500 transition-[width] duration-150" :style="'width: ' + progress + '%'"></div>
         </div>
     </div>
 

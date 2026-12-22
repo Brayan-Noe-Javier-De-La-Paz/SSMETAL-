@@ -18,7 +18,7 @@
         ];
     @endphp
 
-    <div class="min-w-0 w-full flex-1 min-h-0 flex flex-col gap-3 lg:overflow-hidden">
+    <div class="min-w-0 w-full flex-1 min-h-0 flex flex-col gap-3 lg:h-full lg:overflow-hidden">
         <x-ui.page-header
             eyebrow="Administración"
             :title="'Catálogos · ' . $title"
@@ -66,14 +66,14 @@
             </div>
         @endif
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch min-w-0 flex-1 min-h-0">
-            <div class="lg:col-span-4 min-w-0 min-h-0 lg:overflow-y-auto pr-1">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start min-w-0 flex-1 min-h-0">
+            <div class="lg:col-span-4 min-w-0 min-h-0 lg:max-h-full lg:overflow-y-auto pr-1">
             <x-ui.card
                 variant="raised"
                 :title="$editing->exists ? 'Editar registro' : 'Nuevo registro'"
                 :icon="$editing->exists ? 'action.edit' : 'action.add'"
             >
-                <form class="space-y-4" method="post" enctype="multipart/form-data" autocomplete="off" action="{{ route('catalogs.save', [$catalog, $editing->id]) }}">
+                <form data-dirty-guard class="space-y-4" method="post" enctype="multipart/form-data" autocomplete="off" action="{{ route('catalogs.save', [$catalog, $editing->id]) }}">
                     @csrf
                     @if ($catalog === 'clientes')
                         @include('catalogs.partials.client-form')
@@ -186,9 +186,10 @@
                     @endif
 
                     <div class="flex flex-wrap items-center gap-2.5 pt-2">
-                        <x-ui.btn type="submit" variant="primary" icon="action.save">
+                        <x-ui.btn type="submit" variant="primary" icon="action.save" data-dirty-submit disabled>
                             Guardar
                         </x-ui.btn>
+                        <span data-dirty-hint class="text-xs text-slate-400">Sin cambios pendientes por guardar.</span>
                         @if ($editing->exists)
                             <x-ui.btn variant="ghost" icon="action.close" :href="route('catalogs.index', $catalog)">
                                 Cancelar edición
@@ -199,7 +200,7 @@
             </x-ui.card>
         </div>
 
-        <div class="lg:col-span-8 min-w-0 min-h-0 flex flex-col gap-2.5 lg:overflow-hidden">
+        <div class="lg:col-span-8 min-w-0 min-h-0 lg:h-full flex flex-col gap-2.5 lg:overflow-hidden">
             <x-ui.card variant="flat" class="p-2.5! shrink-0">
                 <form method="get" action="{{ route('catalogs.index', $catalog) }}" class="flex flex-wrap items-center gap-2">
                     <div class="flex-1 min-w-48">

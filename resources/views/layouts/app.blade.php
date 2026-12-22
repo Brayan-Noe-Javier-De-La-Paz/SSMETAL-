@@ -29,7 +29,7 @@
 
         <main class="@container/page flex-1 min-h-0 min-w-0 w-full lg:overflow-y-auto px-4 py-4 sm:px-6 lg:px-8 flex flex-col gap-4">
             <x-ui.page-skeleton />
-            <div id="ssmf-page-content" class="flex flex-col gap-4">
+            <div id="ssmf-page-content" class="flex flex-col gap-4 lg:h-full">
             @if (session('success'))
                 <div class="glass-1 border-ok/35 px-4 py-3 text-sm text-ok flex items-center gap-2.5" role="status">
                     <x-ui.icon name="state.success" size="md" />

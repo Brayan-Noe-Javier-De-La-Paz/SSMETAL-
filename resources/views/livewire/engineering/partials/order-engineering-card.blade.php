@@ -195,7 +195,7 @@
     @endif
 
     @if ($canEditProcessSheet)
-        <div class="space-y-2.5 pt-2 border-t border-white/10">
+        <div data-dirty-guard class="space-y-2.5 pt-2 border-t border-white/10">
             <div class="text-label">Datos de Hoja de Proceso</div>
             <div class="grid gap-2 sm:grid-cols-2">
                 <input
@@ -242,7 +242,7 @@
                 </x-ui.btn>
 
                 <div class="flex flex-wrap gap-1.5">
-                    <x-ui.btn size="sm" variant="ghost" icon="action.save" wire:click="saveProcessSheet({{ $order->id }}, false)">
+                    <x-ui.btn size="sm" variant="ghost" icon="action.save" wire:click="saveProcessSheet({{ $order->id }}, false)" data-dirty-submit disabled>
                         Guardar borrador
                     </x-ui.btn>
                     @if (! $sheetDone)

@@ -72,7 +72,7 @@
 {{-- Datos editables del pedido --}}
 <x-ui.card variant="solid" title="Datos editables del pedido" icon="action.edit" class="space-y-4">
     @if ($canManage)
-        <form wire:submit="saveOrderDetails" class="space-y-3.5">
+        <form data-dirty-guard wire:submit="saveOrderDetails" class="space-y-3.5">
             <x-ui.field
                 name="editStatusId"
                 label="Estatus de proceso"
@@ -154,9 +154,12 @@
                 wire:loading.attr="disabled"
                 wire:target="saveOrderDetails"
                 class="w-full"
+                data-dirty-submit
+                disabled
             >
                 Guardar cambios del pedido
             </x-ui.btn>
+            <p data-dirty-hint class="text-xs text-slate-400 text-center">Sin cambios pendientes por guardar.</p>
         </form>
     @else
         <dl class="space-y-2 text-xs">

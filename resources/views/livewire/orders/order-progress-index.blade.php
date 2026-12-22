@@ -11,7 +11,8 @@
     ];
 @endphp
 
-<x-ui.page>
+<div class="min-w-0 w-full lg:h-full flex flex-col">
+<x-ui.page class="max-w-none w-full py-0! pb-0! flex flex-col gap-3 lg:h-full lg:overflow-hidden">
     <x-ui.page-header
         eyebrow="Tableros"
         title="Progreso de pedidos"
@@ -29,7 +30,7 @@
     </x-ui.page-header>
 
     {{-- Filtros y búsqueda --}}
-    <x-ui.card variant="solid" class="space-y-4">
+    <x-ui.card variant="solid" class="space-y-4 shrink-0">
         <div class="flex flex-wrap gap-2">
             @foreach ($filterChips as $key => $chip)
                 <button
@@ -60,6 +61,7 @@
         </div>
     </x-ui.card>
 
+    <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-3 pb-4">
     {{-- Skeleton fiel al listado al filtrar --}}
     <x-ui.skeleton variant="cards" :count="4" wire:loading wire:target="setStatusFilter,search,statusFilter,companyId,clearFilters" />
 
@@ -177,5 +179,7 @@
             </div>
         @endif
     </div>
+    </div>
 </x-ui.page>
+</div>
 

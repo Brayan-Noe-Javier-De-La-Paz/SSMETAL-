@@ -129,7 +129,7 @@
                     </x-ui.alert>
                 @endif
 
-                <x-ui.card variant="solid" class="space-y-5">
+                <x-ui.card variant="solid" class="space-y-5" data-dirty-guard>
                     {{-- 1. Datos de la orden de compra --}}
                     <div class="rounded-xl border border-white/10 bg-white/3 p-4 space-y-3">
                         <div class="flex items-center gap-3">
@@ -439,8 +439,11 @@
                     @endif
 
                     <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
-                        <span class="text-meta">Al guardar se regenerará y reemplazará automáticamente el PDF de Orden de compra interna.</span>
-                        <x-ui.btn variant="primary" icon="action.save" wire:click="saveOrder" wire:loading.attr="disabled">
+                        <div class="space-y-0.5">
+                            <span class="text-meta block">Al guardar se regenerará y reemplazará automáticamente el PDF de Orden de compra interna.</span>
+                            <span data-dirty-hint class="text-xs text-slate-400 block">Sin cambios pendientes por guardar.</span>
+                        </div>
+                        <x-ui.btn variant="primary" icon="action.save" wire:click="saveOrder" wire:loading.attr="disabled" data-dirty-submit disabled>
                             Guardar cambios y actualizar PDF de OC
                         </x-ui.btn>
                     </div>

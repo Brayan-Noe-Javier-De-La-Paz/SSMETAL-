@@ -6,8 +6,8 @@
     $canOperate = auth()->user()?->canOperate() ?? false;
 @endphp
 
-<div wire:poll.visible.30s class="min-w-0 w-full">
-    <x-ui.page>
+<div wire:poll.visible.30s class="min-w-0 w-full lg:h-full flex flex-col">
+    <x-ui.page class="max-w-none w-full py-0! pb-0! flex flex-col gap-3 lg:h-full lg:overflow-hidden">
         <x-ui.page-header
             title="Producción hoy"
             eyebrow="Tablero operativo"
@@ -32,7 +32,7 @@
         </x-ui.page-header>
 
         {{-- Filtro por empresa --}}
-        <x-ui.card variant="flat">
+        <x-ui.card variant="flat" class="shrink-0">
             <div class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-end">
                 <x-ui.field
                     name="companyId"
@@ -50,6 +50,7 @@
             </div>
         </x-ui.card>
 
+        <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-5 pb-4">
         {{-- Indicadores operativos del día --}}
         <x-ui.skeleton variant="kpi" :count="4" wire:loading />
         <section class="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]" wire:loading.remove>
@@ -154,6 +155,7 @@
             'missingModelOrders' => $data['missing_model_orders'],
             'delayedWos' => $data['delayed_wos'],
         ])
+        </div>
     </x-ui.page>
 </div>
 

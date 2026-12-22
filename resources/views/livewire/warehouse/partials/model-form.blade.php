@@ -12,6 +12,7 @@
     icon="nav.warehouse"
     variant="raised"
     class="space-y-4"
+    data-dirty-guard
 >
     @if ($errors->any())
         <div class="rounded-xl bg-bad/15 border border-bad/35 px-4 py-3 text-sm text-bad space-y-1" role="alert">
@@ -90,7 +91,7 @@
         @if ($editingId)
             <x-ui.btn variant="ghost" wire:click="resetModelForm">Cancelar</x-ui.btn>
         @endif
-        <x-ui.btn variant="primary" icon="action.save" wire:click="saveModel" wire:loading.attr="disabled" :disabled="! $canSaveModel">
+        <x-ui.btn variant="primary" icon="action.save" wire:click="saveModel" wire:loading.attr="disabled" :disabled="! $canSaveModel" data-dirty-submit>
             {{ $editingId ? 'Actualizar modelo' : 'Guardar modelo' }}
         </x-ui.btn>
     </div>

@@ -5,8 +5,8 @@
     use App\Support\Ui\Presets;
 @endphp
 
-<div class="space-y-5 min-w-0 w-full">
-    <x-ui.page>
+<div class="min-w-0 w-full lg:h-full flex flex-col">
+    <x-ui.page class="max-w-none w-full py-0! pb-0! flex flex-col gap-3 lg:h-full lg:overflow-hidden">
         <x-ui.page-header
             title="Bitácora del sistema"
             eyebrow="Administración y auditoría"
@@ -23,7 +23,7 @@
             </x-ui.btn>
         </x-ui.page-header>
 
-        <x-ui.card variant="flat" class="space-y-3">
+        <x-ui.card variant="flat" class="space-y-3 shrink-0">
             <div class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] items-end">
                 <x-ui.field
                     name="search"
@@ -54,6 +54,7 @@
             @endif
         </x-ui.card>
 
+        <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-4 pb-4">
         <x-ui.skeleton variant="table" :count="7" :columns="5" wire:loading wire:target="search,entity,from,to,perPage,clearFilters" />
 
         <div wire:loading.remove wire:target="search,entity,from,to,perPage,clearFilters" class="space-y-4">
@@ -181,6 +182,7 @@
                 @endif
             </div>
         @endif
+        </div>
         </div>
     </x-ui.page>
 </div>

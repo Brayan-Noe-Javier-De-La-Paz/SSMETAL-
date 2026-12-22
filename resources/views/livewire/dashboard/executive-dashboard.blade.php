@@ -21,8 +21,8 @@
         : 'Sin inspecciones en el periodo';
 @endphp
 
-<div wire:poll.visible.30s class="min-w-0 w-full">
-    <x-ui.page>
+<div wire:poll.visible.30s class="min-w-0 w-full lg:h-full flex flex-col">
+    <x-ui.page class="max-w-none w-full py-0! pb-0! flex flex-col gap-3 lg:h-full lg:overflow-hidden">
         <x-ui.page-header
             title="Panel general"
             eyebrow="Tablero general"
@@ -50,7 +50,7 @@
         </x-ui.page-header>
 
         {{-- Filtros globales --}}
-        <x-ui.card variant="flat" class="no-print">
+        <x-ui.card variant="flat" class="no-print shrink-0">
             <div class="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 items-end">
                 <div class="min-w-0">
                     <label for="f-company" class="{{ Presets::get('field.label') }}">Empresa</label>
@@ -88,6 +88,7 @@
             </div>
         </x-ui.card>
 
+        <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-5 pb-4">
         {{-- Indicadores principales (2 filas de 4) --}}
         <x-ui.skeleton variant="kpi" :count="8" wire:loading />
         <section class="grid gap-5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" wire:loading.remove>
@@ -224,5 +225,6 @@
 
         {{-- Actividad reciente en planta --}}
         @include('livewire.dashboard.partials.recent-activity', ['recentActivity' => $data['recent_activity']])
+        </div>
     </x-ui.page>
 </div>

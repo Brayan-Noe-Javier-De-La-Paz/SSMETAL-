@@ -59,7 +59,7 @@
                     @endphp
                     <span
                         @class([
-                            'flex-1 min-w-0 rounded-t-md transition-all',
+                            'flex-1 min-w-0 rounded-t-md transition-colors duration-150',
                             $heightClass,
                             'bg-linear-to-t from-ember-600 to-ember-400 border border-ember-400/50' => $active,
                             'bg-white/6 border border-dashed border-white/15' => ! $active,

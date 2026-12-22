@@ -121,9 +121,12 @@
 
         <div class="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3.5 border-t border-white/10 bg-ink-950/60 shrink-0">
             <x-ui.btn variant="ghost" x-on:click="requestExit()">Cerrar</x-ui.btn>
-            <x-ui.btn variant="primary" icon="action.save" wire:click="saveForm" wire:target="saveForm" wire:loading.attr="disabled">
-                {{ $form ? 'Guardar cambios' : 'Guardar y generar PDF' }}
-            </x-ui.btn>
+            <div class="flex items-center gap-3">
+                <span x-show="!dirty" x-cloak class="text-xs text-slate-400">Sin cambios pendientes por guardar.</span>
+                <x-ui.btn variant="primary" icon="action.save" wire:click="saveForm" wire:target="saveForm" wire:loading.attr="disabled" x-bind:disabled="!dirty">
+                    {{ $form ? 'Guardar cambios' : 'Guardar y generar PDF' }}
+                </x-ui.btn>
+            </div>
         </div>
     </div>
     @include('livewire.shared.partials.dimensional-draft-bar')

@@ -1,8 +1,10 @@
 import axios from 'axios';
 import Swal from 'sweetalert2';
+import { registerFormDirtyGuard } from './form-dirty-guard';
 import { registerPostalLookup } from './postal-lookup';
 import { registerSearchableSelect } from './searchable-select';
 
+registerFormDirtyGuard();
 registerPostalLookup();
 registerSearchableSelect();
 
@@ -437,21 +439,39 @@ function setupInputRestrictions() {
                 return raw.toUpperCase().replace(/[^A-Z0-9._/-]/g, '');
             case 'integer':
                 return raw.replace(/\D+/g, '');
+            case 'decimal': {
+                const cleaned = raw.replace(/,/g, '.').replace(/[^0-9.]/g, '');
+                const firstDot = cleaned.indexOf('.');
+                if (firstDot === -1) return cleaned;
+                return cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, '');
+            }
             default:
                 return raw;
         }
     };
 
+    const resolveMask = (el) => {
+        if (el.dataset.inputMask) return el.dataset.inputMask;
+        if (el.inputMode === 'decimal') return 'decimal';
+        if (el.inputMode === 'numeric') return 'integer';
+        return '';
+    };
+
     document.addEventListener('keydown', (event) => {
         const el = event.target;
         if (!(el instanceof HTMLInputElement)) return;
-        const mask = el.dataset.inputMask;
+        const mask = resolveMask(el);
         if (!mask) return;
+        if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return;
 
-        if (mask === 'integer' && ['e', 'E', '+', '-', '.', ','].includes(event.key)) {
+        if (mask === 'integer' && !/^[0-9]$/.test(event.key)) {
             event.preventDefault();
-        } else if (mask === 'decimal' && ['e', 'E', '+', '-'].includes(event.key)) {
-            event.preventDefault();
+        } else if (mask === 'decimal') {
+            if (!/^[0-9.,]$/.test(event.key)) {
+                event.preventDefault();
+            } else if ((event.key === '.' || event.key === ',') && el.value.includes('.')) {
+                event.preventDefault();
+            }
         }
     });
 
@@ -460,13 +480,14 @@ function setupInputRestrictions() {
         (event) => {
             const el = event.target;
             if (!(el instanceof HTMLInputElement)) return;
-            const mask = el.dataset.inputMask;
-            if (!mask || mask === 'decimal') return;
+            const mask = resolveMask(el);
+            if (!mask) return;
 
             const prev = el.value;
             const next = sanitizeByMask(mask, prev);
             if (next !== prev) {
                 el.value = next;
+                el.dispatchEvent(new Event('input', { bubbles: true }));
             }
         },
         true,

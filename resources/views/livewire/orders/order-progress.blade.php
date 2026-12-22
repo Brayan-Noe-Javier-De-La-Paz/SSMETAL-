@@ -29,7 +29,8 @@
     ]);
 @endphp
 
-<x-ui.page>
+<div class="min-w-0 w-full lg:h-full flex flex-col">
+<x-ui.page class="max-w-none w-full py-0! pb-0! flex flex-col gap-3 lg:h-full lg:overflow-hidden">
     <x-ui.page-header
         eyebrow="Progreso del pedido"
         :title="$order->codigo"
@@ -52,6 +53,7 @@
         @endif
     </x-ui.page-header>
 
+    <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-4 pb-4">
     {{-- Cabecera de estado, bloqueos, mapa de 6 bloques y acción siguiente --}}
     <x-ui.card variant="raised" class="space-y-4">
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -220,5 +222,7 @@
             @include('livewire.orders.partials.progress-tab-quality')
         @endif
     </div>
+    </div>
 </x-ui.page>
+</div>
 

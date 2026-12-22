@@ -2,8 +2,8 @@
     use App\Support\Ui\Presets;
 @endphp
 
-<div class="space-y-5">
-    <x-ui.page>
+<div class="min-w-0 w-full lg:h-full flex flex-col">
+    <x-ui.page class="max-w-none w-full py-0! pb-0! flex flex-col gap-3 lg:h-full lg:overflow-hidden">
         <x-ui.page-header
             title="Hoja de proceso"
             eyebrow="02 · Modelos e Ingeniería"
@@ -35,7 +35,7 @@
             </x-ui.alert>
         @enderror
 
-        <x-ui.card variant="flat">
+        <x-ui.card variant="flat" class="shrink-0">
             <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                 <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar hojas de proceso">
                     @foreach ([
@@ -68,6 +68,7 @@
             </div>
         </x-ui.card>
 
+        <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-4 pb-4">
         <div wire:loading.grid wire:target="statusFilter,search" class="gap-4 lg:grid-cols-2" aria-busy="true" role="status">
             <x-ui.skeleton variant="engineering-card" />
             <x-ui.skeleton variant="engineering-card" />
@@ -89,6 +90,7 @@
                 @endforeach
             </div>
         @endif
+        </div>
         </div>
     </x-ui.page>
 

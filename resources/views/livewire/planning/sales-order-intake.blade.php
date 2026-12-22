@@ -1,5 +1,5 @@
-<div class="space-y-5">
-    <x-ui.page>
+<div class="min-w-0 w-full lg:h-full flex flex-col">
+    <x-ui.page class="max-w-none w-full py-0! pb-0! flex flex-col gap-3 lg:h-full lg:overflow-hidden">
         <x-ui.page-header
             title="Nuevo pedido"
             eyebrow="01 · Comercial y Planeación"
@@ -14,6 +14,7 @@
             ]"
         />
 
+        <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-4 pb-4">
         @if ($canViewFinancials && ($paymentAlerts['total_count'] ?? 0) > 0)
             <x-ui.alert
                 :variant="($paymentAlerts['overdue_count'] ?? 0) > 0 ? 'bad' : 'warn'"
@@ -214,6 +215,7 @@
                 @include('livewire.planning.partials.intake-footer-section')
             </form>
         </x-ui.card>
+        </div>
     </x-ui.page>
 
     <livewire:planning.quick-catalog-modal :key="'quick-catalog-modal'" />

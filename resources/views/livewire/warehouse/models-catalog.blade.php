@@ -4,8 +4,8 @@
     use App\Support\Ui\Presets;
 @endphp
 
-<div class="space-y-5">
-    <x-ui.page>
+<div class="min-w-0 w-full lg:h-full flex flex-col">
+    <x-ui.page class="max-w-none w-full py-0! pb-0! flex flex-col gap-3 lg:h-full lg:overflow-hidden">
         <x-ui.page-header
             title="Almacén de modelos"
             eyebrow="Catálogo e inventario independiente"
@@ -30,7 +30,7 @@
         </x-ui.page-header>
 
         {{-- Pestañas de inventario desacoplado --}}
-        <x-ui.card variant="flat">
+        <x-ui.card variant="flat" class="shrink-0">
             <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                 <div class="{{ Presets::get('tabs.list') }}" role="tablist">
                     <button
@@ -76,6 +76,7 @@
             </div>
         </x-ui.card>
 
+        <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-4 pb-4">
         <x-ui.skeleton variant="table" :count="6" :columns="5" wire:loading wire:target="setTab,statusFilter,search" />
 
         <div wire:loading.remove wire:target="setTab,statusFilter,search" class="space-y-4">
@@ -163,6 +164,7 @@
                 @endif
             </div>
         @endif
+        </div>
         </div>
     </x-ui.page>
 
