@@ -6,6 +6,7 @@
     class="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto pr-1 pb-4"
     x-data="{
         draftKey: 'ssmf_draft_F-CCL-RDM_order_{{ $orderId }}',
+        initialSnapshot: '',
         dirty: false,
         hasDraft: false,
         draftRestored: false,
@@ -13,6 +14,7 @@
         confirmExitOpen: false,
         saveTimer: null,
         init() {
+            this.initialSnapshot = this.currentSnapshot();
             @if ($isSigned)
                 this.discardLocalDraft();
             @else
@@ -41,6 +43,9 @@
         currentSnapshot() {
             const cotas = Array.isArray($wire.cotas) ? $wire.cotas : [];
             return JSON.stringify({
+                descripcion: String($wire.descripcion || '').trim(),
+                codigo: String($wire.codigo || '').trim(),
+                prototipo: Boolean($wire.prototipo),
                 revDibujo: String($wire.revDibujo || '').trim(),
                 noColada: String($wire.noColada || '').trim(),
                 fechaInspeccion: String($wire.fechaInspeccion || '').trim(),
@@ -59,14 +64,11 @@
             });
         },
         hasChanges() {
-            if (!$wire.formId) return true;
-            return this.currentSnapshot() !== ($wire.originalSnapshot || '');
+            const baseline = $wire.formId ? ($wire.originalSnapshot || this.initialSnapshot) : this.initialSnapshot;
+            return baseline !== '' && this.currentSnapshot() !== baseline;
         },
         collectDraft() {
             return {
-                linea: $wire.linea,
-                inspecciono: $wire.inspecciono,
-                noColada: $wire.noColada,
                 fechaInspeccion: $wire.fechaInspeccion,
                 observaciones: $wire.observaciones,
                 cotas: $wire.cotas,
@@ -127,7 +129,7 @@
     }"
     x-on:input.debounce.150ms="markDirty()"
     x-on:change="markDirty()"
-    x-on:dimensional-form-saved.window="discardLocalDraft()"
+    x-on:dimensional-form-saved.window="initialSnapshot = currentSnapshot(); discardLocalDraft()"
 >
     <x-ui.card variant="solid" class="space-y-5">
         <div class="space-y-4 pb-4 border-b border-white/10">
@@ -275,13 +277,13 @@
                 </x-ui.alert>
             @endif
 
-            {{-- Datos de verificación propios de Calidad --}}
+            {{-- Datos de verificación propios de Calidad (solo Fecha de verificación editable) --}}
             <fieldset @disabled($isReadOnly) class="space-y-4 min-w-0 border-0 p-0 m-0">
-            <div class="grid gap-3 sm:grid-cols-2 {{ $engineeringNoColada !== '' ? 'lg:grid-cols-3' : 'lg:grid-cols-4' }}">
-                <x-ui.field name="linea" label="Línea" wire:model="linea" placeholder="Ej. Línea 1" />
-                @if ($engineeringNoColada === '')
-                    <x-ui.field name="noColada" label="No. colada" wire:model="noColada" />
-                @endif
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div class="min-w-0 rounded-xl border border-white/10 bg-white/3 px-3.5 py-2 flex flex-col justify-center">
+                    <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Línea</span>
+                    <span class="text-sm font-semibold text-slate-100 truncate mt-0.5">{{ $linea !== '' ? $linea : '—' }}</span>
+                </div>
                 <x-ui.field name="fechaInspeccion" label="Fecha de verificación" type="date" wire:model="fechaInspeccion" />
                 <div class="min-w-0 rounded-xl border border-white/10 bg-white/3 px-3.5 py-2 flex flex-col justify-center">
                     <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Inspeccionó (Calidad)</span>
@@ -479,10 +481,10 @@
 
             @if (! $isReadOnly)
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span x-show="$wire.formId && !hasChanges()" x-cloak class="text-xs text-slate-400">
-                        Sin cambios pendientes por guardar.
+                    <span x-show="!hasChanges()" x-cloak class="text-xs text-slate-400">
+                        {{ $form ? 'Sin cambios pendientes por guardar.' : 'Captura al menos una medición o dato para habilitar el guardado.' }}
                     </span>
-                    <span x-show="!$wire.formId || hasChanges()" class="text-xs text-slate-400"></span>
+                    <span x-show="hasChanges()" class="text-xs text-slate-400"></span>
                     <x-ui.btn variant="primary" icon="action.save" wire:click="saveForm" wire:target="saveForm" wire:loading.attr="disabled" x-bind:disabled="!hasChanges()">
                         {{ $form ? 'Guardar verificación F-CCL-RDM' : 'Guardar y generar PDF' }}
                     </x-ui.btn>
@@ -490,6 +492,8 @@
             @endif
 
             @include('livewire.shared.partials.signed-form-upload-box', ['form' => $form, 'formCode' => 'F-CCL-RDM', 'signedFile' => $signedFile, 'canReplaceSigned' => $isMaster && $masterEditUnlocked])
+
+            <livewire:quality.model-release-panel :order-id="$orderId" :key="'model-release-panel-' . $orderId" />
         </div>
 
         <div class="flex flex-wrap items-center justify-start gap-2 pt-3 border-t border-white/10">

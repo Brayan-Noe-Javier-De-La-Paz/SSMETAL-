@@ -13,6 +13,8 @@
     $hasModelDrawing = $row['hasModelDrawing'];
     $hasTechnicalDrawing = $row['hasTechnicalDrawing'];
     $attachments = $row['attachments'];
+    $previousAttachments = $row['previousAttachments'] ?? collect();
+    $cycleNumber = (int) ($row['cycleNumber'] ?? 1);
     $ingRdmForm = $row['ingRdmForm'] ?? null;
     $hasSignedIngRdm = (bool) ($row['hasSignedIngRdm'] ?? false);
     $isUploadingHere = $uploadOrderId === $order->id;
@@ -93,7 +95,14 @@
     @endphp
     <div class="rounded-xl border border-white/10 bg-white/3 p-3 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-label">Documentos y planos ({{ $attachments->count() }})</span>
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <span class="text-label">
+                    {{ $cycleNumber > 1 ? "Carpeta · Ciclo #{$cycleNumber} ({$attachments->count()})" : "Documentos y planos ({$attachments->count()})" }}
+                </span>
+                @if ($cycleNumber > 1)
+                    <x-ui.badge variant="ember">Ciclo #{{ $cycleNumber }}</x-ui.badge>
+                @endif
+            </div>
             @if ($canValidate && ($missingRequiredDrawing || $isUploadingHere) && ((! $engValidated && ! $qualityReleased) || $isUploadingHere) && ! ($isUploadingHere && $hasSelectedFiles))
                 <x-ui.btn size="sm" variant="secondary" icon="action.upload_file" wire:click="selectForUpload({{ $order->id }}, '{{ $isModelOnly ? 'dibujo_modelo' : 'plano' }}')" class="min-h-9 px-3 text-xs">
                     {{ $isUploadingHere ? 'Cerrar carga' : ($isModelOnly ? 'Adjuntar dibujo de modelo' : 'Adjuntar plano / dibujo') }}
@@ -121,6 +130,19 @@
             </div>
         @else
             <p class="text-meta">Sin archivos adjuntos todavía.</p>
+        @endif
+
+        @if ($previousAttachments->isNotEmpty())
+            <details class="pt-2 border-t border-white/10">
+                <summary class="text-xs font-medium text-slate-400 hover:text-slate-200 cursor-pointer select-none">
+                    Historial de ciclos anteriores ({{ $previousAttachments->count() }})
+                </summary>
+                <div class="mt-2 space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                    @foreach ($previousAttachments as $prevAtt)
+                        <x-ui.attachment-row wire:key="engval-prev-att-{{ $prevAtt->id }}" :attachment="$prevAtt" />
+                    @endforeach
+                </div>
+            </details>
         @endif
 
         @if ($isUploadingHere)

@@ -164,5 +164,10 @@ class ValidationForm extends Model
     {
         return self::metaFor($type)['attachment_category'];
     }
+
+    public static function generatedAttachmentCategoryFor(string $type): string
+    {
+        return str_replace('_firmado', '_generado', self::attachmentCategoryFor($type));
+    }
 }
 

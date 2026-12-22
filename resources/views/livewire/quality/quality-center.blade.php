@@ -22,41 +22,45 @@
                 'Liberación de modelo: si apruebas, el pedido pasa a Hoja de Proceso en Ingeniería; si rechazas, se genera un CAR o SCAR y regresa a Dibujos y modelos.',
             ]"
         >
-            <div class="{{ Presets::get('tabs.list') }}" role="tablist">
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected="{{ $tab === 'modelos' ? 'true' : 'false' }}"
-                    wire:click="setTab('modelos')"
-                    class="{{ Presets::get('tabs.tab') }} {{ $tab === 'modelos' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
-                >
-                    <x-ui.icon name="phase.model_release" size="sm" />
-                    <span>Liberación de modelo</span>
-                    <span class="{{ Presets::get('chip.count') }}">{{ $gate1Counts['ready'] ?? 0 }}</span>
-                </button>
-                @if (Modules::enabled('quality_gate2'))
+            @if (Modules::enabled('quality_gate2') || Modules::enabled('quality_formats'))
+                <div class="{{ Presets::get('tabs.list') }}" role="tablist">
                     <button
                         type="button"
                         role="tab"
-                        aria-selected="{{ $tab === 'inspecciones' ? 'true' : 'false' }}"
-                        wire:click="setTab('inspecciones')"
-                        class="{{ Presets::get('tabs.tab') }} {{ $tab === 'inspecciones' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
+                        aria-selected="{{ $tab === 'modelos' ? 'true' : 'false' }}"
+                        wire:click="setTab('modelos')"
+                        class="{{ Presets::get('tabs.tab') }} {{ $tab === 'modelos' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
                     >
-                        <x-ui.icon name="phase.final_inspection" size="sm" />
-                        <span>Inspección final</span>
+                        <x-ui.icon name="phase.model_release" size="sm" />
+                        <span>Liberación de modelo</span>
+                        <span class="{{ Presets::get('chip.count') }}">{{ $gate1Counts['ready'] ?? 0 }}</span>
                     </button>
-                @endif
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected="{{ $tab === 'formatos' ? 'true' : 'false' }}"
-                    wire:click="setTab('formatos')"
-                    class="{{ Presets::get('tabs.tab') }} {{ $tab === 'formatos' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
-                >
-                    <x-ui.icon name="action.inspect" size="sm" />
-                    <span>Formatos oficiales</span>
-                </button>
-            </div>
+                    @if (Modules::enabled('quality_gate2'))
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected="{{ $tab === 'inspecciones' ? 'true' : 'false' }}"
+                            wire:click="setTab('inspecciones')"
+                            class="{{ Presets::get('tabs.tab') }} {{ $tab === 'inspecciones' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
+                        >
+                            <x-ui.icon name="phase.final_inspection" size="sm" />
+                            <span>Inspección final</span>
+                        </button>
+                    @endif
+                    @if (Modules::enabled('quality_formats'))
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected="{{ $tab === 'formatos' ? 'true' : 'false' }}"
+                            wire:click="setTab('formatos')"
+                            class="{{ Presets::get('tabs.tab') }} {{ $tab === 'formatos' ? Presets::get('tabs.active') : Presets::get('tabs.inactive') }}"
+                        >
+                            <x-ui.icon name="action.inspect" size="sm" />
+                            <span>Formatos oficiales</span>
+                        </button>
+                    @endif
+                </div>
+            @endif
 
             <div class="w-full sm:w-64">
                 <input
@@ -123,13 +127,17 @@
             <div class="flex-1 min-h-0 flex flex-col">
                 @include('livewire.quality.partials.gate1-models')
             </div>
-        @elseif ($tab === 'inspecciones')
+        @elseif ($tab === 'inspecciones' && Modules::enabled('quality_gate2'))
             <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-4">
                 @include('livewire.quality.partials.gate2-inspections')
             </div>
-        @else
+        @elseif ($tab === 'formatos' && Modules::enabled('quality_formats'))
             <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-4">
                 @include('livewire.quality.partials.quality-formats-panel')
+            </div>
+        @else
+            <div class="flex-1 min-h-0 flex flex-col">
+                @include('livewire.quality.partials.gate1-models')
             </div>
         @endif
         </div>

@@ -10,7 +10,10 @@ use App\Models\ValidationForm;
 use App\Models\WorkOrder;
 use App\Services\Floor\ChecklistService;
 use App\Services\Quality\QualityGateService;
+use App\Services\Quality\ValidationFormService;
+use App\Support\Modules;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -19,11 +22,13 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 #[Layout('layouts.glass')]
 #[Title('Control de calidad')]
 class QualityCenter extends Component
 {
+    use WithFileUploads;
     #[Url(as: 'compuerta', except: 'modelos')]
     public string $tab = 'modelos';
 
@@ -91,10 +96,17 @@ class QualityCenter extends Component
 
     public ?int $newFormatOrderId = null;
 
+    public ?int $signedUploadFormId = null;
+
+    /** @var UploadedFile|null */
+    public mixed $signedFormFile = null;
+
+    public string $signedFormNotes = '';
+
     public function mount(): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        if (! in_array($this->tab, ['modelos', 'inspecciones', 'formatos'], true)) {
+        if (! in_array($this->tab, $this->allowedTabs(), true)) {
             $this->tab = 'modelos';
         }
         if (! in_array($this->gate1Filter, ['all', 'ready', 'engineering', 'car', 'released'], true)) {
@@ -105,9 +117,24 @@ class QualityCenter extends Component
     public function setTab(string $tab): void
     {
         abort_unless($this->currentUser()?->activo, 403);
-        if (in_array($tab, ['modelos', 'inspecciones', 'formatos'], true)) {
+        if (in_array($tab, $this->allowedTabs(), true)) {
             $this->tab = $tab;
+            $this->closeValidationForm();
         }
+    }
+
+    /** @return list<string> */
+    private function allowedTabs(): array
+    {
+        $tabs = ['modelos'];
+        if (Modules::enabled('quality_gate2')) {
+            $tabs[] = 'inspecciones';
+        }
+        if (Modules::enabled('quality_formats')) {
+            $tabs[] = 'formatos';
+        }
+
+        return $tabs;
     }
 
     public function openValidationForm(
@@ -142,6 +169,54 @@ class QualityCenter extends Component
     {
         $this->reset(['modalOrderId', 'modalWorkOrderId', 'modalFormId', 'modalFormType']);
         $this->modalFocusSection = 'form';
+    }
+
+    public function toggleSignedUpload(int $formId): void
+    {
+        abort_unless($this->currentUser()?->canInspect(), 403);
+        if ($this->signedUploadFormId === $formId) {
+            $this->reset(['signedUploadFormId', 'signedFormFile', 'signedFormNotes']);
+            $this->resetErrorBag('signedFormFile');
+
+            return;
+        }
+        $this->reset(['signedFormFile', 'signedFormNotes']);
+        $this->resetErrorBag('signedFormFile');
+        $this->signedUploadFormId = $formId;
+    }
+
+    public function uploadSignedFormDirect(ValidationFormService $service): void
+    {
+        $user = $this->currentUser();
+        abort_unless($user && $user->canInspect(), 403);
+        $this->resetErrorBag('signedFormFile');
+
+        if ($this->signedUploadFormId === null) {
+            return;
+        }
+
+        if (! $this->signedFormFile instanceof UploadedFile) {
+            $this->addError('signedFormFile', 'Selecciona el archivo PDF o imagen del formato firmado.');
+
+            return;
+        }
+
+        try {
+            $service->attachSignedFile(
+                $this->signedUploadFormId,
+                $this->signedFormFile,
+                $user,
+                trim($this->signedFormNotes) !== '' ? $this->signedFormNotes : null,
+            );
+        } catch (ValidationException $e) {
+            $this->setErrorBag($e->validator->errors());
+
+            return;
+        }
+
+        $this->reset(['signedUploadFormId', 'signedFormFile', 'signedFormNotes']);
+        $this->dispatch('validation-form-updated');
+        $this->dispatch('toast', type: 'success', message: 'Formato F-CCL-RDM firmado cargado correctamente. Ya puedes dictaminar el modelo.');
     }
 
     public function releaseModel(int $orderId, bool $approved, QualityGateService $service): void
@@ -251,13 +326,13 @@ class QualityCenter extends Component
     {
     }
 
-    public function render(ChecklistService $checklist): View
+    public function render(ChecklistService $checklist, ValidationFormService $validationForms): View
     {
         $user = $this->currentUser();
         abort_unless($user && $user->activo, 403);
 
         $like = trim($this->search) !== '' ? '%'.trim($this->search).'%' : null;
-        $gate1 = $this->buildGate1Data($like, $checklist);
+        $gate1 = $this->buildGate1Data($like, $checklist, $validationForms);
         $workOrders = $this->tab === 'inspecciones' ? $this->loadGate2WorkOrders($like) : collect();
 
         $mtlByOrder = $workOrders->isEmpty()
@@ -294,7 +369,7 @@ class QualityCenter extends Component
     }
 
     /** @return array{rows: array<int, array<string, mixed>>, counts: array<string, int>} */
-    private function buildGate1Data(?string $like, ChecklistService $checklist): array
+    private function buildGate1Data(?string $like, ChecklistService $checklist, ValidationFormService $validationForms): array
     {
         $orders = Order::query()
             ->with([
@@ -330,16 +405,15 @@ class QualityCenter extends Component
                 ->get()
                 ->groupBy('entidad_id');
 
-        $cclRdmByOrder = $orderIds === []
+        $dimensionalFormsByOrder = $orderIds === []
             ? collect()
             : ValidationForm::query()
                 ->with('signedAttachment')
                 ->whereIn('pedido_id', $orderIds)
-                ->where('tipo_formato', ValidationForm::TYPE_CCL_RDM)
+                ->whereIn('tipo_formato', ValidationFormService::CYCLE_SCOPED_TYPES)
                 ->orderByDesc('id')
                 ->get()
-                ->groupBy('pedido_id')
-                ->map(static fn ($g) => $g->first());
+                ->groupBy('pedido_id');
 
         $counts = [
             'all' => $orders->count(),
@@ -399,12 +473,21 @@ class QualityCenter extends Component
                 default => 5,
             };
 
-            $cclRdmForm = $cclRdmByOrder[$order->id] ?? null;
+            $orderAttachments = $attachmentsByOrder[$order->id] ?? collect();
+            $orderForms = $dimensionalFormsByOrder[$order->id] ?? collect();
+            $partition = $validationForms->partitionAttachmentsForCycle($order, $orderAttachments, $orderForms);
+            $cycleNumber = $partition['cycle'];
+            $cclRdmForm = $orderForms->first(
+                static fn (ValidationForm $f): bool => $f->tipo_formato === ValidationForm::TYPE_CCL_RDM
+                    && $validationForms->formCycleNumber($f) === $cycleNumber,
+            );
 
             $gate1Rows[] = [
                 'order' => $order,
                 'step' => $gate1Step,
-                'attachments' => $attachmentsByOrder[$order->id] ?? collect(),
+                'cycleNumber' => $cycleNumber,
+                'attachments' => $partition['active'],
+                'previousAttachments' => $partition['previous'],
                 'cclRdmForm' => $cclRdmForm,
                 'hasSignedCclRdm' => (bool) $cclRdmForm?->isSigned(),
                 'readyForQuality' => $readyForQuality,

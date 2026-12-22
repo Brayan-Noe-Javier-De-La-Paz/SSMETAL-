@@ -153,12 +153,8 @@ class DimensionalReportModal extends Component
         $this->originalSnapshot = '';
 
         if ($this->lockedByEngineering) {
-            $this->linea = '';
             $this->inspecciono = (string) $user->nombre;
             $this->fechaInspeccion = '';
-            if ($this->engineeringNoColada === '') {
-                $this->noColada = '';
-            }
             foreach ($this->cotas as $idx => $row) {
                 $this->cotas[$idx]['medido'] = '';
             }
@@ -253,13 +249,9 @@ class DimensionalReportModal extends Component
             if ($engForm && is_array($engForm->datos_json)) {
                 $this->codigo = (string) ($engForm->datos_json['codigo'] ?? $this->codigo);
                 $this->revDibujo = (string) ($engForm->datos_json['rev_dibujo'] ?? $this->revDibujo);
-                if (trim((string) ($engForm->datos_json['linea'] ?? '')) !== '' && trim($this->linea) === '') {
-                    $this->linea = trim((string) $engForm->datos_json['linea']);
-                }
+                $this->linea = trim((string) ($engForm->datos_json['linea'] ?? ''));
                 $this->toleranciaDefault = number_format((float) ($engForm->datos_json['tolerancia_default'] ?? DimensionalEvaluator::DEFAULT_TOLERANCE), 3, '.', '');
-                if (trim((string) ($engForm->datos_json['no_colada'] ?? '')) !== '') {
-                    $this->noColada = trim((string) $engForm->datos_json['no_colada']);
-                }
+                $this->noColada = trim((string) ($engForm->datos_json['no_colada'] ?? ''));
                 $engList = $this->extractEngineeringSpec($engForm->datos_json);
                 if ($engList !== []) {
                     $measuredByIndex = [];
@@ -368,11 +360,7 @@ class DimensionalReportModal extends Component
 
         $restorableFields = $this->formType === ValidationForm::TYPE_ING_RDM
             ? ['codigo', 'revDibujo', 'linea', 'noColada', 'fechaInspeccion', 'toleranciaDefault', 'observaciones']
-            : ['linea', 'fechaInspeccion', 'observaciones'];
-
-        if ($this->formType === ValidationForm::TYPE_CCL_RDM && $this->engineeringNoColada === '') {
-            $restorableFields[] = 'noColada';
-        }
+            : ['fechaInspeccion', 'observaciones'];
 
         foreach ($restorableFields as $field) {
             if (isset($draft[$field]) && is_string($draft[$field])) {
@@ -520,7 +508,9 @@ class DimensionalReportModal extends Component
             $this->operador = $this->formType === ValidationForm::TYPE_ING_RDM
                 ? (string) ($user?->nombre ?? $datos['operador'] ?? '')
                 : (string) ($datos['operador'] ?? '');
-            $this->linea = (string) ($datos['linea'] ?? '');
+            $this->linea = $this->lockedByEngineering
+                ? trim((string) ($engForm?->datos_json['linea'] ?? ''))
+                : (string) ($datos['linea'] ?? '');
             $this->inspecciono = $this->formType === ValidationForm::TYPE_CCL_RDM
                 ? (string) ($user?->nombre ?? $datos['inspecciono'] ?? '')
                 : (string) ($datos['inspecciono'] ?? '');

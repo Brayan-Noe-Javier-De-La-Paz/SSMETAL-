@@ -334,7 +334,7 @@ class EngineeringModelValidation extends Component
     #[On('validation-form-updated')]
     public function refreshBoard(): void {}
 
-    public function render(ChecklistService $checklist): View
+    public function render(ChecklistService $checklist, ValidationFormService $validationForms): View
     {
         $user = $this->currentUser();
         abort_unless($user && $user->activo, 403);
@@ -342,17 +342,16 @@ class EngineeringModelValidation extends Component
         $orders = $this->loadOrders();
         $orderIds = $orders->pluck('id')->all();
         $attachmentsByOrder = $this->loadAttachmentsByOrder($orderIds);
-        $ingFormsByOrder = $orderIds === []
+        $dimensionalFormsByOrder = $orderIds === []
             ? collect()
             : ValidationForm::query()
                 ->with('signedAttachment')
                 ->whereIn('pedido_id', $orderIds)
-                ->where('tipo_formato', ValidationForm::TYPE_ING_RDM)
+                ->whereIn('tipo_formato', ValidationFormService::CYCLE_SCOPED_TYPES)
                 ->orderByDesc('id')
                 ->get()
-                ->groupBy('pedido_id')
-                ->map(static fn ($group) => $group->first());
-        [$rows, $counts] = $this->buildBoardRows($orders, $attachmentsByOrder, $ingFormsByOrder, $checklist);
+                ->groupBy('pedido_id');
+        [$rows, $counts] = $this->buildBoardRows($orders, $attachmentsByOrder, $dimensionalFormsByOrder, $checklist, $validationForms);
 
         $foundryRows = array_values(array_filter(
             $rows,
@@ -434,8 +433,9 @@ class EngineeringModelValidation extends Component
     private function buildBoardRows(
         \Illuminate\Database\Eloquent\Collection $orders,
         \Illuminate\Support\Collection $attachmentsByOrder,
-        \Illuminate\Support\Collection $ingFormsByOrder,
+        \Illuminate\Support\Collection $dimensionalFormsByOrder,
         ChecklistService $checklist,
+        ValidationFormService $validationForms,
     ): array {
         $counts = [
             'pending' => 0,
@@ -485,7 +485,13 @@ class EngineeringModelValidation extends Component
                 default => 4,
             };
 
-            $ingForm = $ingFormsByOrder[$order->id] ?? null;
+            $orderForms = $dimensionalFormsByOrder[$order->id] ?? collect();
+            $partition = $validationForms->partitionAttachmentsForCycle($order, $orderAttachments, $orderForms);
+            $cycleNumber = $partition['cycle'];
+            $ingForm = $orderForms->first(
+                static fn (ValidationForm $f): bool => $f->tipo_formato === ValidationForm::TYPE_ING_RDM
+                    && $validationForms->formCycleNumber($f) === $cycleNumber,
+            );
 
             $rows[] = [
                 'order' => $order,
@@ -496,7 +502,9 @@ class EngineeringModelValidation extends Component
                 'hasOpenCar' => $hasOpenCar,
                 'hasModelDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => in_array($a->categoria, Order::TECHNICAL_DRAWING_CATEGORIES, true)),
                 'hasTechnicalDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => in_array($a->categoria, Order::TECHNICAL_DRAWING_CATEGORIES, true)),
-                'attachments' => $orderAttachments,
+                'cycleNumber' => $cycleNumber,
+                'attachments' => $partition['active'],
+                'previousAttachments' => $partition['previous'],
                 'ingRdmForm' => $ingForm,
                 'hasSignedIngRdm' => (bool) $ingForm?->isSigned(),
                 'priority' => $priority,

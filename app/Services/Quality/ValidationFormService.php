@@ -2,14 +2,19 @@
 
 namespace App\Services\Quality;
 
+use App\Models\Attachment;
 use App\Models\AuditLog;
+use App\Models\CarRequest;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\ValidationForm;
 use App\Services\DocumentCode;
 use App\Services\Engineering\AttachmentService;
+use App\Services\Reports\ValidationFormPdfService;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -22,6 +27,20 @@ class ValidationFormService
 
     /** @var list<string> */
     public const MOLD_TEMPLATE_KEYS = ['V', 'W', 'x1', 'x2', 'y1', 'y2', 'y3', 'z1', 'z2'];
+
+    /** @var list<string> */
+    public const CYCLE_SCOPED_TYPES = [
+        ValidationForm::TYPE_ING_RDM,
+        ValidationForm::TYPE_CCL_RDM,
+    ];
+
+    /** @var list<string> */
+    public const VALIDATION_ATTACHMENT_CATEGORIES = [
+        'formato_f_ing_rdm_generado',
+        'formato_f_ing_rdm_firmado',
+        'formato_f_ccl_rdm_generado',
+        'formato_f_ccl_rdm_firmado',
+    ];
 
     public function __construct(
         private readonly DimensionalEvaluator $evaluator,
@@ -62,6 +81,7 @@ class ValidationFormService
         }
 
         $datos = [
+            'ciclo' => $this->activeCycleNumber($orderId),
             'descripcion' => trim((string) ($payload['descripcion'] ?? '')),
             'codigo' => trim((string) ($payload['codigo'] ?? '')),
             'rev_dibujo' => trim((string) ($payload['rev_dibujo'] ?? '00')),
@@ -325,30 +345,114 @@ class ValidationFormService
     }
 
     /**
-     * Verifica si existe un formato firmado subido para el pedido (y opcionalmente OT).
+     * Ciclo de validación activo del pedido (Ciclo 1 sin CARs; cada CAR/SCAR abre un nuevo ciclo).
+     */
+    public function activeCycleNumber(int $orderId): int
+    {
+        return CarRequest::query()->where('pedido_id', $orderId)->count() + 1;
+    }
+
+    public function formCycleNumber(ValidationForm $form): int
+    {
+        return max(1, (int) ($form->datos_json['ciclo'] ?? 1));
+    }
+
+    /**
+     * Separa los adjuntos del pedido en la carpeta del ciclo activo (Ventas, Modelos, Planos y formatos del ciclo actual)
+     * y los formatos dimensionales de ciclos anteriores (archivados como historial).
+     *
+     * @param  Collection<int, Attachment>  $attachments
+     * @param  Collection<int, ValidationForm>  $dimensionalForms
+     * @return array{cycle: int, active: Collection<int, Attachment>, previous: Collection<int, Attachment>}
+     */
+    public function partitionAttachmentsForCycle(Order $order, Collection $attachments, Collection $dimensionalForms): array
+    {
+        $cycle = $order->relationLoaded('carRequests')
+            ? $order->carRequests->count() + 1
+            : $this->activeCycleNumber($order->id);
+
+        if ($cycle <= 1) {
+            return [
+                'cycle' => 1,
+                'active' => $attachments,
+                'previous' => collect(),
+            ];
+        }
+
+        $currentCycleForms = $dimensionalForms->filter(
+            fn (ValidationForm $f): bool => $this->formCycleNumber($f) === $cycle,
+        );
+        $activeSignedIds = $currentCycleForms
+            ->pluck('adjunto_firmado_id')
+            ->filter()
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
+        $activeGeneratedNames = $currentCycleForms
+            ->map(fn (ValidationForm $f): string => $this->buildGeneratedFilename($f))
+            ->all();
+
+        $active = collect();
+        $previous = collect();
+
+        foreach ($attachments as $att) {
+            if (! in_array($att->categoria, self::VALIDATION_ATTACHMENT_CATEGORIES, true)) {
+                $active->push($att);
+                continue;
+            }
+
+            if (in_array((int) $att->id, $activeSignedIds, true) || in_array((string) $att->nombre_original, $activeGeneratedNames, true)) {
+                $active->push($att);
+            } else {
+                $previous->push($att);
+            }
+        }
+
+        return [
+            'cycle' => $cycle,
+            'active' => $active,
+            'previous' => $previous,
+        ];
+    }
+
+    /**
+     * Verifica si existe un formato firmado subido para el pedido (en el ciclo activo para F-ING-RDM / F-CCL-RDM).
      */
     public function hasSignedForm(int $orderId, string $type, ?int $workOrderId = null): bool
     {
-        return ValidationForm::query()
+        $query = ValidationForm::query()
             ->where('pedido_id', $orderId)
             ->where('tipo_formato', $type)
             ->where('estatus', ValidationForm::STATUS_SIGNED)
             ->whereNotNull('adjunto_firmado_id')
             ->when($workOrderId !== null, static fn ($q) => $q->where(function ($sub) use ($workOrderId): void {
                 $sub->where('orden_trabajo_id', $workOrderId)->orWhereNull('orden_trabajo_id');
-            }))
-            ->exists();
+            }));
+
+        if (! in_array($type, self::CYCLE_SCOPED_TYPES, true)) {
+            return $query->exists();
+        }
+
+        $activeCycle = $this->activeCycleNumber($orderId);
+
+        return $query->get()->contains(fn (ValidationForm $f): bool => $this->formCycleNumber($f) === $activeCycle);
     }
 
     public function latestFor(int $orderId, string $type, ?int $workOrderId = null): ?ValidationForm
     {
-        return ValidationForm::query()
+        $query = ValidationForm::query()
             ->with('signedAttachment')
             ->where('pedido_id', $orderId)
             ->where('tipo_formato', $type)
             ->when($workOrderId !== null, static fn ($q) => $q->where('orden_trabajo_id', $workOrderId))
-            ->latest('id')
-            ->first();
+            ->latest('id');
+
+        if (! in_array($type, self::CYCLE_SCOPED_TYPES, true)) {
+            return $query->first();
+        }
+
+        $activeCycle = $this->activeCycleNumber($orderId);
+
+        return $query->get()->first(fn (ValidationForm $f): bool => $this->formCycleNumber($f) === $activeCycle);
     }
 
     /**
@@ -374,7 +478,25 @@ class ValidationFormService
                 'override_master' => $locked->isSigned(),
             ];
 
+            $generatedFilename = $this->buildGeneratedFilename($locked);
+            $generatedCategory = ValidationForm::generatedAttachmentCategoryFor($locked->tipo_formato);
+
             $locked->delete();
+
+            $generatedAttachment = Attachment::query()
+                ->where('entidad_tipo', Order::class)
+                ->where('entidad_id', $locked->pedido_id)
+                ->where('categoria', $generatedCategory)
+                ->where('nombre_original', $generatedFilename)
+                ->first();
+
+            if ($generatedAttachment) {
+                $disk = AttachmentService::resolveDiskForPath($generatedAttachment->ruta_storage);
+                if ($disk && $disk->exists($generatedAttachment->ruta_storage)) {
+                    $disk->delete($generatedAttachment->ruta_storage);
+                }
+                $generatedAttachment->delete();
+            }
 
             AuditLog::create([
                 'usuario_id' => $user->id,
@@ -475,8 +597,59 @@ class ValidationFormService
                 ],
             ]);
 
-            return $form->load('signedAttachment');
+            $saved = $form->load(['signedAttachment', 'order:id,codigo']);
+            $this->syncGeneratedAttachment($saved, $user);
+
+            return $saved;
         }, 3);
+    }
+
+    private function syncGeneratedAttachment(ValidationForm $form, User $user): void
+    {
+        $filename = $this->buildGeneratedFilename($form);
+        $category = ValidationForm::generatedAttachmentCategoryFor($form->tipo_formato);
+        $pdfBytes = app(ValidationFormPdfService::class)->render($form)->output();
+
+        $existing = Attachment::query()
+            ->where('entidad_tipo', Order::class)
+            ->where('entidad_id', $form->pedido_id)
+            ->where('categoria', $category)
+            ->where('nombre_original', $filename)
+            ->first();
+
+        if ($existing) {
+            Storage::disk(AttachmentService::DISK)->put($existing->ruta_storage, $pdfBytes);
+            $existing->update([
+                'subido_por' => $user->id,
+                'tamano_bytes' => strlen($pdfBytes),
+            ]);
+
+            return;
+        }
+
+        $this->attachments->storeBinary(
+            contents: $pdfBytes,
+            originalName: $filename,
+            extension: 'pdf',
+            mimeType: 'application/pdf',
+            entityType: Order::class,
+            entityId: $form->pedido_id,
+            category: $category,
+            user: $user,
+            notes: "Formato {$form->tipo_formato} ({$form->folio}) generado automáticamente",
+        );
+    }
+
+    private function buildGeneratedFilename(ValidationForm $form): string
+    {
+        $form->loadMissing('order:id,codigo');
+        $safeType = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $form->tipo_formato) ?: 'FORMATO';
+        $safeFolio = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $form->folio) ?: (string) $form->id;
+        $safeOrder = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) ($form->order?->codigo ?? '')) ?: '';
+
+        return $safeOrder !== ''
+            ? "{$safeType}_{$safeFolio}_{$safeOrder}_GENERADO.pdf"
+            : "{$safeType}_{$safeFolio}_GENERADO.pdf";
     }
 
     private function authorizeType(string $type, User $user): void

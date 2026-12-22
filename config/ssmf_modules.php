@@ -45,6 +45,7 @@ return [
     'machining' => false,           // Maquinados (/maquinados y decisión en progreso)
     'completed_orders' => false,    // Órdenes terminadas (/terminadas)
     'quality_gate2' => false,       // Compuerta 2 · Inspección final (/calidad?compuerta=inspecciones)
+    'quality_formats' => false,     // Pestaña independiente de formatos oficiales (/calidad?compuerta=formatos)
     'warehouse_shipping' => false,  // Logística y embarque (/almacen/modelos?vista=embarques)
     'reports' => false,             // Centro de reportes (/reportes)
 ];

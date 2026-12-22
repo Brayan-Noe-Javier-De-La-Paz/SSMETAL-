@@ -6,6 +6,7 @@
     class="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto pr-1 pb-4"
     x-data="{
         draftKey: 'ssmf_draft_F-ING-RDM_order_{{ $orderId }}',
+        initialSnapshot: '',
         dirty: false,
         hasDraft: false,
         draftRestored: false,
@@ -13,6 +14,7 @@
         confirmExitOpen: false,
         saveTimer: null,
         init() {
+            this.initialSnapshot = this.currentSnapshot();
             @if ($isSigned)
                 this.discardLocalDraft();
             @else
@@ -62,8 +64,8 @@
             });
         },
         hasChanges() {
-            if (!$wire.formId) return true;
-            return this.currentSnapshot() !== ($wire.originalSnapshot || '');
+            const baseline = $wire.formId ? ($wire.originalSnapshot || this.initialSnapshot) : this.initialSnapshot;
+            return baseline !== '' && this.currentSnapshot() !== baseline;
         },
         collectDraft() {
             return {
@@ -133,7 +135,7 @@
     }"
     x-on:input.debounce.150ms="markDirty()"
     x-on:change="markDirty()"
-    x-on:dimensional-form-saved.window="discardLocalDraft()"
+    x-on:dimensional-form-saved.window="initialSnapshot = currentSnapshot(); discardLocalDraft()"
 >
     <x-ui.card variant="solid" class="space-y-5">
         <div class="space-y-4 pb-4 border-b border-white/10">
@@ -422,10 +424,10 @@
 
             @if (! $isReadOnly)
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span x-show="$wire.formId && !hasChanges()" x-cloak class="text-xs text-slate-400">
-                        Sin cambios pendientes por guardar.
+                    <span x-show="!hasChanges()" x-cloak class="text-xs text-slate-400">
+                        {{ $form ? 'Sin cambios pendientes por guardar.' : 'Captura al menos una cota o dato para habilitar el guardado.' }}
                     </span>
-                    <span x-show="!$wire.formId || hasChanges()" class="text-xs text-slate-400"></span>
+                    <span x-show="hasChanges()" class="text-xs text-slate-400"></span>
                     <x-ui.btn variant="primary" icon="action.save" wire:click="saveForm" wire:target="saveForm" wire:loading.attr="disabled" x-bind:disabled="!hasChanges()">
                         {{ $form ? 'Guardar cambios F-ING-RDM' : 'Guardar y generar PDF' }}
                     </x-ui.btn>
