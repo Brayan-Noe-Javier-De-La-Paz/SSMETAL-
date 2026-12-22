@@ -12,6 +12,7 @@ use App\Services\DocumentCode;
 use App\Services\Engineering\AttachmentService;
 use App\Services\Floor\ChecklistService;
 use App\Services\Reports\PdfExportService;
+use App\Support\Ui\NavBadges;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -190,6 +191,7 @@ class OrderIntakeService
 
         // Generación del PDF fuera de la transacción de BD para no retener locks.
         $this->generateInternalPurchaseOrderPdf($order, $user);
+        NavBadges::flush();
 
         return $order;
     }

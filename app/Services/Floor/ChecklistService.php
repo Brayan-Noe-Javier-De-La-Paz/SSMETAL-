@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\ProcessChecklistStep;
 use App\Models\ProcessStatus;
 use App\Models\User;
+use App\Support\Ui\NavBadges;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -198,6 +199,8 @@ class ChecklistService
                 ],
             ]);
 
+            NavBadges::flush();
+
             return $step->load('responsible:id,nombre');
         }, 3);
     }
@@ -272,6 +275,8 @@ class ChecklistService
                     'numero' => $stepNumber,
                 ],
             ]);
+
+            NavBadges::flush();
 
             return $step->load('responsible:id,nombre');
         }, 3);

@@ -41,6 +41,7 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::redirect('/', '/backlog');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/api/nav-badges', static fn () => response()->json(\App\Support\Ui\NavBadges::counts()))->name('api.nav-badges');
     Route::get('/dashboard/ejecutivo', ExecutiveDashboard::class)->name('dashboard.executive');
     Route::get('/dashboard/produccion', OperationsDashboard::class)->name('dashboard.operations');
     Route::get('/fusiones', MeltingPlanner::class)->name('melts.planner');

@@ -33,7 +33,8 @@
                     'href' => route('orders.progress.index'),
                     'active' => request()->routeIs('orders.progress*'),
                     'icon' => 'nav.order_progress',
-                    'count' => 0,
+                    'badge_key' => 'backlog',
+                    'count' => (int) ($counts['backlog'] ?? 0),
                     'visible' => Modules::enabled('order_progress'),
                 ],
             ], fn (array $item): bool => $item['visible'])),
@@ -48,6 +49,7 @@
                     'href' => route('backlog'),
                     'active' => request()->routeIs('backlog', 'orders.create', 'orders.edit'),
                     'icon' => 'nav.orders',
+                    'badge_key' => 'backlog',
                     'count' => (int) ($counts['backlog'] ?? 0),
                     'visible' => Modules::enabled('backlog'),
                 ],
@@ -81,6 +83,7 @@
                     'href' => route('models.workflow'),
                     'active' => request()->routeIs('models.workflow'),
                     'icon' => 'nav.models_flow',
+                    'badge_key' => 'models_flow',
                     'count' => (int) ($counts['models_flow'] ?? 0),
                     'visible' => Modules::enabled('models_workflow'),
                 ],
@@ -90,6 +93,7 @@
                     'href' => route('models.cars'),
                     'active' => request()->routeIs('models.cars'),
                     'icon' => 'state.car',
+                    'badge_key' => 'open_cars',
                     'count' => (int) ($counts['open_cars'] ?? 0),
                     'visible' => Modules::enabled('models_workflow'),
                 ],
@@ -99,6 +103,7 @@
                     'href' => route('engineering.validation'),
                     'active' => request()->routeIs('engineering.validation'),
                     'icon' => 'nav.engineering_validation',
+                    'badge_key' => 'engineering_validation',
                     'count' => (int) ($counts['engineering_validation'] ?? 0),
                     'visible' => Modules::enabled('engineering_validation'),
                 ],
@@ -108,6 +113,7 @@
                     'href' => route('quality.center'),
                     'active' => request()->routeIs('quality.center'),
                     'icon' => 'nav.quality',
+                    'badge_key' => 'quality',
                     'count' => (int) ($counts['quality'] ?? 0),
                     'visible' => Modules::anyEnabled(['quality_gate1', 'quality_gate2']),
                 ],
@@ -117,6 +123,7 @@
                     'href' => route('engineering.index'),
                     'active' => request()->routeIs('engineering.index'),
                     'icon' => 'nav.engineering',
+                    'badge_key' => 'engineering',
                     'count' => (int) ($counts['engineering'] ?? 0),
                     'visible' => Modules::enabled('engineering_sheet'),
                 ],
@@ -141,6 +148,7 @@
                     'href' => route('melts.planner'),
                     'active' => request()->routeIs('melts.*'),
                     'icon' => 'nav.melting_planner',
+                    'badge_key' => 'melts_today',
                     'count' => (int) ($counts['melts_today'] ?? 0),
                     'visible' => Modules::enabled('melting_planner'),
                 ],
@@ -150,7 +158,8 @@
                     'href' => route('floor.board'),
                     'active' => request()->routeIs('floor.*'),
                     'icon' => 'nav.molding',
-                    'count' => 0,
+                    'badge_key' => 'floor_pending',
+                    'count' => (int) ($counts['floor_pending'] ?? 0),
                     'visible' => Modules::enabled('floor_board'),
                 ],
                 [
@@ -159,6 +168,7 @@
                     'href' => route('process'),
                     'active' => request()->routeIs('process'),
                     'icon' => 'nav.furnaces',
+                    'badge_key' => 'process',
                     'count' => (int) ($counts['process'] ?? 0),
                     'visible' => Modules::enabled('casting_process'),
                 ],
@@ -168,6 +178,7 @@
                     'href' => route('machining.queue'),
                     'active' => request()->routeIs('machining.*'),
                     'icon' => 'nav.machining',
+                    'badge_key' => 'machining',
                     'count' => (int) ($counts['machining'] ?? 0),
                     'visible' => Modules::enabled('machining'),
                 ],
@@ -349,8 +360,11 @@
                                 <x-ui.icon :name="$item['icon']" size="md" class="{{ $item['active'] ? 'text-slate-50' : 'text-slate-400 group-hover:text-ember-400/80 transition-colors' }}" />
                                 <span class="min-w-0 truncate">{{ $item['label'] }}</span>
                             </span>
-                            @if (($item['count'] ?? 0) > 0)
-                                <span class="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums {{ $item['active'] ? 'bg-ink-950/30 text-slate-50' : 'bg-white/10 text-slate-200' }}">{{ $item['count'] }}</span>
+                            @if (! empty($item['badge_key']))
+                                <span
+                                    data-nav-badge="{{ $item['badge_key'] }}"
+                                    class="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums {{ ($item['count'] ?? 0) > 0 ? '' : 'hidden' }} {{ $item['active'] ? 'bg-ink-950/30 text-slate-50' : 'bg-white/10 text-slate-200' }}"
+                                >{{ $item['count'] ?? 0 }}</span>
                             @endif
                         </a>
                     @endforeach
@@ -474,9 +488,13 @@
                                 <x-ui.icon :name="$item['icon']" size="md" class="{{ $item['active'] ? 'text-slate-50' : 'text-slate-400 group-hover:text-ember-400/80 transition-colors' }}" />
                                 <span x-show="!collapsed" class="min-w-0 truncate">{{ $item['label'] }}</span>
                             </span>
-                            @if (($item['count'] ?? 0) > 0)
-                                <span x-show="!collapsed" class="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums {{ $item['active'] ? 'bg-ink-950/30 text-slate-50' : 'bg-white/10 text-slate-300' }}">
-                                    {{ $item['count'] }}
+                            @if (! empty($item['badge_key']))
+                                <span
+                                    x-show="!collapsed"
+                                    data-nav-badge="{{ $item['badge_key'] }}"
+                                    class="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums {{ ($item['count'] ?? 0) > 0 ? '' : 'hidden' }} {{ $item['active'] ? 'bg-ink-950/30 text-slate-50' : 'bg-white/10 text-slate-300' }}"
+                                >
+                                    {{ $item['count'] ?? 0 }}
                                 </span>
                             @endif
                         </a>

@@ -132,7 +132,8 @@ class MaterialReleaseModal extends Component
         $this->formId = $form->id;
         $this->dispatch('validation-form-updated');
         $this->dispatch('quality-form-saved');
-        $this->dispatch('toast', type: 'success', message: "Formato F-CCL-MTL ({$form->folio}) guardado. Descarga el PDF, recaba firmas y súbelo.");
+        $this->dispatch('ssmf-download-pdf', url: route('exports.pdf.validation-form', $form));
+        $this->dispatch('toast', type: 'success', message: "Formato F-CCL-MTL ({$form->folio}) guardado. Descargando PDF para recabar firmas…");
     }
 
     public function uploadSigned(ValidationFormService $service): void

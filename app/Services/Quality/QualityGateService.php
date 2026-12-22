@@ -378,6 +378,8 @@ class QualityGateService
                 ],
             ]);
 
+            NavBadges::flush();
+
             return $order->refresh()->load('activeCar');
         }, 3);
     }

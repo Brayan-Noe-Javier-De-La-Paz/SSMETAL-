@@ -28,6 +28,58 @@ const toastVariants = {
 
 window.Swal = Swal;
 
+/** Descarga automática de PDFs oficiales al guardar/generar desde Livewire sin perder estado ni abrir pestañas vacías. */
+if (!window.__ssmfPdfDownloadBound) {
+    window.__ssmfPdfDownloadBound = true;
+    window.addEventListener('ssmf-download-pdf', (event) => {
+        const url = event?.detail?.url ?? event?.detail?.[0]?.url;
+        if (!url || typeof url !== 'string') return;
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', '');
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    });
+}
+
+/** Refresco en vivo de contadores del menú lateral tras cualquier acción Livewire sin recargar la página. */
+if (!window.__ssmfNavBadgesBound) {
+    window.__ssmfNavBadgesBound = true;
+    let badgeTimer = null;
+    const refreshNavBadges = () => {
+        clearTimeout(badgeTimer);
+        badgeTimer = setTimeout(async () => {
+            if (!document.querySelector('[data-nav-badge]')) return;
+            try {
+                const { data } = await window.axios.get('/api/nav-badges');
+                if (!data || typeof data !== 'object') return;
+                document.querySelectorAll('[data-nav-badge]').forEach((el) => {
+                    const key = el.getAttribute('data-nav-badge');
+                    if (!key || !(key in data)) return;
+                    const count = Number(data[key]) || 0;
+                    el.textContent = String(count);
+                    el.classList.toggle('hidden', count <= 0);
+                });
+            } catch {
+                // Silencioso: no interrumpe la operación si hay desconexión momentánea.
+            }
+        }, 200);
+    };
+
+    [
+        'toast',
+        'validation-form-updated',
+        'order-360-updated',
+        'car-draft-saved',
+        'quality-form-saved',
+        'dimensional-form-saved',
+        'nav-badges-updated',
+    ].forEach((ev) => window.addEventListener(ev, refreshNavBadges));
+    document.addEventListener('livewire:navigated', refreshNavBadges);
+}
+
 /** Notificación toast abajo a la derecha con color por tipo y barra de tiempo oscura contrastada. */
 window.ssmfToast = (title, icon = 'success', timer = 3800) => {
     const variant = toastVariants[icon] || 'info';
