@@ -23,6 +23,7 @@ return new class extends Migration
                 $table->timestamp('actualizado_en')->nullable();
                 $table->unique('numero_interno', 'ordenes_compra_numero_interno_unico');
                 $table->index(['empresa_id', 'numero_externo'], 'ordenes_compra_empresa_id_numero_externo_indice');
+                $table->index(['empresa_id', 'fecha_compromiso'], 'ordenes_compra_empresa_compromiso_indice');
                 $table->index('fecha_compromiso', 'ordenes_compra_fecha_compromiso_indice');
                 $table->index('numero_externo', 'ordenes_compra_numero_externo_indice');
             });
@@ -44,6 +45,7 @@ return new class extends Migration
                 $table->string('tipo_pedido', 20)->default('fundicion');
                 $table->string('flujo_entrada', 20)->default('con_modelo');
                 $table->string('ruta_flujo', 30)->default('completa');
+                $table->boolean('es_proyecto_nuevo')->default(false);
                 $table->unsignedInteger('cantidad');
                 $table->unsignedInteger('cantidad_pendiente')->default(0);
                 $table->decimal('peso_unitario_kg', 12, 3);
@@ -57,11 +59,19 @@ return new class extends Migration
                 $table->string('modelo_estado', 30)->default('pendiente');
                 $table->string('modelo_origen', 20)->nullable();
                 $table->timestamp('modelo_acreditado_en')->nullable();
+                $table->timestamp('modelo_ingenieria_liberado_en')->nullable();
+                $table->foreignId('modelo_ingenieria_liberado_por')->nullable()->constrained('usuarios')->restrictOnDelete();
+                $table->string('modelo_ingenieria_notas', 500)->nullable();
                 $table->unsignedSmallInteger('anio_programacion')->nullable();
                 $table->unsignedTinyInteger('semana_programacion')->nullable();
                 $table->date('inicio_programacion')->nullable();
                 $table->date('fin_programacion')->nullable();
                 $table->text('observaciones')->nullable();
+                $table->string('tipo_pago', 40)->nullable();
+                $table->decimal('monto_total', 12, 2)->nullable();
+                $table->decimal('monto_anticipo', 12, 2)->nullable();
+                $table->decimal('saldo_pendiente', 12, 2)->nullable();
+                $table->date('fecha_proximo_pago')->nullable();
                 $table->string('bloqueo_motivo', 140)->nullable();
                 $table->timestamp('bloqueo_desde')->nullable();
                 $table->text('medidas_bosquejo')->nullable();
@@ -79,8 +89,12 @@ return new class extends Migration
                 $table->index(['flujo_entrada', 'ruta_flujo'], 'pedidos_flujo_ruta_indice');
                 $table->index(['dibujo_estado', 'modelo_estado'], 'pedidos_flujo_modelo_indice');
                 $table->index('cantidad_pendiente', 'pedidos_cantidad_pendiente_indice');
+                $table->index(['cantidad_pendiente', 'inicio_programacion'], 'pedidos_pendiente_inicio_indice');
+                $table->index(['pedido_padre_id', 'actualizado_en'], 'pedidos_padre_actualizado_indice');
+                $table->index(['pedido_padre_id', 'modelo_estado', 'actualizado_en'], 'pedidos_padre_modelo_actualizado_indice');
                 $table->index(['anio_programacion', 'semana_programacion'], 'pedidos_anio_semana_indice');
                 $table->index(['requiere_maquinado', 'maquinado_confirmado'], 'pedidos_maquinado_indice');
+                $table->index('fecha_proximo_pago', 'pedidos_fecha_proximo_pago_indice');
                 $table->index('creado_en', 'pedidos_creado_en_indice');
             });
 
@@ -104,9 +118,11 @@ return new class extends Migration
                 $table->text('notas')->nullable();
                 $table->timestamp('creado_en')->nullable();
                 $table->timestamp('actualizado_en')->nullable();
-                $table->unique(['pedido_id', 'numero']);
+                $table->unique(['pedido_id', 'numero'], 'checklist_procesos_pedido_numero_unico');
                 $table->index(['area', 'estado'], 'checklist_procesos_area_estado_indice');
                 $table->index(['codigo_etapa', 'estado'], 'checklist_procesos_etapa_estado_indice');
+                $table->index(['numero', 'estado', 'pedido_id'], 'checklist_procesos_numero_estado_pedido_indice');
+                $table->index(['pedido_id', 'numero', 'estado'], 'checklist_procesos_pedido_numero_estado_indice');
             });
         }
 
@@ -125,4 +141,3 @@ return new class extends Migration
         Schema::dropIfExists('ordenes_compra');
     }
 };
-

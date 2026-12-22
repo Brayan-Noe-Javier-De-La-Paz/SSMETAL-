@@ -72,6 +72,10 @@ return new class extends Migration
 
         if (DB::getDriverName() === 'pgsql') {
             DB::statement('CREATE INDEX IF NOT EXISTS bitacora_sistema_detalles_gin ON bitacora_sistema USING GIN (detalles)');
+            DB::statement('CREATE INDEX IF NOT EXISTS bitacora_sistema_accion_trgm_gin ON bitacora_sistema USING GIN (accion gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS bitacora_sistema_entidad_trgm_gin ON bitacora_sistema USING GIN (entidad gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS usuarios_nombre_trgm_gin ON usuarios USING GIN (ssmf_unaccent(nombre) gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS usuarios_usuario_trgm_gin ON usuarios USING GIN (usuario gin_trgm_ops)');
         }
     }
 

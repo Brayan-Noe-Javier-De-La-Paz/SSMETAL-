@@ -57,6 +57,7 @@ erDiagram
 | `ordenes_trabajo` | Pedido, creador, horno opcional, tipo interna/externa, código único, peso, piezas para modelos, porcentaje, fase, estimación, inicio, fin y cumplimiento. |
 | `historial_ordenes_trabajo` | Bitácora de porcentaje, fase, fecha, responsable y notas por avance. |
 | `inspecciones_calidad` | OT, inspector, composición química opcional, porosidad, dictamen y observaciones. Permite varias inspecciones por OT. |
+| `formatos_validacion` | Formatos técnicos de ingeniería y calidad (`F-ING-RDM`, `F-CCL-RDM`, `F-CCL-LDM`, `F-CCL-MTL`, `F-CCL-RRI`) con folio único por empresa/tipo, estatus (`borrador` \| `generado` \| `firmado`), `cotas_fuera_json` y `datos_json` en `jsonb`, y enlace opcional a PDF firmado (`adjunto_firmado_id`). |
 | `bitacora_sistema` | Acción administrativa u operativa, entidad, ID, usuario y detalles sin contraseñas. |
 | `sesiones`, `tokens_recuperacion_contrasena` | Infraestructura de autenticación Laravel. No hay envío de recuperación configurado. |
 | `migraciones`, `datos_cache`, `bloqueos_cache`, `trabajos_cola`, `lotes_trabajos`, `trabajos_fallidos` | Infraestructura Laravel; el entorno local usa caché de archivos y cola síncrona. |
@@ -82,7 +83,7 @@ Las compras se consideran cabeceras: sus fechas se comparten entre sus partidas.
 
 ## Idioma y compatibilidad con Laravel
 
-Las 31 tablas físicas (incluyendo `migraciones` y `solicitudes_car`), sus columnas, índices y llaves foráneas tienen nombres en español, sin tildes en los identificadores SQL. Se conservan `id`, `uuid`, `token` y unidades como `kg`, por ser identificadores técnicos. Los códigos de documento y los nombres de las empresas se conservan.
+Las 34 tablas físicas (incluyendo `migraciones`, `codigos_postales`, `especificaciones_material` y `formatos_validacion`), sus columnas, índices y llaves foráneas tienen nombres en español, sin tildes en los identificadores SQL. Se conservan `id`, `uuid`, `token` y unidades como `kg`, por ser identificadores técnicos. Los códigos de documento y los nombres de las empresas se conservan.
 
 Ejemplos de campos: `clientes.nombre`, `usuarios.usuario`, `usuarios.correo`, `usuarios.contrasena`, `usuarios.modo_piso`, `pedidos.cantidad`, `pedidos.modelo_recibido`, `pedidos.peso_unitario_kg`, `pedidos.peso_por_fundir_kg`, `pedidos.flujo_entrada`, `ordenes_trabajo.avance`, `fusiones.franja`, `modelos_almacen.codigo_interno`, `sesiones.ultima_actividad` y `migraciones.nombre`.
 
@@ -104,4 +105,4 @@ Estas vistas no duplican información. Exponen alias técnicos al framework y es
 
 El despliegue local y en producción soporta **PostgreSQL 17** (con `SESSION_DRIVER=file` y `CACHE_STORE=file`) y **MySQL / MariaDB**; SQLite en memoria se utiliza para probar los flujos de negocio en `artisan test`.
 
-Las 6 migraciones base consolidadas mantienen el esquema completo en español (incluyendo las 7 vistas `adaptador_*` generadas por `VistasLaravel::crear()`). En **PostgreSQL 17** activan automáticamente extensiones nativas (`pg_trgm`, `unaccent`), almacenamiento `jsonb` con índices GIN (`pedidos.hoja_proceso_datos`, `bitacora_sistema.detalles`), índices trigram (`gin_trgm_ops`) para búsquedas `ILIKE`, índices únicos parciales (`ordenes_trabajo_una_activa_por_pedido_horno`, `solicitudes_car_un_abierto_por_pedido`) y restricciones `CHECK` (`pedidos`, `ordenes_trabajo`, `solicitudes_car`).
+Las 6 migraciones base consolidadas mantienen el esquema completo en español (sin migraciones incrementales de columnas y con las 7 vistas `adaptador_*` generadas por `VistasLaravel::crear()`). En **PostgreSQL 17** activan automáticamente extensiones nativas (`pg_trgm`, `unaccent`), la función inmutable `ssmf_unaccent(text)`, almacenamiento `jsonb` con índices GIN (`pedidos.hoja_proceso_datos`, `bitacora_sistema.detalles`), 32 índices trigram (`gin_trgm_ops` y `ssmf_unaccent(col) gin_trgm_ops`) aprovechados por `App\Support\DbSearch` para búsquedas insensibles a mayúsculas y acentos, índices únicos parciales (`ordenes_trabajo_una_activa_por_pedido_horno`, `solicitudes_car_un_abierto_por_pedido`) y restricciones `CHECK` (`pedidos`, `ordenes_trabajo`, `solicitudes_car`).

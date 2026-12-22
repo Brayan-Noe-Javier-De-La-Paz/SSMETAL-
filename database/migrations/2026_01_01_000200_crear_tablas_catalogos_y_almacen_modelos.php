@@ -16,12 +16,21 @@ return new class extends Migration
                 $table->string('nombre')->unique('clientes_nombre_unico');
                 $table->string('razon_social', 255)->nullable();
                 $table->string('rfc')->nullable();
+                $table->string('uso_cfdi', 10)->nullable();
+                $table->string('correo_empresa', 255)->nullable();
+                $table->date('fecha_constancia_fiscal')->nullable();
                 $table->string('correo')->nullable();
                 $table->string('telefono', 40)->nullable();
+                $table->string('contacto_titulo', 15)->nullable();
+                $table->string('contacto_nombres', 120)->nullable();
+                $table->string('contacto_apellido_paterno', 80)->nullable();
+                $table->string('contacto_apellido_materno', 80)->nullable();
                 $table->string('contacto_nombre', 180)->nullable();
                 $table->string('contacto_puesto', 120)->nullable();
                 $table->string('direccion_fiscal', 500)->nullable();
+                $table->jsonb('direccion_fiscal_datos')->nullable();
                 $table->string('direccion_entrega', 500)->nullable();
+                $table->jsonb('direccion_entrega_datos')->nullable();
                 $table->string('ciudad_estado', 160)->nullable();
                 $table->string('condiciones_pago', 120)->nullable();
                 $table->text('notas')->nullable();
@@ -30,6 +39,24 @@ return new class extends Migration
                 $table->index('rfc', 'clientes_rfc_indice');
                 $table->index('razon_social', 'clientes_razon_social_indice');
                 $table->index('ciudad_estado', 'clientes_ciudad_estado_indice');
+                $table->index('fecha_constancia_fiscal', 'clientes_fecha_constancia_fiscal_indice');
+            });
+        }
+
+        if (! Schema::hasTable('codigos_postales')) {
+            Schema::create('codigos_postales', function (Blueprint $table): void {
+                $table->id();
+                $table->string('codigo_postal', 5);
+                $table->string('colonia', 160);
+                $table->string('tipo_asentamiento', 60)->nullable();
+                $table->string('municipio', 120);
+                $table->string('ciudad', 120)->nullable();
+                $table->string('estado', 80);
+                $table->string('origen', 20)->default('sepomex');
+                $table->timestamp('creado_en')->nullable();
+                $table->timestamp('actualizado_en')->nullable();
+                $table->index('codigo_postal', 'codigos_postales_codigo_postal_indice');
+                $table->unique(['codigo_postal', 'colonia', 'municipio'], 'codigos_postales_cp_colonia_municipio_unico');
             });
         }
 
@@ -39,11 +66,41 @@ return new class extends Migration
                 $table->uuid('uuid')->unique('materiales_uuid_unico');
                 $table->string('nombre')->unique('materiales_nombre_unico');
                 $table->text('descripcion')->nullable();
-                $table->string('tipo', 20)->default('fundicion')->index();
+                $table->string('tipo', 20)->default('fundicion')->index('materiales_tipo_indice');
                 $table->string('familia_carga', 60)->nullable();
                 $table->timestamp('creado_en')->nullable();
                 $table->timestamp('actualizado_en')->nullable();
                 $table->index(['tipo', 'familia_carga'], 'materiales_tipo_familia_indice');
+            });
+        }
+
+        if (! Schema::hasTable('especificaciones_material')) {
+            Schema::create('especificaciones_material', function (Blueprint $table): void {
+                $table->id();
+                $table->uuid('uuid')->unique('especificaciones_material_uuid_unico');
+                $table->foreignId('material_id')->constrained('materiales')->restrictOnDelete();
+                $table->unsignedSmallInteger('numero_version')->default(1);
+                $table->string('codigo_documento', 60)->default('F-CCL-EST');
+                $table->string('version_documento', 20)->default('B');
+                $table->string('fecha_revision', 80)->nullable();
+                $table->string('grupo', 160)->nullable();
+                $table->string('norma', 160)->nullable();
+                $table->string('grado', 160)->nullable();
+                $table->jsonb('composicion_quimica')->nullable();
+                $table->jsonb('propiedades_mecanicas')->nullable();
+                $table->text('tratamiento_termico')->nullable();
+                $table->text('soldadura')->nullable();
+                $table->text('pruebas_ndt')->nullable();
+                $table->text('identificacion')->nullable();
+                $table->string('estado', 20)->default('pendiente');
+                $table->string('motivo_cambio', 500)->nullable();
+                $table->foreignId('creado_por')->nullable()->constrained('usuarios')->restrictOnDelete();
+                $table->foreignId('autorizado_por')->nullable()->constrained('usuarios')->restrictOnDelete();
+                $table->timestamp('autorizado_en')->nullable();
+                $table->timestamp('creado_en')->nullable();
+                $table->timestamp('actualizado_en')->nullable();
+                $table->unique(['material_id', 'numero_version'], 'especificaciones_material_version_unica');
+                $table->index(['material_id', 'estado'], 'especificaciones_material_estado_indice');
             });
         }
 
@@ -53,6 +110,8 @@ return new class extends Migration
                 $table->uuid('uuid')->unique('niveles_fundicion_uuid_unico');
                 $table->unsignedTinyInteger('nivel');
                 $table->string('nombre');
+                $table->jsonb('caracteristicas')->nullable();
+                $table->boolean('es_predeterminado')->default(false);
                 $table->timestamp('creado_en')->nullable();
                 $table->timestamp('actualizado_en')->nullable();
                 $table->unique(['nivel', 'nombre'], 'niveles_fundicion_nivel_nombre_unico');
@@ -109,7 +168,7 @@ return new class extends Migration
             Schema::create('modelos_almacen', function (Blueprint $table): void {
                 $table->id();
                 $table->uuid('uuid')->unique('modelos_almacen_uuid_unico');
-                $table->string('codigo_interno', 60)->unique();
+                $table->string('codigo_interno', 60)->unique('modelos_almacen_codigo_interno_unico');
                 $table->string('nombre', 180);
                 $table->foreignId('cliente_id')->nullable()->constrained('clientes')->restrictOnDelete();
                 $table->foreignId('producto_id')->nullable()->constrained('productos')->restrictOnDelete();
@@ -146,10 +205,25 @@ return new class extends Migration
         }
 
         if (DB::getDriverName() === 'pgsql') {
-            DB::statement('CREATE INDEX IF NOT EXISTS clientes_nombre_trgm_gin ON clientes USING GIN (nombre gin_trgm_ops)');
-            DB::statement('CREATE INDEX IF NOT EXISTS productos_nombre_trgm_gin ON productos USING GIN (nombre gin_trgm_ops)');
-            DB::statement('CREATE INDEX IF NOT EXISTS materiales_nombre_trgm_gin ON materiales USING GIN (nombre gin_trgm_ops)');
-            DB::statement('CREATE INDEX IF NOT EXISTS modelos_almacen_nombre_trgm_gin ON modelos_almacen USING GIN (nombre gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS clientes_nombre_trgm_gin ON clientes USING GIN (ssmf_unaccent(nombre) gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS clientes_razon_social_trgm_gin ON clientes USING GIN (ssmf_unaccent(razon_social) gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS clientes_rfc_trgm_gin ON clientes USING GIN (rfc gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS clientes_correo_empresa_trgm_gin ON clientes USING GIN (correo_empresa gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS clientes_correo_trgm_gin ON clientes USING GIN (correo gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS clientes_contacto_nombre_trgm_gin ON clientes USING GIN (ssmf_unaccent(contacto_nombre) gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS clientes_ciudad_estado_trgm_gin ON clientes USING GIN (ssmf_unaccent(ciudad_estado) gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS materiales_nombre_trgm_gin ON materiales USING GIN (ssmf_unaccent(nombre) gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS materiales_descripcion_trgm_gin ON materiales USING GIN (ssmf_unaccent(descripcion) gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS productos_nombre_trgm_gin ON productos USING GIN (ssmf_unaccent(nombre) gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS productos_codigo_interno_trgm_gin ON productos USING GIN (codigo_interno gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS productos_codigo_cliente_trgm_gin ON productos USING GIN (codigo_cliente gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS modelos_almacen_nombre_trgm_gin ON modelos_almacen USING GIN (ssmf_unaccent(nombre) gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS modelos_almacen_codigo_trgm_gin ON modelos_almacen USING GIN (codigo_interno gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS codigos_postales_colonia_trgm_gin ON codigos_postales USING GIN (ssmf_unaccent(colonia) gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS codigos_postales_municipio_trgm_gin ON codigos_postales USING GIN (ssmf_unaccent(municipio) gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS especificaciones_material_grupo_trgm_gin ON especificaciones_material USING GIN (ssmf_unaccent(grupo) gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS especificaciones_material_norma_trgm_gin ON especificaciones_material USING GIN (norma gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS especificaciones_material_grado_trgm_gin ON especificaciones_material USING GIN (grado gin_trgm_ops)');
         }
     }
 
@@ -161,8 +235,9 @@ return new class extends Migration
         Schema::dropIfExists('productos');
         Schema::dropIfExists('estados_proceso');
         Schema::dropIfExists('niveles_fundicion');
+        Schema::dropIfExists('especificaciones_material');
         Schema::dropIfExists('materiales');
+        Schema::dropIfExists('codigos_postales');
         Schema::dropIfExists('clientes');
     }
 };
-

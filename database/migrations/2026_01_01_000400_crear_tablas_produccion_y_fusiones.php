@@ -31,6 +31,7 @@ return new class extends Migration
                 $table->timestamp('creado_en')->nullable();
                 $table->timestamp('actualizado_en')->nullable();
                 $table->index(['estado', 'tipo'], 'ordenes_trabajo_estado_tipo_indice');
+                $table->index(['estado', 'terminado_en'], 'ordenes_trabajo_estado_terminado_indice');
                 $table->index(['pedido_id', 'estado'], 'ordenes_trabajo_pedido_estado_indice');
                 $table->index('terminado_en', 'ordenes_trabajo_terminado_en_indice');
             });
@@ -117,6 +118,8 @@ return new class extends Migration
 
         if (DB::getDriverName() === 'pgsql') {
             DB::statement("CREATE UNIQUE INDEX IF NOT EXISTS ordenes_trabajo_una_activa_por_pedido_horno ON ordenes_trabajo (pedido_id, horno_id) WHERE estado = 'en_proceso' AND horno_id IS NOT NULL");
+            DB::statement('CREATE INDEX IF NOT EXISTS ordenes_trabajo_codigo_trgm_gin ON ordenes_trabajo USING GIN (codigo gin_trgm_ops)');
+            DB::statement('CREATE INDEX IF NOT EXISTS fusiones_codigo_trgm_gin ON fusiones USING GIN (codigo gin_trgm_ops)');
         }
     }
 

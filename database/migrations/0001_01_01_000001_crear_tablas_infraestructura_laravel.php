@@ -13,6 +13,13 @@ return new class extends Migration
         if (DB::getDriverName() === 'pgsql') {
             DB::statement('CREATE EXTENSION IF NOT EXISTS pg_trgm');
             DB::statement('CREATE EXTENSION IF NOT EXISTS unaccent');
+            DB::statement(<<<'SQL'
+                CREATE OR REPLACE FUNCTION ssmf_unaccent(text)
+                RETURNS text
+                LANGUAGE sql
+                IMMUTABLE PARALLEL SAFE STRICT
+                AS $$ SELECT public.unaccent('public.unaccent', $1) $$
+            SQL);
         }
 
         if (! Schema::hasTable('sesiones')) {
@@ -106,6 +113,10 @@ return new class extends Migration
         Schema::dropIfExists('datos_cache');
         Schema::dropIfExists('tokens_recuperacion_contrasena');
         Schema::dropIfExists('sesiones');
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('DROP FUNCTION IF EXISTS ssmf_unaccent(text)');
+        }
     }
 };
 
