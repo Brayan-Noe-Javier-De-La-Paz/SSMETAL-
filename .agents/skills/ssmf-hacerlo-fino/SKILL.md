@@ -79,6 +79,8 @@ Fino significa **claro, rápido, coherente y sin detalles rotos**. No significa 
 ## 12. Propiedad de archivos y nombres de PDFs oficiales
 - **Ver / Reemplazar / Eliminar:** solo en la vista dueña del archivo/formato (mientras el paso esté abierto o con rol Master). En vistas de consulta: únicamente **Ver / Descargar**.
 - **Nombres de descarga de PDFs oficiales (SSOT):** todo PDF generado ligado a un pedido (actual o futuro) usa `DocumentPathResolver::buildOrderDocumentFilename()` con patrón `{FORMATO}_{FOLIO_PEDIDO}_{OC_INTERNA}.pdf` (ej. `F-ING-RDM_SSMF-PF-2026-00001_OCI-2026-001.pdf`), sin prefijos duplicados ni `_GENERADO`.
+- **Descarga automática al guardar formatos oficiales:** al guardar o generar un formato oficial (`F-ING-RDM`, `F-CCL-*`, `CAR`/`SCAR`, actas de liberación/rechazo), despachar `$this->dispatch('ssmf-download-pdf', url: ...)` para descargar el PDF automáticamente sin obligar un clic extra, dejando el botón «Descargar PDF» visible solo como respaldo por si el usuario lo pierde.
+- **Carga de formatos firmados (obligatorio y colapsable tras subir):** si todavía no existe archivo firmado cargado, el dropzone se muestra abierto y obligatorio; en cuanto se sube el archivo firmado, el dropzone se oculta y solo se muestra la fila del documento con sus acciones (**Ver**, **Reemplazar** —que reabre el dropzone bajo demanda con botón Cancelar— y **Eliminar**). Si eliminan el archivo, el dropzone reaparece automáticamente.
 
 ## 13. Puerta de salida y revisión visual
 Antes de declarar una vista terminada, revisar (en código y/o navegador a **360, 768, 1024 y 1440 px**):
