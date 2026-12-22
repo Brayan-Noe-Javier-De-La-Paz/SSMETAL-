@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property bool $exists
  * @property string|null $uuid
  * @property string $nombre
  * @property string|null $razon_social

@@ -5,6 +5,7 @@ namespace App\Services\Melting;
 use App\Models\Melt;
 use App\Models\MeltItem;
 use App\Models\Order;
+use App\Support\DbSearch;
 use App\Support\Format;
 use Carbon\CarbonImmutable;
 
@@ -115,7 +116,7 @@ class WeeklyAgendaQuery
     /** @return array<int, array<string, mixed>> */
     public function pendingCandidates(?int $materialId = null, string $search = '', ?string $loadFamily = null): array
     {
-        $like = trim($search) !== '' ? '%'.trim($search).'%' : null;
+        $term = trim($search);
 
         $orders = Order::query()
             ->with([
@@ -133,13 +134,7 @@ class WeeklyAgendaQuery
             })
             ->when($materialId, fn ($q) => $q->where('material_id', $materialId))
             ->when($loadFamily, fn ($q) => $q->whereHas('material', fn ($m) => $m->where('familia_carga', $loadFamily)))
-            ->when($like, function ($q) use ($like): void {
-                $q->where(function ($sub) use ($like): void {
-                    $sub->whereLike('codigo', $like)
-                        ->orWhereHas('product', fn ($p) => $p->whereLike('nombre', $like))
-                        ->orWhereHas('purchaseOrder.client', fn ($c) => $c->whereLike('nombre', $like));
-                });
-            })
+            ->when($term !== '', fn ($q) => DbSearch::applyOrderSearch($q, $term))
             ->orderBy('creado_en')
             ->limit(40)
             ->get();

@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Engineering\AttachmentService;
 use App\Services\Models\ModelWorkflowService;
 use App\Services\Reports\CarPdfService;
+use App\Support\DbSearch;
 use App\Support\Ui\NavBadges;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
@@ -231,7 +232,7 @@ class CarResolutionBoard extends Component
             ->firstOrFail();
 
         try {
-            $attachments->delete($attachment, $user, ['evidencia_car']);
+            $attachments->delete($attachment, $user);
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
 
@@ -364,7 +365,7 @@ class CarResolutionBoard extends Component
             ->where('categoria', CarPdfService::CATEGORY_SIGNED)
             ->firstOrFail();
 
-        $attachments->delete($attachment, $user, [CarPdfService::CATEGORY_SIGNED]);
+        $attachments->delete($attachment, $user);
         $this->dispatch('toast', type: 'info', message: "Formato {$car->tipo} firmado eliminado.");
     }
 
@@ -469,7 +470,7 @@ class CarResolutionBoard extends Component
         $user = $this->currentUser();
         abort_unless($user && $user->activo, 403);
 
-        $like = trim($this->search) !== '' ? '%' . trim($this->search) . '%' : null;
+        $term = trim($this->search);
 
         $rawCounts = CarRequest::query()
             ->selectRaw('estado, COUNT(*) as total')
@@ -494,13 +495,11 @@ class CarResolutionBoard extends Component
                 'closer:id,nombre',
             ])
             ->when($this->statusFilter !== 'all', fn($q) => $q->where('estado', $this->statusFilter))
-            ->when($like, function ($q) use ($like): void {
-                $q->where(function ($sub) use ($like): void {
-                    $sub->whereLike('codigo', $like)
-                        ->orWhereLike('motivo', $like)
-                        ->orWhereHas('order', fn($o) => $o->whereLike('codigo', $like))
-                        ->orWhereHas('order.product', fn($p) => $p->whereLike('nombre', $like))
-                        ->orWhereHas('order.purchaseOrder.client', fn($c) => $c->whereLike('nombre', $like));
+            ->when($term !== '', function ($q) use ($term): void {
+                $q->where(function ($sub) use ($term): void {
+                    DbSearch::whereCode($sub, 'codigo', $term);
+                    DbSearch::orWhereText($sub, 'motivo', $term);
+                    $sub->orWhereHas('order', fn ($o) => DbSearch::applyOrderSearch($o, $term));
                 });
             })
             ->orderByRaw("CASE estado WHEN 'abierto' THEN 1 WHEN 'atendido' THEN 2 ELSE 3 END")

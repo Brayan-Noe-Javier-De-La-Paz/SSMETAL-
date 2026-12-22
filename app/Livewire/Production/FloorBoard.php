@@ -5,6 +5,7 @@ namespace App\Livewire\Production;
 use App\Models\MeltItem;
 use App\Models\User;
 use App\Services\Floor\FloorCheckoffService;
+use App\Support\DbSearch;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -144,7 +145,7 @@ class FloorBoard extends Component
         $today = CarbonImmutable::today();
         $weekStart = $today->startOfWeek()->toDateString();
         $weekEnd = $today->endOfWeek()->toDateString();
-        $like = trim($this->search) !== '' ? '%'.trim($this->search).'%' : null;
+        $term = trim($this->search);
 
         $items = MeltItem::query()
             ->with([
@@ -163,11 +164,10 @@ class FloorBoard extends Component
                     $q->whereBetween('fecha', [$weekStart, $weekEnd]);
                 }
             })
-            ->when($like, function ($q) use ($like): void {
-                $q->where(function ($sub) use ($like): void {
-                    $sub->whereHas('melt', fn ($m) => $m->where('codigo', 'like', $like))
-                        ->orWhereHas('order', fn ($o) => $o->where('codigo', 'like', $like))
-                        ->orWhereHas('order.product', fn ($p) => $p->where('nombre', 'like', $like));
+            ->when($term !== '', function ($q) use ($term): void {
+                $q->where(function ($sub) use ($term): void {
+                    $sub->whereHas('melt', fn ($m) => DbSearch::whereCode($m, 'codigo', $term))
+                        ->orWhereHas('order', fn ($o) => DbSearch::applyOrderSearch($o, $term));
                 });
             })
             ->get()

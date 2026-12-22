@@ -11,6 +11,7 @@ use App\Services\Engineering\ProcessSheetService;
 use App\Services\Floor\ChecklistService;
 use App\Services\Models\ModelWorkflowService;
 use App\Services\Quality\QualityGateService;
+use App\Support\DbSearch;
 use App\Support\Labels;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
@@ -291,7 +292,7 @@ class TechnicalValidation extends Component
         $user = $this->currentUser();
         abort_unless($user && $user->activo, 403);
 
-        $like = trim($this->search) !== '' ? '%'.trim($this->search).'%' : null;
+        $term = trim($this->search);
 
         $orders = Order::query()
             ->with([
@@ -309,13 +310,7 @@ class TechnicalValidation extends Component
                     ->orWhere('dibujo_estado', 'levantamiento_ingenieria')
                     ->orWhere('es_proyecto_nuevo', true);
             })
-            ->when($like, function ($q) use ($like): void {
-                $q->where(function ($sub) use ($like): void {
-                    $sub->whereLike('codigo', $like)
-                        ->orWhereHas('product', fn ($p) => $p->whereLike('nombre', $like))
-                        ->orWhereHas('purchaseOrder.client', fn ($c) => $c->whereLike('nombre', $like));
-                });
-            })
+            ->when($term !== '', fn ($q) => DbSearch::applyOrderSearch($q, $term))
             ->orderByDesc('creado_en')
             ->limit(60)
             ->get();

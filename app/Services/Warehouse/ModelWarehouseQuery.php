@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Models\WarehouseModel;
 use App\Services\Floor\ChecklistService;
+use App\Support\DbSearch;
 use App\Support\Labels;
 use App\Support\Ui\SearchableOptions;
 use Illuminate\Database\Eloquent\Collection;
@@ -98,7 +99,7 @@ class ModelWarehouseQuery
      */
     private function loadModels(string $search, string $statusFilter): Collection
     {
-        $like = trim($search) !== '' ? '%'.trim($search).'%' : null;
+        $term = trim($search);
 
         return WarehouseModel::query()
             ->with([
@@ -107,12 +108,12 @@ class ModelWarehouseQuery
                 'movements' => fn ($q) => $q->latest('creado_en')->limit(2),
             ])
             ->when($statusFilter !== '', fn ($q) => $q->where('estado', $statusFilter))
-            ->when($like, function ($q) use ($like): void {
-                $q->where(function ($sub) use ($like): void {
-                    $sub->whereLike('codigo_interno', $like)
-                        ->orWhereLike('nombre', $like)
-                        ->orWhereLike('zona', $like)
-                        ->orWhereLike('estante', $like);
+            ->when($term !== '', function ($q) use ($term): void {
+                $q->where(function ($sub) use ($term): void {
+                    DbSearch::whereCode($sub, 'codigo_interno', $term);
+                    DbSearch::orWhereText($sub, 'nombre', $term);
+                    DbSearch::orWhereText($sub, 'zona', $term);
+                    DbSearch::orWhereCode($sub, 'estante', $term);
                 });
             })
             ->orderBy('codigo_interno')

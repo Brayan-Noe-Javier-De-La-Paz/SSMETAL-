@@ -11,6 +11,7 @@ use App\Services\Engineering\AttachmentService;
 use App\Services\Floor\ChecklistService;
 use App\Services\Quality\QualityGateService;
 use App\Services\Quality\ValidationFormService;
+use App\Support\DbSearch;
 use App\Support\Labels;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
@@ -379,7 +380,7 @@ class EngineeringModelValidation extends Component
     /** @return \Illuminate\Database\Eloquent\Collection<int, Order> */
     private function loadOrders(): \Illuminate\Database\Eloquent\Collection
     {
-        $like = trim($this->search) !== '' ? '%'.trim($this->search).'%' : null;
+        $term = trim($this->search);
 
         return Order::query()
             ->with([
@@ -393,14 +394,7 @@ class EngineeringModelValidation extends Component
                 'carRequests.creator:id,nombre',
             ])
             ->whereNull('pedido_padre_id')
-            ->when($like, function ($q) use ($like): void {
-                $q->where(function ($sub) use ($like): void {
-                    $sub->whereLike('codigo', $like)
-                        ->orWhereHas('product', fn ($p) => $p->whereLike('nombre', $like))
-                        ->orWhereHas('purchaseOrder', fn ($po) => $po->whereLike('numero_interno', $like))
-                        ->orWhereHas('purchaseOrder.client', fn ($c) => $c->whereLike('nombre', $like));
-                });
-            })
+            ->when($term !== '', fn ($q) => DbSearch::applyOrderSearch($q, $term))
             ->orderByDesc('actualizado_en')
             ->limit(60)
             ->get();
@@ -427,7 +421,7 @@ class EngineeringModelValidation extends Component
     /**
      * @param  \Illuminate\Database\Eloquent\Collection<int, Order>  $orders
      * @param  \Illuminate\Support\Collection<int, \Illuminate\Support\Collection<int, Attachment>>  $attachmentsByOrder
-     * @param  \Illuminate\Support\Collection<int, ValidationForm>  $ingFormsByOrder
+     * @param  \Illuminate\Support\Collection<int, \Illuminate\Support\Collection<int, ValidationForm>>  $dimensionalFormsByOrder
      * @return array{0: array<int, array<string, mixed>>, 1: array{pending: int, waiting_model: int, validated: int, all: int}}
      */
     private function buildBoardRows(

@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Support\AuditLogPresenter;
+use App\Support\DbSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
@@ -66,15 +67,19 @@ class AuditLogViewer extends Component
             ->when($this->from !== '' && strtotime($this->from), fn (Builder $q) => $q->whereDate('creado_en', '>=', $this->from))
             ->when($this->to !== '' && strtotime($this->to), fn (Builder $q) => $q->whereDate('creado_en', '<=', $this->to))
             ->when(trim($this->search) !== '', function (Builder $q): void {
-                $like = '%'.trim($this->search).'%';
+                $term = trim($this->search);
+                $like = '%'.$term.'%';
                 $driver = DB::getDriverName();
-                $q->where(function (Builder $sub) use ($like, $driver): void {
-                    $sub->whereLike('accion', $like)
-                        ->orWhereLike('entidad', $like)
-                        ->orWhereHas('user', fn (Builder $u) => $u->whereLike('nombre', $like)->orWhereLike('usuario', $like));
+                $q->where(function (Builder $sub) use ($term, $like, $driver): void {
+                    DbSearch::whereCode($sub, 'accion', $term);
+                    DbSearch::orWhereCode($sub, 'entidad', $term);
+                    $sub->orWhereHas('user', function (Builder $u) use ($term): void {
+                        DbSearch::whereText($u, 'nombre', $term);
+                        DbSearch::orWhereCode($u, 'usuario', $term);
+                    });
 
                     if ($driver === 'pgsql') {
-                        $sub->orWhereRaw('CAST(detalles AS TEXT) ILIKE ?', [$like]);
+                        $sub->orWhereRaw('ssmf_unaccent(CAST(detalles AS TEXT)) ILIKE ssmf_unaccent(?)', [$like]);
                     } elseif (in_array($driver, ['mysql', 'mariadb'], true)) {
                         $sub->orWhereRaw('CAST(detalles AS CHAR) LIKE ?', [$like]);
                     } else {

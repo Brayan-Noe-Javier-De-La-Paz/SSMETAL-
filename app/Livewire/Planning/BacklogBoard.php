@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\ProcessStatus;
 use App\Models\User;
 use App\Services\Planning\OrderIntakeService;
+use App\Support\DbSearch;
 use App\Support\Labels;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -323,19 +324,7 @@ class BacklogBoard extends Component
             $query->whereDate('inicio_programacion', '<=', $this->to);
         }
         if (trim($this->search) !== '') {
-            $raw = trim($this->search);
-            if (Str::isUuid($raw)) {
-                $query->where('uuid', $raw);
-            } else {
-                $term = '%'.$raw.'%';
-                $query->where(function (Builder $q) use ($term): void {
-                    $q->whereLike('codigo', $term)
-                        ->orWhereHas('product', fn ($p) => $p->whereLike('nombre', $term)->orWhereLike('codigo_interno', $term))
-                        ->orWhereHas('purchaseOrder', fn ($p) => $p->whereLike('numero_interno', $term)
-                            ->orWhereLike('numero_externo', $term)
-                            ->orWhereHas('client', fn ($c) => $c->whereLike('nombre', $term)));
-                });
-            }
+            DbSearch::applyOrderSearch($query, $this->search);
         }
 
         return $query;

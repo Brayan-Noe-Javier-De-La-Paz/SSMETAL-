@@ -6,9 +6,9 @@ use App\Models\Company;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Floor\ChecklistService;
+use App\Support\DbSearch;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Str;
 
 /**
  * Consulta paginada y resumen por 6 bloques para el directorio de Progreso de pedidos.
@@ -93,19 +93,7 @@ class OrderProgressListQuery
         }
 
         if ($search !== '') {
-            if (Str::isUuid($search)) {
-                $query->where('uuid', $search);
-            } else {
-                $term = "%{$search}%";
-                $query->where(function (Builder $q) use ($term): void {
-                    $q->whereLike('codigo', $term)
-                        ->orWhereHas('product', fn (Builder $p) => $p->whereLike('nombre', $term)->orWhereLike('codigo_interno', $term))
-                        ->orWhereHas('purchaseOrder', fn (Builder $p) => $p
-                            ->whereLike('numero_interno', $term)
-                            ->orWhereLike('numero_externo', $term)
-                            ->orWhereHas('client', fn (Builder $c) => $c->whereLike('nombre', $term)));
-                });
-            }
+            DbSearch::applyOrderSearch($query, $search);
         }
 
         return $query;

@@ -5,6 +5,7 @@ namespace App\Livewire\Reports;
 use App\Models\Company;
 use App\Models\User;
 use App\Models\WorkOrder;
+use App\Support\DbSearch;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -73,12 +74,10 @@ class ReportsCenter extends Component
             ->when($this->from !== '' && strtotime($this->from), fn (Builder $q) => $q->whereDate('terminado_en', '>=', $this->from))
             ->when($this->to !== '' && strtotime($this->to), fn (Builder $q) => $q->whereDate('terminado_en', '<=', $this->to))
             ->when(trim($this->search) !== '', function (Builder $q): void {
-                $like = '%'.trim($this->search).'%';
-                $q->where(function (Builder $sub) use ($like): void {
-                    $sub->where('codigo', 'like', $like)
-                        ->orWhereHas('order', fn (Builder $o) => $o->where('codigo', 'like', $like)
-                            ->orWhereHas('product', fn (Builder $p) => $p->where('nombre', 'like', $like))
-                            ->orWhereHas('purchaseOrder.client', fn (Builder $c) => $c->where('nombre', 'like', $like)));
+                $term = trim($this->search);
+                $q->where(function (Builder $sub) use ($term): void {
+                    DbSearch::whereCode($sub, 'codigo', $term);
+                    $sub->orWhereHas('order', fn (Builder $o) => DbSearch::applyOrderSearch($o, $term));
                 });
             })
             ->orderByDesc('terminado_en');

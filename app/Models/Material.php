@@ -8,6 +8,15 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
+/**
+ * @property int $id
+ * @property bool $exists
+ * @property string $uuid
+ * @property string $nombre
+ * @property string|null $descripcion
+ * @property string $tipo
+ * @property string|null $familia_carga
+ */
 class Material extends Model
 {
     use HasUuid;

@@ -6,6 +6,7 @@ use App\Models\Attachment;
 use App\Models\Company;
 use App\Models\Order;
 use App\Services\Floor\ChecklistService;
+use App\Support\DbSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -28,7 +29,7 @@ class ModelWorkflowQuery
         string $companyId,
         ?int $selectedOrderId,
     ): array {
-        $like = trim($search) !== '' ? '%'.trim($search).'%' : null;
+        $term = trim($search);
 
         $orders = Order::query()
             ->with([
@@ -47,16 +48,7 @@ class ModelWorkflowQuery
                 'purchaseOrder',
                 fn (Builder $po) => $po->where('empresa_id', (int) $companyId),
             ))
-            ->when($like, function (Builder $q) use ($like): void {
-                $q->where(function (Builder $sub) use ($like): void {
-                    $sub->whereLike('codigo', $like)
-                        ->orWhereHas('product', fn (Builder $p) => $p->whereLike('nombre', $like)
-                            ->orWhereLike('codigo_interno', $like))
-                        ->orWhereHas('purchaseOrder', fn (Builder $po) => $po->whereLike('numero_interno', $like)
-                            ->orWhereLike('numero_externo', $like)
-                            ->orWhereHas('client', fn (Builder $c) => $c->whereLike('nombre', $like)));
-                });
-            })
+            ->when($term !== '', fn (Builder $q) => DbSearch::applyOrderSearch($q, $term))
             ->orderByDesc('actualizado_en')
             ->orderByDesc('id')
             ->limit(80)

@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\Orders\OrderEditService;
+use App\Support\DbSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -295,7 +296,7 @@ class OrderEditor extends Component
         $user = $this->currentUser();
         abort_unless($user && $user->activo && $user->canManage(), 403);
 
-        $like = trim($this->search) !== '' ? '%'.trim($this->search).'%' : null;
+        $term = trim($this->search);
 
         $orders = Order::query()
             ->with([
@@ -306,14 +307,7 @@ class OrderEditor extends Component
                 'processStatus:id,codigo,nombre',
             ])
             ->whereNull('pedido_padre_id')
-            ->when($like, function ($q) use ($like): void {
-                $q->where(function ($sub) use ($like): void {
-                    $sub->whereLike('codigo', $like)
-                        ->orWhereHas('product', fn ($p) => $p->whereLike('nombre', $like))
-                        ->orWhereHas('purchaseOrder', fn ($po) => $po->whereLike('numero_interno', $like))
-                        ->orWhereHas('purchaseOrder.client', fn ($c) => $c->whereLike('nombre', $like));
-                });
-            })
+            ->when($term !== '', fn ($q) => DbSearch::applyOrderSearch($q, $term))
             ->orderByDesc('creado_en')
             ->limit(60)
             ->get();
@@ -341,7 +335,7 @@ class OrderEditor extends Component
             ? $castingLevels->firstWhere('id', $this->nivel_fundicion_id)
             : $castingLevels->firstWhere('nivel', 3);
         $totalLevelCharacteristics = max(1, (int) $castingLevels->max(
-            static fn (\App\Models\CastingLevel $l): int => count($l->caracteristicas ?? [])
+            static fn (mixed $l): int => $l instanceof \App\Models\CastingLevel ? count($l->caracteristicas ?? []) : 0
         ));
 
         return view('livewire.orders.order-editor', [

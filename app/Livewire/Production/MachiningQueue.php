@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\ProcessChecklistStep;
 use App\Models\User;
 use App\Services\Floor\ChecklistService;
+use App\Support\DbSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -72,7 +73,7 @@ class MachiningQueue extends Component
         $user = $this->currentUser();
         abort_unless($user && $user->activo, 403);
 
-        $like = trim($this->search) !== '' ? '%'.trim($this->search).'%' : null;
+        $term = trim($this->search);
 
         $orders = Order::query()
             ->with([
@@ -87,13 +88,7 @@ class MachiningQueue extends Component
                 $q->where('maquinado_confirmado', true)
                     ->orWhere(fn ($sub) => $sub->whereNull('maquinado_confirmado')->where('requiere_maquinado', true));
             })
-            ->when($like, function ($q) use ($like): void {
-                $q->where(function ($sub) use ($like): void {
-                    $sub->whereLike('codigo', $like)
-                        ->orWhereHas('product', fn ($p) => $p->whereLike('nombre', $like))
-                        ->orWhereHas('purchaseOrder.client', fn ($c) => $c->whereLike('nombre', $like));
-                });
-            })
+            ->when($term !== '', fn ($q) => DbSearch::applyOrderSearch($q, $term))
             ->orderByDesc('actualizado_en')
             ->limit(40)
             ->get();

@@ -15,6 +15,7 @@ use App\Models\PurchaseOrder;
 use App\Services\DocumentCode;
 use App\Services\Engineering\AttachmentService;
 use App\Support\AuditLogPresenter;
+use App\Support\DbSearch;
 use App\Support\Format;
 use App\Support\InputRules;
 use App\Support\Labels;
@@ -109,9 +110,30 @@ class CatalogController extends Controller
     {
         abort_unless($r->user()->canManage(), 403);
         [$class, $title, $fields] = $this->definition($catalog);
+        /** @var Model $editing */
         $editing = $r->filled('edit') ? $class::findOrFail($r->integer('edit')) : new $class;
         $q = trim((string) $r->query('q', ''));
 
+        $records = $this->buildCatalogIndexQuery($class, $catalog, $q, $editing)
+            ->paginate(30)
+            ->withQueryString();
+
+        [$materialPdfById, $editingMaterialPdf] = $this->loadMaterialPdfs(
+            $catalog,
+            $records->getCollection()->pluck('id')->all(),
+            $editing,
+        );
+
+        return view(
+            'catalogs.index',
+            compact('catalog', 'title', 'fields', 'editing', 'q', 'records', 'materialPdfById', 'editingMaterialPdf')
+                + $this->catalogViewExtras($catalog),
+        );
+    }
+
+    /** @param class-string<Model> $class */
+    private function buildCatalogIndexQuery(string $class, string $catalog, string $q, Model $editing): Builder
+    {
         /** @var Builder $query */
         $query = $class::query();
         if ($q !== '') {
@@ -135,18 +157,31 @@ class CatalogController extends Controller
             $orderedQuery->with(['company:id,codigo,nombre', 'client:id,nombre']);
         }
 
-        $records = $orderedQuery->paginate(30)->withQueryString();
-        $materialPdfById = $catalog === 'materiales'
-            ? Attachment::query()
+        return $orderedQuery;
+    }
+
+    /**
+     * @param  array<int, mixed>  $recordIds
+     * @return array{0: \Illuminate\Support\Collection<int, Attachment>, 1: Attachment|null}
+     */
+    private function loadMaterialPdfs(string $catalog, array $recordIds, Model $editing): array
+    {
+        if ($catalog !== 'materiales') {
+            return [collect(), null];
+        }
+
+        $byId = $recordIds === []
+            ? collect()
+            : Attachment::query()
                 ->where('entidad_tipo', Material::class)
                 ->where('categoria', 'especificacion')
-                ->whereIn('entidad_id', $records->getCollection()->pluck('id')->all())
+                ->whereIn('entidad_id', $recordIds)
                 ->orderByDesc('id')
                 ->get()
                 ->unique('entidad_id')
-                ->keyBy('entidad_id')
-            : collect();
-        $editingMaterialPdf = ($catalog === 'materiales' && $editing instanceof Material && $editing->exists)
+                ->keyBy('entidad_id');
+
+        $editingPdf = ($editing instanceof Material && $editing->exists)
             ? Attachment::query()
                 ->where('entidad_tipo', Material::class)
                 ->where('entidad_id', $editing->id)
@@ -155,40 +190,44 @@ class CatalogController extends Controller
                 ->first()
             : null;
 
-        return view(
-            'catalogs.index',
-            compact('catalog', 'title', 'fields', 'editing', 'q', 'records', 'materialPdfById', 'editingMaterialPdf') + [
-                'empresas' => $catalog === 'purchases' ? Company::query()->orderBy('codigo')->get(['id', 'codigo', 'nombre']) : collect(),
-                'clientes' => $catalog === 'purchases' ? Client::query()->orderBy('nombre')->get(['id', 'nombre']) : collect(),
-                'materiales' => $catalog === 'productos' ? Material::query()->orderBy('nombre')->get(['id', 'nombre']) : collect(),
-                'contactTitleOptions' => Labels::options('contact_title'),
-                'fiscalAlerts' => $catalog === 'clientes' ? FiscalAlerts::summary() : ['expired_count' => 0, 'soon_count' => 0, 'total_count' => 0, 'items' => collect()],
-                'materialKindOptions' => Labels::options('material_kind'),
-                'materialLoadFamilyOptions' => Material::loadGroupOptions(),
-                'pendingMaterialSpecs' => $catalog === 'materiales'
-                    ? MaterialSpecification::query()->with('material:id,nombre')->where('estado', 'pendiente')->latest('id')->limit(20)->get()
-                    : collect(),
-                'levelCharacteristicOptions' => CastingLevel::availableCharacteristics(),
-                'furnaceStatusOptions' => Labels::options('furnace_status'),
-                'counts' => app()->runningUnitTests()
-                    ? [
-                        'clientes' => Client::count(),
-                        'materiales' => Material::count(),
-                        'productos' => Product::count(),
-                        'hornos' => Furnace::count(),
-                        'purchases' => PurchaseOrder::count(),
-                        'levels' => CastingLevel::count(),
-                    ]
-                    : Cache::remember('ssmf_catalog_counts_v1', now()->addSeconds(60), static fn (): array => [
-                        'clientes' => Client::count(),
-                        'materiales' => Material::count(),
-                        'productos' => Product::count(),
-                        'hornos' => Furnace::count(),
-                        'purchases' => PurchaseOrder::count(),
-                        'levels' => CastingLevel::count(),
-                    ]),
-            ],
-        );
+        return [$byId, $editingPdf];
+    }
+
+    /** @return array<string, mixed> */
+    private function catalogViewExtras(string $catalog): array
+    {
+        return [
+            'empresas' => $catalog === 'purchases' ? Company::query()->orderBy('codigo')->get(['id', 'codigo', 'nombre']) : collect(),
+            'clientes' => $catalog === 'purchases' ? Client::query()->orderBy('nombre')->get(['id', 'nombre']) : collect(),
+            'materiales' => $catalog === 'productos' ? Material::query()->orderBy('nombre')->get(['id', 'nombre']) : collect(),
+            'contactTitleOptions' => Labels::options('contact_title'),
+            'fiscalAlerts' => $catalog === 'clientes' ? FiscalAlerts::summary() : ['expired_count' => 0, 'soon_count' => 0, 'total_count' => 0, 'items' => collect()],
+            'materialKindOptions' => Labels::options('material_kind'),
+            'materialLoadFamilyOptions' => Material::loadGroupOptions(),
+            'pendingMaterialSpecs' => $catalog === 'materiales'
+                ? MaterialSpecification::query()->with('material:id,nombre')->where('estado', 'pendiente')->latest('id')->limit(20)->get()
+                : collect(),
+            'levelCharacteristicOptions' => CastingLevel::availableCharacteristics(),
+            'furnaceStatusOptions' => Labels::options('furnace_status'),
+            'counts' => $this->catalogCounts(),
+        ];
+    }
+
+    /** @return array<string, int> */
+    private function catalogCounts(): array
+    {
+        $load = static fn (): array => [
+            'clientes' => Client::count(),
+            'materiales' => Material::count(),
+            'productos' => Product::count(),
+            'hornos' => Furnace::count(),
+            'purchases' => PurchaseOrder::count(),
+            'levels' => CastingLevel::count(),
+        ];
+
+        return app()->runningUnitTests()
+            ? $load()
+            : Cache::remember('ssmf_catalog_counts_v1', now()->addSeconds(60), $load);
     }
 
     public function save(Request $r, string $catalog, ?int $id = null): RedirectResponse
@@ -573,35 +612,48 @@ class CatalogController extends Controller
         $like = "%{$term}%";
 
         match ($catalog) {
-            'clientes' => $query->where(fn (Builder $q) => $q->whereLike('nombre', $like)
-                ->orWhereLike('razon_social', $like)
-                ->orWhereLike('rfc', $like)
-                ->orWhereLike('uso_cfdi', $like)
-                ->orWhereLike('correo_empresa', $like)
-                ->orWhereLike('correo', $like)
-                ->orWhereLike('telefono', $like)
-                ->orWhereLike('contacto_nombre', $like)
-                ->orWhereLike('contacto_nombres', $like)
-                ->orWhereLike('contacto_apellido_paterno', $like)
-                ->orWhereLike('contacto_apellido_materno', $like)
-                ->orWhereLike('ciudad_estado', $like)),
-            'materiales' => $query->where(fn (Builder $q) => $q->whereLike('nombre', $like)
-                ->orWhereLike('tipo', $like)
-                ->orWhereLike('descripcion', $like)),
-            'productos' => $query->where(fn (Builder $q) => $q->whereLike('codigo_interno', $like)
-                ->orWhereLike('codigo_cliente', $like)
-                ->orWhereLike('nombre', $like)
-                ->orWhereHas('material', fn (Builder $m) => $m->whereLike('nombre', $like))),
-            'hornos' => $query->where(fn (Builder $q) => $q->whereLike('nombre', $like)
-                ->orWhereLike('estado', $like)),
-            'purchases' => $query->where(fn (Builder $q) => $q->whereLike('numero_interno', $like)
-                ->orWhereLike('numero_externo', $like)
-                ->orWhereHas('client', fn (Builder $c) => $c->whereLike('nombre', $like))),
+            'clientes' => $query->where(function (Builder $q) use ($term): void {
+                DbSearch::whereText($q, 'nombre', $term);
+                DbSearch::orWhereText($q, 'razon_social', $term);
+                DbSearch::orWhereCode($q, 'rfc', $term);
+                DbSearch::orWhereCode($q, 'uso_cfdi', $term);
+                DbSearch::orWhereCode($q, 'correo_empresa', $term);
+                DbSearch::orWhereCode($q, 'correo', $term);
+                DbSearch::orWhereCode($q, 'telefono', $term);
+                DbSearch::orWhereText($q, 'contacto_nombre', $term);
+                DbSearch::orWhereText($q, 'contacto_nombres', $term);
+                DbSearch::orWhereText($q, 'contacto_apellido_paterno', $term);
+                DbSearch::orWhereText($q, 'contacto_apellido_materno', $term);
+                DbSearch::orWhereText($q, 'ciudad_estado', $term);
+            }),
+            'materiales' => $query->where(function (Builder $q) use ($term): void {
+                DbSearch::whereText($q, 'nombre', $term);
+                DbSearch::orWhereCode($q, 'tipo', $term);
+                DbSearch::orWhereText($q, 'descripcion', $term);
+            }),
+            'productos' => $query->where(function (Builder $q) use ($term): void {
+                DbSearch::whereCode($q, 'codigo_interno', $term);
+                DbSearch::orWhereCode($q, 'codigo_cliente', $term);
+                DbSearch::orWhereText($q, 'nombre', $term);
+                $q->orWhereHas('material', fn (Builder $m) => DbSearch::whereText($m, 'nombre', $term));
+            }),
+            'hornos' => $query->where(function (Builder $q) use ($term): void {
+                DbSearch::whereText($q, 'nombre', $term);
+                DbSearch::orWhereCode($q, 'estado', $term);
+            }),
+            'purchases' => $query->where(function (Builder $q) use ($term): void {
+                DbSearch::whereCode($q, 'numero_interno', $term);
+                DbSearch::orWhereCode($q, 'numero_externo', $term);
+                $q->orWhereHas('client', function (Builder $c) use ($term): void {
+                    DbSearch::whereText($c, 'nombre', $term);
+                    DbSearch::orWhereText($c, 'razon_social', $term);
+                });
+            }),
             'levels' => $query->where(function (Builder $q) use ($like, $term): void {
-                $q->whereLike('nombre', $like);
+                DbSearch::whereText($q, 'nombre', $term);
                 $driver = DB::getDriverName();
                 if ($driver === 'pgsql') {
-                    $q->orWhereRaw('CAST(caracteristicas AS TEXT) ILIKE ?', [$like]);
+                    $q->orWhereRaw('ssmf_unaccent(CAST(caracteristicas AS TEXT)) ILIKE ssmf_unaccent(?)', [$like]);
                 } elseif (in_array($driver, ['mysql', 'mariadb'], true)) {
                     $q->orWhereRaw('CAST(caracteristicas AS CHAR) LIKE ?', [$like]);
                 } else {

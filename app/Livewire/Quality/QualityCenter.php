@@ -11,6 +11,7 @@ use App\Models\WorkOrder;
 use App\Services\Floor\ChecklistService;
 use App\Services\Quality\QualityGateService;
 use App\Services\Quality\ValidationFormService;
+use App\Support\DbSearch;
 use App\Support\Modules;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
@@ -331,9 +332,9 @@ class QualityCenter extends Component
         $user = $this->currentUser();
         abort_unless($user && $user->activo, 403);
 
-        $like = trim($this->search) !== '' ? '%'.trim($this->search).'%' : null;
-        $gate1 = $this->buildGate1Data($like, $checklist, $validationForms);
-        $workOrders = $this->tab === 'inspecciones' ? $this->loadGate2WorkOrders($like) : collect();
+        $searchTerm = trim($this->search);
+        $gate1 = $this->buildGate1Data($searchTerm, $checklist, $validationForms);
+        $workOrders = $this->tab === 'inspecciones' ? $this->loadGate2WorkOrders($searchTerm) : collect();
 
         $mtlByOrder = $workOrders->isEmpty()
             ? collect()
@@ -346,7 +347,7 @@ class QualityCenter extends Component
                 ->groupBy('pedido_id')
                 ->map(static fn ($g) => $g->first());
 
-        $qualityForms = $this->tab === 'formatos' ? $this->loadQualityForms($like) : collect();
+        $qualityForms = $this->tab === 'formatos' ? $this->loadQualityForms($searchTerm) : collect();
         $orderOptions = $this->tab === 'formatos'
             ? Order::query()
                 ->with(['product:id,nombre', 'purchaseOrder.client:id,nombre'])
@@ -369,51 +370,12 @@ class QualityCenter extends Component
     }
 
     /** @return array{rows: array<int, array<string, mixed>>, counts: array<string, int>} */
-    private function buildGate1Data(?string $like, ChecklistService $checklist, ValidationFormService $validationForms): array
+    private function buildGate1Data(string $searchTerm, ChecklistService $checklist, ValidationFormService $validationForms): array
     {
-        $orders = Order::query()
-            ->with([
-                'purchaseOrder.company:id,codigo',
-                'purchaseOrder.client:id,nombre',
-                'product:id,nombre',
-                'warehouseModel:id,codigo_interno,zona,estante,repisa',
-                'engineeringModelReleasedBy:id,nombre',
-                'checklistSteps',
-                'carRequests.creator:id,nombre',
-                'carRequests.handler:id,nombre',
-            ])
-            ->whereNull('pedido_padre_id')
-            ->when($like, function ($q) use ($like): void {
-                $q->where(function ($sub) use ($like): void {
-                    $sub->whereLike('codigo', $like)
-                        ->orWhereHas('product', fn ($p) => $p->whereLike('nombre', $like))
-                        ->orWhereHas('purchaseOrder', fn ($po) => $po->whereLike('numero_interno', $like))
-                        ->orWhereHas('purchaseOrder.client', fn ($c) => $c->whereLike('nombre', $like));
-                });
-            })
-            ->orderByDesc('actualizado_en')
-            ->limit(40)
-            ->get();
-
+        $orders = $this->loadGate1Orders($searchTerm);
         $orderIds = $orders->pluck('id')->all();
-        $attachmentsByOrder = $orderIds === []
-            ? collect()
-            : Attachment::query()
-                ->where('entidad_tipo', Order::class)
-                ->whereIn('entidad_id', $orderIds)
-                ->orderByDesc('creado_en')
-                ->get()
-                ->groupBy('entidad_id');
-
-        $dimensionalFormsByOrder = $orderIds === []
-            ? collect()
-            : ValidationForm::query()
-                ->with('signedAttachment')
-                ->whereIn('pedido_id', $orderIds)
-                ->whereIn('tipo_formato', ValidationFormService::CYCLE_SCOPED_TYPES)
-                ->orderByDesc('id')
-                ->get()
-                ->groupBy('pedido_id');
+        $attachmentsByOrder = $this->loadGate1Attachments($orderIds);
+        $dimensionalFormsByOrder = $this->loadGate1DimensionalForms($orderIds);
 
         $counts = [
             'all' => $orders->count(),
@@ -426,74 +388,17 @@ class QualityCenter extends Component
         $gate1Rows = [];
         foreach ($orders as $order) {
             /** @var Order $order */
-            $steps = $order->checklistSteps->count() >= 13
-                ? $order->checklistSteps
-                : $checklist->ensureForOrder($order);
-
-            /** @var ProcessChecklistStep|null $gate1Step */
-            $gate1Step = $steps->firstWhere('numero', 4);
-            $stepStatus = $gate1Step?->estado ?? 'pendiente';
-            $hasOpenCar = $order->carRequests->contains(fn ($c): bool => $c->estado === 'abierto');
-            $hasEngValidation = $order->hasEngineeringModelRelease();
-            $isReleased = $stepStatus === 'completado' || $order->modelo_estado === 'liberado';
-            $readyForQuality = ! $isReleased && ! $hasOpenCar && $stepStatus === 'en_curso' && $hasEngValidation;
-            $waitingEngValidation = ! $isReleased && ! $hasOpenCar && $stepStatus === 'en_curso' && ! $hasEngValidation;
-
-            if ($readyForQuality) {
-                $counts['ready']++;
-            }
-            if ($waitingEngValidation) {
-                $counts['engineering']++;
-            }
-            if ($hasOpenCar) {
-                $counts['car']++;
-            }
-            if ($isReleased) {
-                $counts['released']++;
-            }
-
-            if ($this->gate1Filter === 'ready' && ! $readyForQuality) {
-                continue;
-            }
-            if ($this->gate1Filter === 'engineering' && ! $waitingEngValidation) {
-                continue;
-            }
-            if ($this->gate1Filter === 'car' && ! $hasOpenCar) {
-                continue;
-            }
-            if ($this->gate1Filter === 'released' && ! $isReleased) {
-                continue;
-            }
-
-            $priority = match (true) {
-                $readyForQuality => 1,
-                $waitingEngValidation => 2,
-                $hasOpenCar => 3,
-                $stepStatus === 'pendiente' => 4,
-                default => 5,
-            };
-
-            $orderAttachments = $attachmentsByOrder[$order->id] ?? collect();
-            $orderForms = $dimensionalFormsByOrder[$order->id] ?? collect();
-            $partition = $validationForms->partitionAttachmentsForCycle($order, $orderAttachments, $orderForms);
-            $cycleNumber = $partition['cycle'];
-            $cclRdmForm = $orderForms->first(
-                static fn (ValidationForm $f): bool => $f->tipo_formato === ValidationForm::TYPE_CCL_RDM
-                    && $validationForms->formCycleNumber($f) === $cycleNumber,
+            $row = $this->buildGate1Row(
+                $order,
+                $attachmentsByOrder[$order->id] ?? collect(),
+                $dimensionalFormsByOrder[$order->id] ?? collect(),
+                $checklist,
+                $validationForms,
+                $counts,
             );
-
-            $gate1Rows[] = [
-                'order' => $order,
-                'step' => $gate1Step,
-                'cycleNumber' => $cycleNumber,
-                'attachments' => $partition['active'],
-                'previousAttachments' => $partition['previous'],
-                'cclRdmForm' => $cclRdmForm,
-                'hasSignedCclRdm' => (bool) $cclRdmForm?->isSigned(),
-                'readyForQuality' => $readyForQuality,
-                'waitingEngValidation' => $waitingEngValidation,
-                'priority' => $priority,
-            ];
+            if ($row !== null) {
+                $gate1Rows[] = $row;
+            }
         }
 
         usort($gate1Rows, static fn (array $a, array $b): int => $a['priority'] <=> $b['priority']);
@@ -504,8 +409,146 @@ class QualityCenter extends Component
         ];
     }
 
+    /** @return \Illuminate\Database\Eloquent\Collection<int, Order> */
+    private function loadGate1Orders(string $searchTerm): \Illuminate\Database\Eloquent\Collection
+    {
+        return Order::query()
+            ->with([
+                'purchaseOrder.company:id,codigo',
+                'purchaseOrder.client:id,nombre',
+                'product:id,nombre',
+                'warehouseModel:id,codigo_interno,zona,estante,repisa',
+                'engineeringModelReleasedBy:id,nombre',
+                'checklistSteps',
+                'carRequests.creator:id,nombre',
+                'carRequests.handler:id,nombre',
+            ])
+            ->whereNull('pedido_padre_id')
+            ->when($searchTerm !== '', fn ($q) => DbSearch::applyOrderSearch($q, $searchTerm))
+            ->orderByDesc('actualizado_en')
+            ->limit(40)
+            ->get();
+    }
+
+    /**
+     * @param  array<int, int>  $orderIds
+     * @return Collection<int, Collection<int, Attachment>>
+     */
+    private function loadGate1Attachments(array $orderIds): Collection
+    {
+        if ($orderIds === []) {
+            return collect();
+        }
+
+        return Attachment::query()
+            ->where('entidad_tipo', Order::class)
+            ->whereIn('entidad_id', $orderIds)
+            ->orderByDesc('creado_en')
+            ->get()
+            ->groupBy('entidad_id');
+    }
+
+    /**
+     * @param  array<int, int>  $orderIds
+     * @return Collection<int, Collection<int, ValidationForm>>
+     */
+    private function loadGate1DimensionalForms(array $orderIds): Collection
+    {
+        if ($orderIds === []) {
+            return collect();
+        }
+
+        return ValidationForm::query()
+            ->with('signedAttachment')
+            ->whereIn('pedido_id', $orderIds)
+            ->whereIn('tipo_formato', ValidationFormService::CYCLE_SCOPED_TYPES)
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy('pedido_id');
+    }
+
+    /**
+     * @param  Collection<int, Attachment>  $orderAttachments
+     * @param  Collection<int, ValidationForm>  $orderForms
+     * @param  array<string, int>  $counts
+     * @return array<string, mixed>|null
+     */
+    private function buildGate1Row(
+        Order $order,
+        Collection $orderAttachments,
+        Collection $orderForms,
+        ChecklistService $checklist,
+        ValidationFormService $validationForms,
+        array &$counts,
+    ): ?array {
+        $steps = $order->checklistSteps->count() >= 13
+            ? $order->checklistSteps
+            : $checklist->ensureForOrder($order);
+
+        /** @var ProcessChecklistStep|null $gate1Step */
+        $gate1Step = $steps->firstWhere('numero', 4);
+        $stepStatus = $gate1Step?->estado ?? 'pendiente';
+        $hasOpenCar = $order->carRequests->contains(static fn ($c): bool => $c->estado === 'abierto');
+        $hasEngValidation = $order->hasEngineeringModelRelease();
+        $isReleased = $stepStatus === 'completado' || $order->modelo_estado === 'liberado';
+        $readyForQuality = ! $isReleased && ! $hasOpenCar && $stepStatus === 'en_curso' && $hasEngValidation;
+        $waitingEngValidation = ! $isReleased && ! $hasOpenCar && $stepStatus === 'en_curso' && ! $hasEngValidation;
+
+        if ($readyForQuality) {
+            $counts['ready']++;
+        }
+        if ($waitingEngValidation) {
+            $counts['engineering']++;
+        }
+        if ($hasOpenCar) {
+            $counts['car']++;
+        }
+        if ($isReleased) {
+            $counts['released']++;
+        }
+
+        $matchesFilter = match ($this->gate1Filter) {
+            'ready' => $readyForQuality,
+            'engineering' => $waitingEngValidation,
+            'car' => $hasOpenCar,
+            'released' => $isReleased,
+            default => true,
+        };
+        if (! $matchesFilter) {
+            return null;
+        }
+
+        $priority = match (true) {
+            $readyForQuality => 1,
+            $waitingEngValidation => 2,
+            $hasOpenCar => 3,
+            $stepStatus === 'pendiente' => 4,
+            default => 5,
+        };
+
+        $partition = $validationForms->partitionAttachmentsForCycle($order, $orderAttachments, $orderForms);
+        $cycleNumber = $partition['cycle'];
+        $cclRdmForm = $orderForms->first(
+            static fn (ValidationForm $f): bool => $f->tipo_formato === ValidationForm::TYPE_CCL_RDM
+                && $validationForms->formCycleNumber($f) === $cycleNumber,
+        );
+
+        return [
+            'order' => $order,
+            'step' => $gate1Step,
+            'cycleNumber' => $cycleNumber,
+            'attachments' => $partition['active'],
+            'previousAttachments' => $partition['previous'],
+            'cclRdmForm' => $cclRdmForm,
+            'hasSignedCclRdm' => (bool) $cclRdmForm?->isSigned(),
+            'readyForQuality' => $readyForQuality,
+            'waitingEngValidation' => $waitingEngValidation,
+            'priority' => $priority,
+        ];
+    }
+
     /** @return Collection<int, WorkOrder> */
-    private function loadGate2WorkOrders(?string $like): Collection
+    private function loadGate2WorkOrders(string $searchTerm): Collection
     {
         return WorkOrder::query()
             ->with([
@@ -516,10 +559,10 @@ class QualityCenter extends Component
                 'inspections.user:id,nombre',
             ])
             ->where('estado', 'terminado')
-            ->when($like, function ($q) use ($like): void {
-                $q->where(function ($sub) use ($like): void {
-                    $sub->whereLike('codigo', $like)
-                        ->orWhereHas('order', fn($o) => $o->whereLike('codigo', $like));
+            ->when($searchTerm !== '', function ($q) use ($searchTerm): void {
+                $q->where(function ($sub) use ($searchTerm): void {
+                    DbSearch::whereCode($sub, 'codigo', $searchTerm);
+                    $sub->orWhereHas('order', fn ($o) => DbSearch::applyOrderSearch($o, $searchTerm));
                 });
             })
             ->orderByDesc('terminado_en')
@@ -528,7 +571,7 @@ class QualityCenter extends Component
     }
 
     /** @return Collection<int, ValidationForm> */
-    private function loadQualityForms(?string $like): Collection
+    private function loadQualityForms(string $searchTerm): Collection
     {
         return ValidationForm::query()
             ->with(['order.product:id,nombre', 'order.purchaseOrder.client:id,nombre', 'workOrder:id,codigo', 'signedAttachment'])
@@ -539,12 +582,10 @@ class QualityCenter extends Component
                 ValidationForm::TYPE_CCL_RDM,
             ])
             ->when($this->formatTypeFilter !== 'all', fn ($q) => $q->where('tipo_formato', $this->formatTypeFilter))
-            ->when($like, function ($q) use ($like): void {
-                $q->where(function ($sub) use ($like): void {
-                    $sub->whereLike('folio', $like)
-                        ->orWhereHas('order', fn ($o) => $o->whereLike('codigo', $like))
-                        ->orWhereHas('order.product', fn ($p) => $p->whereLike('nombre', $like))
-                        ->orWhereHas('order.purchaseOrder.client', fn ($c) => $c->whereLike('nombre', $like));
+            ->when($searchTerm !== '', function ($q) use ($searchTerm): void {
+                $q->where(function ($sub) use ($searchTerm): void {
+                    DbSearch::whereCode($sub, 'folio', $searchTerm);
+                    $sub->orWhereHas('order', fn ($o) => DbSearch::applyOrderSearch($o, $searchTerm));
                 });
             })
             ->orderByDesc('id')

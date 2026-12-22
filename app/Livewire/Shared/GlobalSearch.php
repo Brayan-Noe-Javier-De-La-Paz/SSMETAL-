@@ -6,7 +6,9 @@ use App\Models\Client;
 use App\Models\Order;
 use App\Models\WarehouseModel;
 use App\Models\WorkOrder;
+use App\Support\DbSearch;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Livewire\Component;
@@ -48,17 +50,9 @@ class GlobalSearch extends Component
             ->select(['id', 'uuid', 'codigo', 'tipo_pedido', 'producto_id', 'peso_por_fundir_kg'])
             ->with('product:id,nombre');
 
-        if (Str::isUuid($term)) {
-            return $query->where('uuid', $term)->limit(5)->get();
-        }
+        DbSearch::applyOrderSearch($query, $term);
 
-        $like = "%{$term}%";
-
-        return $query
-            ->whereLike('codigo', $like)
-            ->orWhereHas('product', fn ($q) => $q->whereLike('nombre', $like)->orWhereLike('codigo_interno', $like))
-            ->limit(5)
-            ->get();
+        return $query->limit(5)->get();
     }
 
     private function searchWorkOrders(string $term): Collection
@@ -70,10 +64,9 @@ class GlobalSearch extends Component
             return $query->where('uuid', $term)->limit(5)->get();
         }
 
-        return $query
-            ->whereLike('codigo', "%{$term}%")
-            ->limit(5)
-            ->get();
+        DbSearch::whereCode($query, 'codigo', $term);
+
+        return $query->limit(5)->get();
     }
 
     private function searchClients(string $term): Collection
@@ -85,13 +78,13 @@ class GlobalSearch extends Component
             return $query->where('uuid', $term)->limit(5)->get();
         }
 
-        $like = "%{$term}%";
+        $query->where(function (Builder $sub) use ($term): void {
+            DbSearch::whereText($sub, 'nombre', $term);
+            DbSearch::orWhereText($sub, 'razon_social', $term);
+            DbSearch::orWhereCode($sub, 'rfc', $term);
+        });
 
-        return $query
-            ->whereLike('nombre', $like)
-            ->orWhereLike('rfc', $like)
-            ->limit(5)
-            ->get();
+        return $query->limit(5)->get();
     }
 
     private function searchModels(string $term): Collection
@@ -103,12 +96,11 @@ class GlobalSearch extends Component
             return $query->where('uuid', $term)->limit(5)->get();
         }
 
-        $like = "%{$term}%";
+        $query->where(function (Builder $sub) use ($term): void {
+            DbSearch::whereCode($sub, 'codigo_interno', $term);
+            DbSearch::orWhereText($sub, 'nombre', $term);
+        });
 
-        return $query
-            ->whereLike('codigo_interno', $like)
-            ->orWhereLike('nombre', $like)
-            ->limit(5)
-            ->get();
+        return $query->limit(5)->get();
     }
 }

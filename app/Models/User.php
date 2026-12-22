@@ -7,6 +7,18 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
+/**
+ * @property int $id
+ * @property string $uuid
+ * @property string $nombre
+ * @property string $usuario
+ * @property string|null $correo
+ * @property string $contrasena
+ * @property int|null $empresa_id
+ * @property string $perfil
+ * @property bool $activo
+ * @property bool $modo_piso
+ */
 class User extends Authenticatable
 {
     use HasFactory, HasUuid, Notifiable;
