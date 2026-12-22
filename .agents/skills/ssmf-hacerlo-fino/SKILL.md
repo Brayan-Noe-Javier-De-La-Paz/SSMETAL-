@@ -36,11 +36,13 @@ Fino significa claro, rápido, coherente y sin detalles rotos. No significa más
 - Estados: reposo, hover, foco, pulsado, cargando y deshabilitado (con motivo visible).
 - 44 px mínimo, 56 en piso. Verbo y objeto. Al cargar, mismo ancho, shimmer `ssmf-btn-loading` (cero spinners) y sin doble envío.
 - Confirmar: pulso táctil (`ssmf-btn-confirm` / `ssmf-btn-danger`). Cancelar: retroceso suave (`ssmf-btn-cancel`).
+- **Guardar deshabilitado sin cambios reales (obligatorio en toda vista ya creada y por crear):** en cualquier formulario (edición o alta nueva), el botón Guardar / Guardar y generar PDF debe iniciar **deshabilitado** mientras no existan modificaciones reales respecto al estado inicial (o mientras no se haya capturado información válida en un formato nuevo), mostrando un aviso discreto (`Sin cambios pendientes por guardar` / `Captura al menos una medición o dato para guardar`), y volver a deshabilitarse automáticamente después de guardar.
 
 ## 6. Formularios
 - Etiqueta visible, una columna, teclado adecuado.
 - Valida al salir del campo y al enviar; error junto al campo sin borrar lo escrito.
 - Avisa antes de perder cambios.
+- **Operador / Responsable / Inspector automático (solo lectura):** el usuario que está registrando, editando o dictaminando un reporte siempre se toma automáticamente de la sesión activa (`auth()->user()->nombre`), se muestra en solo lectura y se fuerza en servidor (`#[Locked]`); nunca como input editable.
 
 ## 7. Tablas y listados
 - Máximo 6 columnas visibles; tarjetas en móvil; siempre paginado.
@@ -61,6 +63,7 @@ Fino significa claro, rápido, coherente y sin detalles rotos. No significa más
 
 ## 11. Texto
 - Vocabulario del taller; mismo nombre en botón, modal y aviso; ortografía revisada.
+- Una sola etiqueta clara por campo: nunca mezclar dos conceptos con `/` (nada de «Motivo / No conformidad» ni «Contención / Causa raíz»). Si existen dos alternativas, usa un selector exclusivo o elige un solo nombre preciso.
 
 ## 12. Rendimiento
 - Mide antes y después. Metas iniciales: menos de 20 consultas y 300 ms por interacción.
@@ -69,6 +72,7 @@ Fino significa claro, rápido, coherente y sin detalles rotos. No significa más
 ## 13. Código y datos
 - Componentes delgados, reglas en servicios, sin cadenas mágicas ni código muerto.
 - Validar y autorizar en servidor; transacciones; pruebas de caso válido, prohibido y no autorizado.
+- **Propiedad de archivos y formatos (Ver / Reemplazar / Eliminar):** en la vista dueña donde se genera o sube un archivo/formato, los archivos propios permiten **Ver**, **Reemplazar** y **Eliminar** (mientras el paso esté abierto, o con permiso Master). En cualquier otra vista donde esos documentos solo se consultan como referencia, únicamente se permite **Ver / Descargar** — nunca reemplazar ni eliminar archivos de otra área.
 
 ## 14. Accesibilidad
 - Teclado completo, foco visible, zoom 200 %, etiquetas en botones de solo icono.
@@ -129,4 +133,10 @@ Al hacer clic, en este orden:
 
 - Submenús: botón con `aria-expanded`, `x-show` + transición suave, flecha que rota (`rotate-180`). El grupo de la página actual inicia abierto.
 - No escalones la entrada de las opciones ni repitas la animación del menú al navegar.
+
+## 17. Contenedores con scroll interno y cero scroll global (`≥ lg`)
+- **Viewport fijo en escritorio (`≥ lg`):** el layout `layouts/glass.blade.php` fija `lg:h-dvh lg:overflow-hidden` con topbar y footer `shrink-0`, y `#ssmf-page-content` lleva `lg:h-full`.
+- **Scroll dentro de contenedores, no en la página:** toda vista de tablero, listado, dashboard, editor o panel usa raíz `min-w-0 w-full lg:h-full flex flex-col` y `<x-ui.page class="max-w-none w-full py-0! pb-0! flex flex-col gap-3 lg:h-full lg:overflow-hidden">` (nunca `calc(100dvh - ...)` manuales que provocan doble scroll). El scroll vive dentro de cada subcontenedor (`flex-1 min-h-0 lg:overflow-y-auto pr-1`).
+- **Tarjetas autoajustables sin huecos muertos (`items-start` + `lg:max-h-full`):** en formularios, editores y paneles laterales, usa `items-start` en el grid padre y `flex flex-col min-h-0 lg:max-h-full overflow-hidden` en la tarjeta (no `lg:h-full` fijo). Si hay pocos campos se ajusta al contenido sin espacio vacío antes del botón guardar; si crece, hace scroll **solo el cuerpo interno** (`flex-1 min-h-0 overflow-y-auto`) manteniendo fijos encabezado y pie (`shrink-0`).
+- **Encabezado compacto y guía en el footer:** el `<x-ui.page-header>` queda fijo (`shrink-0`) arriba; la guía `:help-steps="[...]"` se envía automáticamente al footer sin robar alto útil.
 
