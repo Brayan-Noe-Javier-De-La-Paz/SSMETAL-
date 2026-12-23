@@ -400,6 +400,7 @@
                     <span class="text-xs text-ok">Formato F-ING-RDM firmado listo para turnar a Calidad.</span>
                 @endif
                 <x-ui.btn
+                    size="lg"
                     variant="primary"
                     icon="state.approved"
                     wire:click="validateAndSendToQuality({{ $order->id }})"

@@ -24,7 +24,8 @@
             notes: $wire.entangle('notes'),
             action: $wire.entangle('carAction'),
             targetDate: $wire.entangle('carTargetDate'),
-            followUpText: $wire.entangle('carFollowUpText'),
+            containment: $wire.entangle('carContainment'),
+            rootCause: $wire.entangle('carRootCause'),
             carType: $wire.entangle('carType'),
             carOrigin: $wire.entangle('carOrigin'),
             carSeverity: $wire.entangle('carSeverity'),
@@ -40,7 +41,8 @@
                     && (this.carDisposition || '').trim() !== ''
                     && (this.targetDate || '').trim() !== ''
                     && (this.notes || '').trim().length >= 5
-                    && (this.followUpText || '').trim().length >= 5
+                    && (this.containment || '').trim().length >= 5
+                    && (this.rootCause || '').trim().length >= 5
                     && (this.action || '').trim().length >= 5;
             }
         }"
@@ -54,8 +56,9 @@
     <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-white/10">
         <div class="space-y-2 min-w-0">
             <div class="flex flex-wrap items-center gap-2.5">
-                <h3 class="text-lg sm:text-xl font-bold tracking-tight text-slate-50">
-                    Liberación de modelo
+                <h3 class="text-h2 text-slate-50 flex items-center gap-2.5">
+                    <x-ui.icon name="nav.quality" size="md" class="text-ember-400 shrink-0" />
+                    <span>Liberación de modelo</span>
                 </h3>
                 @if ($canShowQualityForm)
                     <span
@@ -98,7 +101,7 @@
                 @endif
             </div>
 
-            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <p class="text-body text-slate-300 leading-relaxed">
                 Aprueba y libera este modelo una vez cargado el formato F-CCL-RDM firmado, o recházalo levantando un reporte CAR o SCAR.
             </p>
         </div>
@@ -178,26 +181,26 @@
             <div x-show="mode === ''" class="space-y-3">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div class="rounded-xl border border-ok/25 bg-ok/6 p-4 space-y-2">
-                        <div class="flex items-center gap-2 text-sm font-bold text-ok">
+                        <div class="flex items-center gap-2 text-section text-ok">
                             <x-ui.icon name="state.approved" size="sm" />
                             <span>¿Qué hace «Aprobar y liberar modelo»?</span>
                         </div>
-                        <p class="text-xs text-slate-300 leading-relaxed">
+                        <p class="text-body text-slate-300 leading-relaxed">
                             Úsala cuando el modelo cumple con las cotas, tolerancias y acabado del plano en el formato <strong class="text-slate-100">F-CCL-RDM</strong>.
                         </p>
-                        <ol class="list-decimal list-inside space-y-1 text-xs text-slate-300">
+                        <ol class="list-decimal list-inside space-y-1 text-body text-slate-300">
                             <li>Genera y descarga el <strong class="text-slate-100">Acta de liberación en PDF</strong>.</li>
                             <li>Recaba las firmas requeridas y sube el acta firmada.</li>
-                            <li>Libera definitivamente el modelo y envía el pedido a <strong class="text-slate-100">Ingeniería (Hoja de proceso)</strong>.</li>
+                            <li>Libera definitivamente el modelo y envía el pedido a <strong class="text-slate-100">Producción</strong>.</li>
                         </ol>
                     </div>
 
                     <div class="rounded-xl border border-bad/25 bg-bad/6 p-4 space-y-2">
-                        <div class="flex items-center gap-2 text-sm font-bold text-bad">
+                        <div class="flex items-center gap-2 text-section text-bad">
                             <x-ui.icon name="state.car" size="sm" />
                             <span>¿Qué hace «Rechazar y levantar CAR o SCAR»?</span>
                         </div>
-                        <p class="text-xs text-slate-300 leading-relaxed">
+                        <p class="text-body text-slate-300 leading-relaxed">
                             Úsala cuando existan desviaciones dimensionales, daños o no conformidades que impidan liberar el modelo.
                         </p>
                         <ol class="list-decimal list-inside space-y-1 text-xs text-slate-300">
@@ -303,6 +306,7 @@
                         <span class="text-xs text-ok">Acta de liberación y F-CCL-RDM firmados. Listo para liberar.</span>
                     @endif
                     <x-ui.btn
+                        size="lg"
                         variant="primary"
                         icon="state.approved"
                         wire:click="releaseModel(true)"
@@ -310,7 +314,7 @@
                         wire:loading.attr="disabled"
                         :disabled="! $canApproveQuality"
                     >
-                        {{ $order->isModelOnlyRoute() ? 'Liberar y finalizar pedido' : 'Liberar y enviar a Ingeniería' }}
+                        {{ $order->isModelOnlyRoute() ? 'Liberar y finalizar pedido' : 'Liberar y enviar a Producción' }}
                     </x-ui.btn>
                 </div>
             </div>
@@ -325,32 +329,32 @@
                             <x-ui.badge variant="neutral">Ciclo #{{ $nextCycle }}</x-ui.badge>
                             <span class="text-xs font-semibold text-slate-200">Reporte de rechazo de modelo</span>
                         </div>
-                        <span class="text-[11px] text-slate-400">Datos del pedido y reporte en solo lectura</span>
+                        <span class="text-xs text-slate-400">Datos del pedido y reporte en solo lectura</span>
                     </div>
 
                     <div class="grid gap-2.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 rounded-xl border border-white/10 bg-white/3 px-3.5 py-2.5">
                         <div class="min-w-0">
-                            <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Pedido</div>
+                            <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Pedido</div>
                             <div class="text-xs font-mono font-semibold text-ember-300 truncate mt-0.5">{{ $order->codigo }}</div>
                         </div>
                         <div class="min-w-0">
-                            <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Cliente</div>
+                            <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Cliente</div>
                             <div class="text-xs font-semibold text-slate-100 truncate mt-0.5">{{ $order->purchaseOrder?->client?->nombre ?? Format::EMPTY }}</div>
                         </div>
                         <div class="min-w-0">
-                            <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Pieza</div>
+                            <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Pieza</div>
                             <div class="text-xs font-semibold text-slate-100 truncate mt-0.5">{{ $order->product?->nombre ?? Format::EMPTY }}</div>
                         </div>
                         <div class="min-w-0">
-                            <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Material</div>
+                            <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Material</div>
                             <div class="text-xs font-semibold text-slate-200 truncate mt-0.5">{{ $order->material?->nombre ?? Format::EMPTY }}</div>
                         </div>
                         <div class="min-w-0">
-                            <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Inspector (Calidad)</div>
+                            <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Inspector (Calidad)</div>
                             <div class="text-xs font-semibold text-slate-100 truncate mt-0.5">{{ $inspectorName ?: Format::EMPTY }}</div>
                         </div>
                         <div class="min-w-0">
-                            <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Ref. Verificación</div>
+                            <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Ref. Verificación</div>
                             <div class="text-xs font-mono font-semibold text-slate-200 truncate mt-0.5">{{ $cclRdmForm?->folio ?? 'Sin guardar' }}</div>
                         </div>
                     </div>
@@ -477,7 +481,7 @@
                     <div class="space-y-1">
                         <div class="flex items-center justify-between gap-2">
                             <label for="mrp-car-notes" class="{{ Presets::get('field.label') }}">Motivo técnico del rechazo <span class="text-ember-400" aria-hidden="true">*</span></label>
-                            <span class="text-[11px] text-slate-400" x-text="(notes || '').trim().length + ' caracteres (mín. 5)'"></span>
+                            <span class="text-xs text-slate-400" x-text="(notes || '').trim().length + ' caracteres (mín. 5)'"></span>
                         </div>
                         <textarea
                             id="mrp-car-notes"
@@ -491,52 +495,52 @@
                         @enderror
                     </div>
 
-                    <div
-                        class="space-y-2"
-                        x-data="{ followUpType: $wire.entangle('carFollowUpType') }"
-                    >
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <label
-                                for="mrp-car-followup"
-                                class="{{ Presets::get('field.label') }}"
-                            >
-                                <span x-text="followUpType === 'causa_raiz' ? 'Causa raíz preliminar' : 'Contención inmediata'">Contención inmediata</span>
-                                <span class="text-ember-400" aria-hidden="true">*</span>
-                            </label>
-                            <div class="inline-flex rounded-xl border border-white/10 bg-ink-950/70 p-0.5 gap-0.5" role="group" aria-label="Elegir entre contención inmediata o causa raíz preliminar">
-                                @foreach ($followUpTypes as $fKey => $fLabel)
-                                    <button
-                                        type="button"
-                                        wire:key="mrp-fu-{{ $fKey }}"
-                                        x-on:click="followUpType = '{{ $fKey }}'"
-                                        :aria-pressed="followUpType === '{{ $fKey }}' ? 'true' : 'false'"
-                                        class="min-h-9 rounded-lg px-3 py-1 text-xs font-semibold transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ember-400"
-                                        :class="followUpType === '{{ $fKey }}' ? 'bg-ember-500/20 text-ember-300 border border-ember-400/50' : 'text-slate-400 hover:text-slate-200 border border-transparent'"
-                                    >
-                                        {{ $fLabel }}
-                                    </button>
-                                @endforeach
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="mrp-car-containment" class="{{ Presets::get('field.label') }}">
+                                    Contención inmediata <span class="text-ember-400" aria-hidden="true">*</span>
+                                </label>
+                                <span class="text-xs text-slate-400" x-text="(containment || '').trim().length + ' caracteres (mín. 5)'"></span>
                             </div>
+                            <input
+                                id="mrp-car-containment"
+                                type="text"
+                                required
+                                wire:model="carContainment"
+                                placeholder="Ej. Identificar modelo como no conforme y retener en cuarentena…"
+                                class="{{ Presets::cls('field.control') }} text-sm"
+                            />
+                            @error('carContainment')
+                                <p class="text-xs text-bad">{{ $message }}</p>
+                            @enderror
                         </div>
-                        <input
-                            id="mrp-car-followup"
-                            type="text"
-                            required
-                            wire:model="carFollowUpText"
-                            :placeholder="followUpType === 'causa_raiz'
-                                ? 'Ej. Desgaste en caja de corazones o lectura incorrecta de plano rev. vigente…'
-                                : 'Ej. Identificar modelo como no conforme y retener en área de cuarentena…'"
-                            class="{{ Presets::cls('field.control') }} text-sm"
-                        />
-                        @error('carFollowUpText')
-                            <p class="text-xs text-bad">{{ $message }}</p>
-                        @enderror
+
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="mrp-car-root-cause" class="{{ Presets::get('field.label') }}">
+                                    Causa raíz preliminar <span class="text-ember-400" aria-hidden="true">*</span>
+                                </label>
+                                <span class="text-xs text-slate-400" x-text="(rootCause || '').trim().length + ' caracteres (mín. 5)'"></span>
+                            </div>
+                            <input
+                                id="mrp-car-root-cause"
+                                type="text"
+                                required
+                                wire:model="carRootCause"
+                                placeholder="Ej. Desgaste en caja de corazones o lectura incorrecta de plano…"
+                                class="{{ Presets::cls('field.control') }} text-sm"
+                            />
+                            @error('carRootCause')
+                                <p class="text-xs text-bad">{{ $message }}</p>
+                            @enderror
+                        </div>
                     </div>
 
                     <div class="space-y-1">
                         <div class="flex items-center justify-between gap-2">
                             <label for="mrp-car-action" class="{{ Presets::get('field.label') }}">Acción correctiva requerida <span class="text-ember-400" aria-hidden="true">*</span></label>
-                            <span class="text-[11px] text-slate-400" x-text="(action || '').trim().length + ' caracteres (mín. 5)'"></span>
+                            <span class="text-xs text-slate-400" x-text="(action || '').trim().length + ' caracteres (mín. 5)'"></span>
                         </div>
                         <textarea
                             id="mrp-car-action"
@@ -647,6 +651,7 @@
                         </span>
                     @endif
                     <x-ui.btn
+                        size="lg"
                         variant="danger-solid"
                         icon="state.car"
                         wire:click="releaseModel(false)"

@@ -55,14 +55,10 @@
                     </div>
 
                     @if ($openCar)
-                        <div class="rounded-xl border border-bad/40 bg-bad/10 p-3 text-xs space-y-1">
+                        <div class="rounded-xl border border-bad/40 bg-bad/10 p-3 text-xs space-y-2">
                             <div class="font-semibold text-bad">CAR abierto por Calidad
                                 ({{ $openCar->creator?->nombre ?? 'Calidad' }})</div>
-                            <p class="text-slate-100"><strong>Motivo:</strong> {{ $openCar->motivo }}</p>
-                            @if ($openCar->accion_requerida)
-                                <p class="text-slate-300"><strong>Acción requerida:</strong>
-                                    {{ $openCar->accion_requerida }}</p>
-                            @endif
+                            <x-ui.car-summary compact :motivo="$openCar->motivo" :accion="$openCar->accion_requerida" />
                         </div>
                     @endif
 
@@ -110,7 +106,7 @@
                             @endphp
 
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <x-ui.btn size="sm" variant="primary" icon="action.check_off"
+                                <x-ui.btn size="lg" variant="primary" icon="action.check_off"
                                     wire:click="finishFabrication({{ $order->id }})"
                                     :disabled="! $canFinishFab">
                                     {{ $openCar ? 'Corregir y enviar a Ingeniería' : 'Terminar y enviar a Ingeniería' }}

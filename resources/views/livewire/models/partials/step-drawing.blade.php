@@ -83,7 +83,7 @@
 
                 <div class="flex justify-end">
                     <x-ui.btn
-                        size="sm"
+                        size="lg"
                         variant="primary"
                         icon="action.upload_file"
                         wire:click="uploadDrawing({{ $order->id }})"
@@ -112,7 +112,7 @@
 
                 <div class="flex justify-end">
                     <x-ui.btn
-                        size="sm"
+                        size="lg"
                         variant="secondary"
                         icon="nav.engineering"
                         wire:click="sendToEngineeringSurvey({{ $order->id }})"

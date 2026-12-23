@@ -65,7 +65,11 @@
                 {{-- Columna izquierda: listado de CAR / SCAR --}}
                 <section class="lg:col-span-4 min-w-0 min-h-0 lg:h-full flex flex-col rounded-2xl border border-white/10 bg-white/2 p-3 gap-2.5">
                     <div class="shrink-0 flex items-center justify-between gap-2 pb-2 border-b border-white/10">
-                        <span class="text-label text-slate-200">Incidencias ({{ $cars->count() }})</span>
+                        <h2 class="text-section text-slate-50 flex items-center gap-2">
+                            <x-ui.icon name="state.car" size="sm" class="text-ember-400 shrink-0" />
+                            <span>Incidencias</span>
+                            <x-ui.count-pill :value="$cars->count()" />
+                        </h2>
                         <span class="text-meta">Ordenadas por prioridad</span>
                     </div>
 
@@ -103,17 +107,17 @@
                                 <div class="flex items-center justify-between gap-2">
                                     <div class="flex items-center gap-1.5 min-w-0">
                                         <x-ui.badge group="car_type" :value="$item->tipo ?: 'CAR'" />
-                                        <span class="font-mono text-xs font-bold text-slate-100 truncate">{{ $item->codigo }}</span>
+                                        <span class="font-mono text-sm font-bold text-slate-50 truncate">{{ $item->codigo }}</span>
                                     </div>
                                     <x-ui.badge group="car_status" :value="$item->estado" />
                                 </div>
-                                <div class="text-xs font-semibold text-ember-300 font-mono truncate">
+                                <div class="text-sm font-semibold text-ember-300 font-mono truncate">
                                     {{ $item->order?->codigo ?? Format::EMPTY }} · Ciclo #{{ $item->numero_ciclo }}
                                 </div>
-                                <div class="text-xs text-slate-200 truncate">
+                                <div class="text-body text-slate-200 truncate">
                                     {{ $item->order?->purchaseOrder?->client?->nombre ?? Format::EMPTY }} · {{ $item->order?->product?->nombre ?? Format::EMPTY }}
                                 </div>
-                                <p class="text-[11px] text-slate-400 line-clamp-2">{{ $item->motivo }}</p>
+                                <p class="text-xs text-slate-300 line-clamp-2">{{ \App\Support\CarDetailFormatter::shortReason($item->motivo) }}</p>
                             </button>
                         @endforeach
                     </div>
@@ -165,14 +169,14 @@
 
                         {{-- Encabezado fijo de la incidencia --}}
                         <div class="shrink-0 px-4 sm:px-5 py-3.5 border-b border-white/10 bg-ink-950/40 flex flex-wrap items-center justify-between gap-3">
-                            <div class="min-w-0 space-y-0.5">
+                            <div class="min-w-0 space-y-1">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <x-ui.badge group="car_type" :value="$selectedCar->tipo ?: 'CAR'" />
-                                    <h2 class="text-base sm:text-lg font-bold font-mono text-slate-50">{{ $selectedCar->codigo }}</h2>
+                                    <h2 class="text-h2 font-mono text-slate-50">{{ $selectedCar->codigo }}</h2>
                                     <x-ui.badge variant="neutral">Ciclo #{{ $selectedCar->numero_ciclo }}</x-ui.badge>
                                     <x-ui.badge group="car_status" :value="$selectedCar->estado" />
                                 </div>
-                                <p class="text-xs text-slate-300 truncate">
+                                <p class="text-body text-slate-300 truncate">
                                     {{ $order?->codigo }} · {{ $order?->purchaseOrder?->client?->nombre ?? Format::EMPTY }} · {{ $order?->product?->nombre ?? Format::EMPTY }}
                                 </p>
                             </div>
@@ -187,38 +191,35 @@
                         <div class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4">
                             {{-- Datos del rechazo de Calidad (solo lectura) --}}
                             <div class="rounded-xl border border-bad/35 bg-bad/8 p-4 space-y-3">
-                                <div class="grid gap-2.5 grid-cols-2 sm:grid-cols-4 text-xs">
+                                <div class="grid gap-3 grid-cols-2 sm:grid-cols-4">
                                     <div class="min-w-0">
-                                        <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Emitido por</div>
-                                        <div class="font-semibold text-slate-100 truncate mt-0.5">{{ $selectedCar->creator?->nombre ?? 'Control de calidad' }}</div>
+                                        <div class="text-label">Emitido por</div>
+                                        <div class="text-body font-semibold text-slate-100 truncate mt-1">{{ $selectedCar->creator?->nombre ?? 'Control de calidad' }}</div>
                                     </div>
                                     <div class="min-w-0">
-                                        <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Fecha de rechazo</div>
-                                        <div class="font-semibold text-slate-100 num mt-0.5">{{ Format::dateTime($selectedCar->creado_en) }}</div>
+                                        <div class="text-label">Fecha de rechazo</div>
+                                        <div class="text-body font-semibold text-slate-100 num mt-1">{{ Format::dateTime($selectedCar->creado_en) }}</div>
                                     </div>
                                     <div class="min-w-0">
-                                        <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Origen</div>
-                                        <div class="font-semibold text-slate-100 truncate mt-0.5">
+                                        <div class="text-label">Origen</div>
+                                        <div class="text-body font-semibold text-slate-100 truncate mt-1">
                                             {{ Labels::get('car_origin_category', $selectedCar->categoria_origen ?? 'fabricacion_interna') }}
                                         </div>
                                     </div>
                                     <div class="min-w-0">
-                                        <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Material</div>
-                                        <div class="font-semibold text-slate-100 truncate mt-0.5">{{ $order?->material?->nombre ?? Format::EMPTY }}</div>
+                                        <div class="text-label">Material</div>
+                                        <div class="text-body font-semibold text-slate-100 truncate mt-1">{{ $order?->material?->nombre ?? Format::EMPTY }}</div>
                                     </div>
                                 </div>
 
                                 @if ($selectedCar->proveedor_externo)
-                                    <div class="text-xs text-warn">
+                                    <div class="text-body text-warn">
                                         <strong>Proveedor externo señalado:</strong> {{ $selectedCar->proveedor_externo }}
                                     </div>
                                 @endif
 
-                                <div class="space-y-1.5 pt-2 border-t border-white/10 text-xs">
-                                    <p class="text-slate-100 leading-relaxed"><strong class="text-bad">Motivo del rechazo:</strong> {{ $selectedCar->motivo }}</p>
-                                    @if ($selectedCar->accion_requerida)
-                                        <p class="text-slate-200 leading-relaxed"><strong class="text-ember-300">Acción requerida:</strong> {{ $selectedCar->accion_requerida }}</p>
-                                    @endif
+                                <div class="pt-2 border-t border-white/10">
+                                    <x-ui.car-summary :motivo="$selectedCar->motivo" :accion="$selectedCar->accion_requerida" />
                                 </div>
                             </div>
 
@@ -288,19 +289,39 @@
                                     }"
                                     x-on:car-draft-saved.window="hasSavedDraft = true; initialSnapshot = currentSnapshot()"
                                 >
-                                    <div class="space-y-0.5">
-                                        <div class="text-label text-slate-100">Registrar corrección del modelo</div>
-                                        <p class="text-xs text-slate-400">Documenta qué se corrigió y adjunta la evidencia para turnar de nuevo a 1ª Validación de Ingeniería.</p>
+                                    <div class="space-y-1">
+                                        <h3 class="text-h3 text-slate-50 flex items-center gap-2">
+                                            <x-ui.icon name="action.edit" size="sm" class="text-ember-400 shrink-0" />
+                                            <span>Registrar corrección del modelo</span>
+                                        </h3>
+                                        <p class="text-body text-slate-300">Completa los pasos en orden para documentar la reparación, subir el formato firmado y turnar el modelo de nuevo a Ingeniería.</p>
                                     </div>
 
-                                    {{-- Tipo de ejecución (selector exclusivo) --}}
-                                    <div class="space-y-1.5">
-                                        <span class="{{ Presets::get('field.label') }}">Ejecución de la corrección <span class="text-ember-400" aria-hidden="true">*</span></span>
+                                    {{-- Paso 1: Ejecución y fecha --}}
+                                    <div class="rounded-xl border border-white/10 bg-ink-950/35 p-4 space-y-3">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="flex items-center gap-2.5 min-w-0">
+                                                <span
+                                                    class="inline-flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums transition-colors"
+                                                    :class="(origin || '').trim() !== '' && (origin !== 'proveedor_externo' || (supplier || '').trim() !== '') ? 'border-ok/50 bg-ok/20 text-ok' : 'border-ember-400/50 bg-ember-500/15 text-ember-300'"
+                                                >1</span>
+                                                <div class="min-w-0">
+                                                    <h4 class="text-section text-slate-50">Quién realizó la corrección <span class="text-ember-400" aria-hidden="true">*</span></h4>
+                                                    <p class="text-xs text-slate-400">Elige una opción y confirma la fecha en que se realizó el trabajo.</p>
+                                                </div>
+                                            </div>
+                                            <span
+                                                class="text-xs font-semibold shrink-0"
+                                                :class="(origin || '').trim() !== '' && (origin !== 'proveedor_externo' || (supplier || '').trim() !== '') ? 'text-ok' : 'text-warn'"
+                                                x-text="(origin || '').trim() !== '' && (origin !== 'proveedor_externo' || (supplier || '').trim() !== '') ? 'Listo' : 'Obligatorio'"
+                                            ></span>
+                                        </div>
+
                                         <div class="grid grid-cols-1 sm:grid-cols-{{ $order?->flujo_entrada === 'con_modelo' ? '3' : '2' }} gap-2">
                                             <button
                                                 type="button"
                                                 x-on:click="origin = 'fabricacion_interna'"
-                                                class="min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors duration-150 cursor-pointer"
+                                                class="min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition-colors duration-150 cursor-pointer"
                                                 :class="origin === 'fabricacion_interna' ? 'border-ember-400/60 bg-ember-500/18 text-ember-300' : 'border-white/10 bg-white/3 text-slate-300 hover:bg-white/6'"
                                             >
                                                 Reparación interna
@@ -308,7 +329,7 @@
                                             <button
                                                 type="button"
                                                 x-on:click="origin = 'proveedor_externo'"
-                                                class="min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors duration-150 cursor-pointer"
+                                                class="min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition-colors duration-150 cursor-pointer"
                                                 :class="origin === 'proveedor_externo' ? 'border-ember-400/60 bg-ember-500/18 text-ember-300' : 'border-white/10 bg-white/3 text-slate-300 hover:bg-white/6'"
                                             >
                                                 Proveedor externo
@@ -317,7 +338,7 @@
                                                 <button
                                                     type="button"
                                                     x-on:click="origin = 'cliente'"
-                                                    class="min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors duration-150 cursor-pointer"
+                                                    class="min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition-colors duration-150 cursor-pointer"
                                                     :class="origin === 'cliente' ? 'border-ember-400/60 bg-ember-500/18 text-ember-300' : 'border-white/10 bg-white/3 text-slate-300 hover:bg-white/6'"
                                                 >
                                                     Modelo del cliente reparado
@@ -327,11 +348,36 @@
                                         @error('executionOrigin')
                                             <p class="{{ Presets::get('field.error') }}" role="alert">{{ $message }}</p>
                                         @enderror
+
+                                        <div x-show="origin === 'proveedor_externo'" x-cloak>
+                                            <x-ui.field name="externalSupplier" label="Proveedor externo responsable" wire:model="externalSupplier" placeholder="Nombre del taller o proveedor externo…" required />
+                                        </div>
+
+                                        <div class="grid gap-3 sm:grid-cols-2">
+                                            <div class="min-w-0 rounded-xl border border-white/10 bg-white/3 px-3.5 py-2 flex flex-col justify-center">
+                                                <span class="text-label">Responsable técnico</span>
+                                                <span class="text-body font-semibold text-slate-100 truncate mt-0.5">{{ $responsibleName !== '' ? $responsibleName : Format::EMPTY }}</span>
+                                            </div>
+                                            <x-ui.field name="correctionDate" label="Fecha de corrección" type="date" wire:model="correctionDate" />
+                                        </div>
                                     </div>
 
-                                    {{-- Chips rápidos multi-selección (0 ms en Alpine) + opción para agregar propios escritos --}}
-                                    <div class="space-y-2">
-                                        <span class="{{ Presets::get('field.label') }}">Tipo de corrección aplicada (puedes elegir varios o agregar otro)</span>
+                                    {{-- Paso 2: Tipo de corrección aplicada --}}
+                                    <div class="rounded-xl border border-white/10 bg-ink-950/35 p-4 space-y-3">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="flex items-center gap-2.5 min-w-0">
+                                                <span
+                                                    class="inline-flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums transition-colors"
+                                                    :class="(selectedTypes || []).length > 0 ? 'border-ok/50 bg-ok/20 text-ok' : 'border-white/20 bg-white/5 text-slate-300'"
+                                                >2</span>
+                                                <div class="min-w-0">
+                                                    <h4 class="text-section text-slate-50">Tipo de corrección aplicada</h4>
+                                                    <p class="text-xs text-slate-400">Opcional: selecciona uno o varios trabajos realizados, o agrega uno distinto.</p>
+                                                </div>
+                                            </div>
+                                            <span class="text-xs text-slate-400 shrink-0" x-text="(selectedTypes || []).length > 0 ? (selectedTypes || []).length + ' seleccionado(s)' : 'Opcional'"></span>
+                                        </div>
+
                                         <div class="flex flex-wrap gap-1.5">
                                             @foreach ($correctionTypes as $cType)
                                                 <button
@@ -392,113 +438,137 @@
                                         @enderror
                                     </div>
 
-                                    <div class="grid gap-3 sm:grid-cols-2">
-                                        <div class="min-w-0 rounded-xl border border-white/10 bg-white/3 px-3.5 py-2 flex flex-col justify-center">
-                                            <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Responsable técnico</span>
-                                            <span class="text-sm font-semibold text-slate-100 truncate mt-0.5">{{ $responsibleName !== '' ? $responsibleName : Format::EMPTY }}</span>
-                                        </div>
-                                        <x-ui.field name="correctionDate" label="Fecha de corrección" type="date" wire:model="correctionDate" />
-                                    </div>
-
-                                    <div x-show="origin === 'proveedor_externo'" x-cloak>
-                                        <x-ui.field name="externalSupplier" label="Proveedor externo responsable" wire:model="externalSupplier" placeholder="Nombre del taller o proveedor externo…" required />
-                                    </div>
-
-                                    <div class="space-y-1">
+                                    {{-- Paso 3: Descripción de la corrección y observaciones --}}
+                                    <div class="rounded-xl border border-white/10 bg-ink-950/35 p-4 space-y-3">
                                         <div class="flex items-center justify-between gap-2">
-                                            <label for="car-solution-text" class="{{ Presets::get('field.label') }}">Corrección aplicada <span class="text-ember-400" aria-hidden="true">*</span></label>
-                                            <span class="text-[11px] text-slate-400" x-text="(solution || '').trim().length + ' caracteres (mín. 5)'"></span>
+                                            <div class="flex items-center gap-2.5 min-w-0">
+                                                <span
+                                                    class="inline-flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums transition-colors"
+                                                    :class="(solution || '').trim().length >= 5 ? 'border-ok/50 bg-ok/20 text-ok' : 'border-ember-400/50 bg-ember-500/15 text-ember-300'"
+                                                >3</span>
+                                                <div class="min-w-0">
+                                                    <h4 class="text-section text-slate-50">Describe qué se corrigió <span class="text-ember-400" aria-hidden="true">*</span></h4>
+                                                    <p class="text-xs text-slate-400">Explica el ajuste o reparación realizada (mínimo 5 caracteres) y agrega observaciones si aplica.</p>
+                                                </div>
+                                            </div>
+                                            <span
+                                                class="text-xs font-semibold shrink-0"
+                                                :class="(solution || '').trim().length >= 5 ? 'text-ok' : 'text-warn'"
+                                                x-text="(solution || '').trim().length >= 5 ? 'Listo' : (solution || '').trim().length + ' / 5 mín.'"
+                                            ></span>
                                         </div>
-                                        <textarea
-                                            id="car-solution-text"
-                                            rows="3"
-                                            wire:model="carSolution"
-                                            placeholder="Describe exactamente qué se ajustó, reparó o refabricó en el modelo…"
-                                            class="{{ Presets::cls('field.control') }} text-sm"
-                                        ></textarea>
-                                        @error('carSolution')
+
+                                        <div class="space-y-1">
+                                            <label for="car-solution-text" class="{{ Presets::get('field.label') }}">Corrección aplicada <span class="text-ember-400" aria-hidden="true">*</span></label>
+                                            <textarea
+                                                id="car-solution-text"
+                                                rows="3"
+                                                wire:model="carSolution"
+                                                placeholder="Describe exactamente qué se ajustó, reparó o refabricó en el modelo…"
+                                                class="{{ Presets::cls('field.control') }} text-sm"
+                                            ></textarea>
+                                            @error('carSolution')
+                                                <p class="{{ Presets::get('field.error') }}" role="alert">{{ $message }}</p>
+                                            @enderror
+                                        </div>
+
+                                        <x-ui.field
+                                            name="notes"
+                                            label="Observaciones para Ingeniería y Calidad (opcional)"
+                                            wire:model="notes"
+                                            placeholder="Indicaciones adicionales para la nueva verificación…"
+                                        />
+                                    </div>
+
+                                    {{-- Paso 4: Evidencia fotográfica o documental --}}
+                                    <div class="rounded-xl border border-white/10 bg-ink-950/35 p-4 space-y-3">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="flex items-center gap-2.5 min-w-0">
+                                                <span
+                                                    class="inline-flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums transition-colors {{ $hasFiles ? 'border-ok/50 bg-ok/20 text-ok' : 'border-ember-400/50 bg-ember-500/15 text-ember-300' }}"
+                                                >4</span>
+                                                <div class="min-w-0">
+                                                    <h4 class="text-section text-slate-50">Sube la evidencia de la corrección <span class="text-ember-400" aria-hidden="true">*</span></h4>
+                                                    <p class="text-xs text-slate-400">Adjunta una o varias fotos del modelo reparado o ficha PDF (máx. 20 MB c/u).</p>
+                                                </div>
+                                            </div>
+                                            <span class="text-xs font-semibold shrink-0 {{ $hasFiles ? 'text-ok' : 'text-warn' }}">
+                                                {{ $hasFiles ? 'Cargada' : 'Obligatorio' }}
+                                            </span>
+                                        </div>
+
+                                        @if ($savedEvidenceAttachments->isNotEmpty())
+                                            <div class="space-y-2">
+                                                <span class="{{ Presets::get('field.label') }}">Evidencia(s) de reparación cargadas ({{ $savedEvidenceAttachments->count() }})</span>
+                                                <div class="space-y-1.5">
+                                                    @foreach ($savedEvidenceAttachments as $evAtt)
+                                                        <x-ui.attachment-row
+                                                            wire:key="car-ev-att-{{ $evAtt->id }}"
+                                                            :attachment="$evAtt"
+                                                            :can-replace="$canFabricateModel"
+                                                            :replace-action="'startReplaceEvidence(' . $evAtt->id . ')'"
+                                                            :can-delete="$canFabricateModel"
+                                                            :delete-action="'deleteEvidence(' . $evAtt->id . ')'"
+                                                        />
+                                                    @endforeach
+                                                </div>
+
+                                                @if ($replacingEvidenceId)
+                                                    <div class="rounded-xl border border-info/35 bg-info/8 p-3 space-y-2.5">
+                                                        <div class="flex items-center justify-between gap-2 text-xs text-info font-semibold">
+                                                            <span>Reemplazar evidencia seleccionada</span>
+                                                            <button type="button" wire:click="startReplaceEvidence({{ $replacingEvidenceId }})" class="text-slate-400 hover:text-slate-100 cursor-pointer">
+                                                                Cancelar
+                                                            </button>
+                                                        </div>
+                                                        <x-ui.dropzone
+                                                            name="replacementEvidenceFile"
+                                                            id="dz-car-ev-rep-{{ $replacingEvidenceId }}"
+                                                            label="Archivo de reemplazo (.jpg, .png, .webp, .pdf)"
+                                                            wire-model="replacementEvidenceFile"
+                                                            :file="$replacementEvidenceFile"
+                                                            accept=".jpg,.jpeg,.png,.webp,.pdf"
+                                                            :compact="true"
+                                                            :required="true"
+                                                            clear-action="$set('replacementEvidenceFile', null)"
+                                                        />
+                                                        @error('replacementEvidenceFile')
+                                                            <p class="{{ Presets::get('field.error') }}" role="alert">{{ $message }}</p>
+                                                        @enderror
+                                                        <div class="flex justify-end">
+                                                            <x-ui.btn
+                                                                size="sm"
+                                                                variant="primary"
+                                                                icon="action.upload_file"
+                                                                wire:click="replaceEvidence"
+                                                                wire:target="replaceEvidence"
+                                                                wire:loading.attr="disabled"
+                                                                :disabled="! $replacementEvidenceFile"
+                                                            >
+                                                                Reemplazar evidencia
+                                                            </x-ui.btn>
+                                                        </div>
+                                                    </div>
+                                                @endif
+                                            </div>
+                                        @endif
+
+                                        <x-ui.dropzone
+                                            name="evidenceFiles"
+                                            id="dz-car-ev-{{ $selectedCar->id }}"
+                                            label="{{ $savedEvidenceAttachments->isNotEmpty() ? 'Agregar más evidencia fotográfica o documental (opcional)' : 'Evidencia fotográfica o documental de la corrección' }}"
+                                            wire-model="evidenceFiles"
+                                            :file="$evidenceFiles"
+                                            accept=".jpg,.jpeg,.png,.webp,.pdf"
+                                            hint="Obligatorio: sube una o varias fotos del modelo corregido o ficha PDF (máx. 20 MB c/u)."
+                                            :multiple="true"
+                                            clear-action="$set('evidenceFiles', [])"
+                                            :required="$savedEvidenceAttachments->isEmpty()"
+                                        />
+                                        @error('evidenceFiles')
                                             <p class="{{ Presets::get('field.error') }}" role="alert">{{ $message }}</p>
                                         @enderror
                                     </div>
-
-                                    @if ($savedEvidenceAttachments->isNotEmpty())
-                                        <div class="space-y-2">
-                                            <span class="{{ Presets::get('field.label') }}">Evidencia(s) de reparación cargadas ({{ $savedEvidenceAttachments->count() }})</span>
-                                            <div class="space-y-1.5">
-                                                @foreach ($savedEvidenceAttachments as $evAtt)
-                                                    <x-ui.attachment-row
-                                                        wire:key="car-ev-att-{{ $evAtt->id }}"
-                                                        :attachment="$evAtt"
-                                                        :can-replace="$canFabricateModel"
-                                                        :replace-action="'startReplaceEvidence(' . $evAtt->id . ')'"
-                                                        :can-delete="$canFabricateModel"
-                                                        :delete-action="'deleteEvidence(' . $evAtt->id . ')'"
-                                                    />
-                                                @endforeach
-                                            </div>
-
-                                            @if ($replacingEvidenceId)
-                                                <div class="rounded-xl border border-info/35 bg-info/8 p-3 space-y-2.5">
-                                                    <div class="flex items-center justify-between gap-2 text-xs text-info font-semibold">
-                                                        <span>Reemplazar evidencia seleccionada</span>
-                                                        <button type="button" wire:click="startReplaceEvidence({{ $replacingEvidenceId }})" class="text-slate-400 hover:text-slate-100 cursor-pointer">
-                                                            Cancelar
-                                                        </button>
-                                                    </div>
-                                                    <x-ui.dropzone
-                                                        name="replacementEvidenceFile"
-                                                        id="dz-car-ev-rep-{{ $replacingEvidenceId }}"
-                                                        label="Archivo de reemplazo (.jpg, .png, .webp, .pdf)"
-                                                        wire-model="replacementEvidenceFile"
-                                                        :file="$replacementEvidenceFile"
-                                                        accept=".jpg,.jpeg,.png,.webp,.pdf"
-                                                        :compact="true"
-                                                        :required="true"
-                                                        clear-action="$set('replacementEvidenceFile', null)"
-                                                    />
-                                                    @error('replacementEvidenceFile')
-                                                        <p class="{{ Presets::get('field.error') }}" role="alert">{{ $message }}</p>
-                                                    @enderror
-                                                    <div class="flex justify-end">
-                                                        <x-ui.btn
-                                                            size="sm"
-                                                            variant="primary"
-                                                            icon="action.upload_file"
-                                                            wire:click="replaceEvidence"
-                                                            wire:target="replaceEvidence"
-                                                            wire:loading.attr="disabled"
-                                                            :disabled="! $replacementEvidenceFile"
-                                                        >
-                                                            Reemplazar evidencia
-                                                        </x-ui.btn>
-                                                    </div>
-                                                </div>
-                                            @endif
-                                        </div>
-                                    @endif
-
-                                    <x-ui.dropzone
-                                        name="evidenceFiles"
-                                        id="dz-car-ev-{{ $selectedCar->id }}"
-                                        label="{{ $savedEvidenceAttachments->isNotEmpty() ? 'Agregar más evidencia fotográfica o documental (opcional)' : 'Evidencia fotográfica o documental de la corrección' }}"
-                                        wire-model="evidenceFiles"
-                                        :file="$evidenceFiles"
-                                        accept=".jpg,.jpeg,.png,.webp,.pdf"
-                                        hint="Obligatorio: sube una o varias fotos del modelo corregido o ficha PDF (máx. 20 MB c/u)."
-                                        :multiple="true"
-                                        clear-action="$set('evidenceFiles', [])"
-                                        :required="$savedEvidenceAttachments->isEmpty()"
-                                    />
-                                    @error('evidenceFiles')
-                                        <p class="{{ Presets::get('field.error') }}" role="alert">{{ $message }}</p>
-                                    @enderror
-
-                                    <x-ui.field
-                                        name="notes"
-                                        label="Observaciones para Ingeniería y Calidad (opcional)"
-                                        wire:model="notes"
-                                        placeholder="Indicaciones adicionales para la nueva verificación…"
-                                    />
 
                                     @php
                                         $hasSignedCar = $signedCarAttachment !== null;
@@ -529,27 +599,32 @@
                                         </span>
                                     </div>
 
-                                    {{-- Contenedor separado exclusivo para descarga del PDF generado y carga del formato firmado --}}
+                                    {{-- Paso 5: Generar PDF y subir formato firmado --}}
                                     <div class="rounded-xl border {{ $hasSignedCar ? 'border-ok/40 bg-ok/8' : 'border-ember-500/40 bg-ember-500/8' }} p-4 space-y-3">
                                         <div class="flex flex-wrap items-center justify-between gap-2">
-                                            <div class="space-y-0.5 min-w-0">
-                                                <div class="flex items-center gap-2 flex-wrap">
-                                                    <span class="text-label {{ $hasSignedCar ? 'text-ok' : 'text-ember-300' }}">
-                                                        {{ $hasSignedCar ? "Formato {$selectedCar->tipo} firmado y listo" : "Paso obligatorio · Descarga, firma y sube {$selectedCar->tipo}" }}
-                                                    </span>
-                                                    <x-ui.badge :variant="$hasSignedCar ? 'ok' : ($hasCorrectionSaved ? 'warn' : 'neutral')">
-                                                        {{ $hasSignedCar ? 'Firmado y cargado' : ($hasCorrectionSaved ? 'PDF listo · Falta firma' : 'Sin generar PDF') }}
-                                                    </x-ui.badge>
+                                            <div class="flex items-center gap-2.5 min-w-0">
+                                                <span
+                                                    class="inline-flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums {{ $hasSignedCar ? 'border-ok/50 bg-ok/20 text-ok' : 'border-ember-400/50 bg-ember-500/15 text-ember-300' }}"
+                                                >5</span>
+                                                <div class="space-y-0.5 min-w-0">
+                                                    <div class="flex items-center gap-2 flex-wrap">
+                                                        <h4 class="text-section {{ $hasSignedCar ? 'text-ok' : 'text-slate-50' }}">
+                                                            {{ $hasSignedCar ? "Formato {$selectedCar->tipo} firmado y listo" : "Descarga, firma y sube el formato {$selectedCar->tipo}" }}
+                                                        </h4>
+                                                        <x-ui.badge :variant="$hasSignedCar ? 'ok' : ($hasCorrectionSaved ? 'warn' : 'neutral')">
+                                                            {{ $hasSignedCar ? 'Firmado y cargado' : ($hasCorrectionSaved ? 'PDF listo · Falta firma' : 'Sin generar PDF') }}
+                                                        </x-ui.badge>
+                                                    </div>
+                                                    <p class="text-xs text-slate-300">
+                                                        @if ($hasSignedCar)
+                                                            Ya cuentas con el PDF oficial y el formato firmado. Ahora puedes completar el paso 6.
+                                                        @elseif ($hasCorrectionSaved)
+                                                            Descarga el PDF oficial con tu corrección, recaba firmas y súbelo escaneado abajo.
+                                                        @else
+                                                            Guarda la corrección arriba para generar el PDF oficial, recaba firmas y súbelo escaneado aquí.
+                                                        @endif
+                                                    </p>
                                                 </div>
-                                                <p class="text-xs text-slate-300">
-                                                    @if ($hasSignedCar)
-                                                        Ya cuentas con el PDF oficial y el formato firmado. Ahora puedes reiniciar el ciclo hacia Ingeniería.
-                                                    @elseif ($hasCorrectionSaved)
-                                                        Descarga el PDF oficial con tu corrección, recaba firmas y súbelo escaneado abajo.
-                                                    @else
-                                                        1) Guarda la corrección arriba para generar el PDF oficial, 2) descárgalo y recaba firmas, 3) súbelo escaneado aquí para reiniciar el ciclo.
-                                                    @endif
-                                                </p>
                                             </div>
 
                                             @if ($hasCorrectionSaved)
@@ -629,20 +704,30 @@
                                         @endif
                                     </div>
 
-                                    <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
-                                        @if (! $bothCarFormatsReady)
-                                            <span class="text-xs text-warn">
-                                                Necesitas el PDF generado y el formato {{ $selectedCar->tipo }} firmado para reiniciar el ciclo hacia Ingeniería.
-                                            </span>
-                                        @else
-                                            <span class="text-xs text-slate-400" x-show="(origin || '').trim() === '' || (solution || '').trim().length < 5 || {{ $hasFiles ? 'false' : 'true' }} || (origin === 'proveedor_externo' && (supplier || '').trim() === '')">
-                                                Selecciona la ejecución, describe la corrección aplicada y adjunta la evidencia para habilitar el envío.
-                                            </span>
-                                            <span class="text-xs text-ok" x-show="(origin || '').trim() !== '' && (solution || '').trim().length >= 5 && {{ $hasFiles ? 'true' : 'false' }} && (origin !== 'proveedor_externo' || (supplier || '').trim() !== '')" x-cloak>
-                                                Formatos {{ $selectedCar->tipo }} listos. Puedes reiniciar el ciclo hacia 1ª Validación de Ingeniería.
-                                            </span>
-                                        @endif
+                                    {{-- Paso 6: Envío final a Validación de Ingeniería --}}
+                                    <div class="rounded-xl border {{ $bothCarFormatsReady ? 'border-ok/40 bg-ok/8' : 'border-white/10 bg-ink-950/35' }} p-4 flex flex-wrap items-center justify-between gap-3">
+                                        <div class="flex items-center gap-2.5 min-w-0">
+                                            <span
+                                                class="inline-flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums {{ $bothCarFormatsReady ? 'border-ok/50 bg-ok/20 text-ok' : 'border-white/20 bg-white/5 text-slate-400' }}"
+                                            >6</span>
+                                            <div class="min-w-0">
+                                                <h4 class="text-section text-slate-50">Reenviar a 1ª Validación de Ingeniería</h4>
+                                                @if (! $bothCarFormatsReady)
+                                                    <p class="text-xs text-warn">
+                                                        Completa el paso 5 (PDF generado + formato {{ $selectedCar->tipo }} firmado) para habilitar el envío.
+                                                    </p>
+                                                @else
+                                                    <p class="text-xs text-slate-400" x-show="(origin || '').trim() === '' || (solution || '').trim().length < 5 || {{ $hasFiles ? 'false' : 'true' }} || (origin === 'proveedor_externo' && (supplier || '').trim() === '')">
+                                                        Verifica que los pasos 1, 3 y 4 estén completos para habilitar el envío.
+                                                    </p>
+                                                    <p class="text-xs text-ok" x-show="(origin || '').trim() !== '' && (solution || '').trim().length >= 5 && {{ $hasFiles ? 'true' : 'false' }} && (origin !== 'proveedor_externo' || (supplier || '').trim() !== '')" x-cloak>
+                                                        Todo listo. Al confirmar, el modelo regresa a 1ª Validación de Ingeniería.
+                                                    </p>
+                                                @endif
+                                            </div>
+                                        </div>
                                         <x-ui.btn
+                                            size="lg"
                                             variant="primary"
                                             icon="action.check_off"
                                             wire:click="submitCorrection"
@@ -675,20 +760,42 @@
                             @endif
 
                             @if ($orderHistory->isNotEmpty())
-                                <div class="rounded-xl border border-white/10 bg-white/3 p-3.5 space-y-2">
-                                    <div class="text-label text-slate-300">Ciclos anteriores de este pedido ({{ $orderHistory->count() }})</div>
-                                    @foreach ($orderHistory as $prev)
-                                        <div wire:key="car-prev-{{ $prev->id }}" class="rounded-lg border border-white/10 bg-ink-950/50 p-2.5 text-xs space-y-1">
-                                            <div class="flex items-center justify-between gap-2">
-                                                <span class="font-mono font-semibold text-slate-100">{{ $prev->codigo }} · Ciclo #{{ $prev->numero_ciclo }}</span>
-                                                <x-ui.badge group="car_status" :value="$prev->estado" />
+                                <div x-data="{ open: false }" class="rounded-xl border border-white/10 bg-white/3 overflow-hidden">
+                                    <button
+                                        type="button"
+                                        x-on:click="open = !open"
+                                        :aria-expanded="open.toString()"
+                                        class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-white/5 transition-colors cursor-pointer"
+                                    >
+                                        <span class="flex items-center gap-2 min-w-0">
+                                            <x-ui.icon name="misc.history" size="sm" class="text-ember-400 shrink-0" />
+                                            <span class="text-xs font-semibold text-slate-200 truncate">Ciclos anteriores de este pedido</span>
+                                            <x-ui.count-pill :value="$orderHistory->count()" />
+                                        </span>
+                                        <span class="flex items-center gap-1.5 text-xs text-slate-400 shrink-0">
+                                            <span x-text="open ? 'Ocultar' : 'Ver'">Ver</span>
+                                            <x-ui.icon name="action.expand_down" size="sm" class="transition-transform duration-150" ::class="open ? 'rotate-180' : ''" />
+                                        </span>
+                                    </button>
+
+                                    <div x-show="open" x-cloak x-transition class="px-3.5 pb-3.5 pt-2 border-t border-white/10 space-y-2">
+                                        @foreach ($orderHistory as $prev)
+                                            <div wire:key="car-prev-{{ $prev->id }}" class="rounded-lg border border-white/10 bg-ink-950/50 p-2.5 text-xs space-y-1.5">
+                                                <div class="flex items-center justify-between gap-2">
+                                                    <span class="font-mono font-semibold text-slate-100">{{ $prev->codigo }} · Ciclo #{{ $prev->numero_ciclo }}</span>
+                                                    <x-ui.badge group="car_status" :value="$prev->estado" />
+                                                </div>
+                                                <x-ui.car-summary compact :motivo="$prev->motivo" :accion="$prev->accion_requerida" />
+                                                @if ($prev->solucion_aplicada)
+                                                    @php $prevSol = \App\Support\CarDetailFormatter::parseSolution($prev->solucion_aplicada); @endphp
+                                                    <div class="rounded-lg border border-ok/25 bg-ok/6 px-2.5 py-1.5 space-y-0.5">
+                                                        <div class="text-xs font-semibold uppercase tracking-wider text-ok">Corrección aplicada</div>
+                                                        <p class="text-slate-200 leading-relaxed">{{ $prevSol['texto_limpio'] }}</p>
+                                                    </div>
+                                                @endif
                                             </div>
-                                            <p class="text-slate-300"><strong>Motivo:</strong> {{ $prev->motivo }}</p>
-                                            @if ($prev->solucion_aplicada)
-                                                <p class="text-ok/90"><strong>Corrección:</strong> {{ $prev->solucion_aplicada }}</p>
-                                            @endif
-                                        </div>
-                                    @endforeach
+                                        @endforeach
+                                    </div>
                                 </div>
                             @endif
                         </div>

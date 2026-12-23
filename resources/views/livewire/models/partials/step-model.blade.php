@@ -42,7 +42,7 @@
 
             <div class="flex justify-end">
                 <x-ui.btn
-                    size="sm"
+                    size="lg"
                     variant="primary"
                     icon="action.upload_file"
                     wire:click="accreditClientModel({{ $order->id }})"
@@ -68,17 +68,14 @@
             </div>
         </div>
 
-        <div class="rounded-xl border border-bad/40 bg-ink-950/70 p-3 text-xs space-y-1">
+        <div class="rounded-xl border border-bad/40 bg-ink-950/70 p-3 text-xs space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <span class="font-semibold text-bad">{{ $openCar->tipo }} {{ $openCar->codigo }} · Ciclo #{{ $openCar->numero_ciclo }}</span>
                 @if ($openCar->proveedor_externo)
                     <x-ui.badge variant="warn">Proveedor: {{ $openCar->proveedor_externo }}</x-ui.badge>
                 @endif
             </div>
-            <p class="text-slate-100"><strong>Motivo del rechazo:</strong> {{ $openCar->motivo }}</p>
-            @if ($openCar->accion_requerida)
-                <p class="text-slate-300"><strong>Acción requerida:</strong> {{ $openCar->accion_requerida }}</p>
-            @endif
+            <x-ui.car-summary compact :motivo="$openCar->motivo" :accion="$openCar->accion_requerida" />
         </div>
 
         <div class="flex justify-end">
@@ -184,7 +181,7 @@
 
             <div class="flex justify-end">
                 <x-ui.btn
-                    size="sm"
+                    size="lg"
                     variant="primary"
                     icon="action.check_off"
                     wire:click="sendFabricationToQuality({{ $order->id }})"

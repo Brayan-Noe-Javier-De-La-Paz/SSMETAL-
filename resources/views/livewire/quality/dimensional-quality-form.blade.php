@@ -223,11 +223,24 @@
         @endif
 
         @if ($previousHistoryForms->isNotEmpty())
-            <details class="rounded-xl border border-white/10 bg-white/3 px-3.5 py-2 text-xs">
-                <summary class="cursor-pointer select-none font-medium text-slate-300 hover:text-slate-100">
-                    Historial de verificaciones F-CCL-RDM de ciclos anteriores ({{ $previousHistoryForms->count() }})
-                </summary>
-                <div class="mt-2.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="Historial de verificaciones anteriores">
+            <div x-data="{ open: false }" class="rounded-xl border border-white/10 bg-white/3 overflow-hidden">
+                <button
+                    type="button"
+                    x-on:click="open = !open"
+                    :aria-expanded="open.toString()"
+                    class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-white/5 transition-colors cursor-pointer"
+                >
+                    <span class="flex items-center gap-2 min-w-0">
+                        <x-ui.icon name="misc.history" size="sm" class="text-ember-400 shrink-0" />
+                        <span class="text-xs font-semibold text-slate-200 truncate">Historial de verificaciones F-CCL-RDM de ciclos anteriores</span>
+                        <x-ui.count-pill :value="$previousHistoryForms->count()" />
+                    </span>
+                    <span class="flex items-center gap-1.5 text-xs text-slate-400 shrink-0">
+                        <span x-text="open ? 'Ocultar' : 'Ver'">Ver</span>
+                        <x-ui.icon name="action.expand_down" size="sm" class="transition-transform duration-150" ::class="open ? 'rotate-180' : ''" />
+                    </span>
+                </button>
+                <div x-show="open" x-cloak x-transition class="px-3.5 pb-3 pt-2 border-t border-white/10 flex flex-wrap items-center gap-1.5" role="group" aria-label="Historial de verificaciones anteriores">
                     @foreach ($previousHistoryForms as $item)
                         <button
                             type="button"
@@ -236,11 +249,11 @@
                             class="{{ Presets::get('chip.base') }} {{ $formId === $item->id ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
                         >
                             <span class="font-mono">{{ $item->displayFolio() }}</span>
-                            <span class="text-[11px] opacity-80">· {{ $item->fecha_inspeccion?->format('d/m/y') }}</span>
+                            <span class="text-xs opacity-80">· {{ $item->fecha_inspeccion?->format('d/m/y') }}</span>
                         </button>
                     @endforeach
                 </div>
-            </details>
+            </div>
         @endif
 
         <div wire:loading.block wire:target="selectForm,startNewForm" class="space-y-4" aria-busy="true" role="status">
@@ -309,12 +322,12 @@
             <fieldset @disabled($isReadOnly) class="space-y-4 min-w-0 border-0 p-0 m-0">
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <div class="min-w-0 rounded-xl border border-white/10 bg-white/3 px-3.5 py-2 flex flex-col justify-center">
-                    <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Línea</span>
+                    <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Línea</span>
                     <span class="text-sm font-semibold text-slate-100 truncate mt-0.5">{{ $linea !== '' ? $linea : '—' }}</span>
                 </div>
                 <x-ui.field name="fechaInspeccion" label="Fecha de verificación" type="date" wire:model="fechaInspeccion" required />
                 <div class="min-w-0 rounded-xl border border-white/10 bg-white/3 px-3.5 py-2 flex flex-col justify-center">
-                    <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Inspeccionó (Calidad)</span>
+                    <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Inspeccionó (Calidad)</span>
                     <span class="text-sm font-semibold text-slate-100 truncate mt-0.5">{{ $inspecciono ?: '—' }}</span>
                 </div>
             </div>
@@ -322,23 +335,23 @@
             {{-- Resumen de cabecera heredada de Ingeniería (solo lectura) --}}
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 rounded-xl border border-white/10 bg-white/3 px-4 py-3">
                 <div class="min-w-0 sm:col-span-2 lg:col-span-1">
-                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Descripción</div>
+                    <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Descripción</div>
                     <div class="text-sm font-semibold text-slate-50 truncate mt-0.5">{{ $descripcion ?: '—' }}</div>
                 </div>
                 <div class="min-w-0">
-                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Código</div>
+                    <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Código</div>
                     <div class="text-sm font-mono font-semibold text-ember-300 truncate mt-0.5">{{ $codigo ?: '—' }}</div>
                 </div>
                 <div class="min-w-0">
-                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Rev. dibujo</div>
+                    <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Rev. dibujo</div>
                     <div class="text-sm font-semibold text-slate-100 mt-0.5">{{ $revDibujo }}</div>
                 </div>
                 <div class="min-w-0">
-                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Prototipo</div>
+                    <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Prototipo</div>
                     <div class="text-sm font-semibold text-slate-100 mt-0.5">{{ $prototipo ? 'Sí' : 'No' }}</div>
                 </div>
                 <div class="min-w-0">
-                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Tol. base @if ($engineeringNoColada !== '') · Colada @endif</div>
+                    <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Tol. base @if ($engineeringNoColada !== '') · Colada @endif</div>
                     <div class="text-sm font-semibold text-slate-100 mt-0.5">
                         ±{{ $toleranciaDefault }}
                         @if ($engineeringNoColada !== '')
@@ -349,9 +362,13 @@
             </div>
 
             <div class="space-y-3">
-                <div>
-                    <div class="text-label">Verificación de cotas definidas por Ingeniería ({{ count($cotas) }})</div>
-                    <p class="text-meta">Las cotas, C. Nominal y tolerancias están fijadas por Ingeniería (solo lectura). Captura la medición real de Calidad en cada variable.</p>
+                <div class="space-y-0.5">
+                    <h3 class="text-section text-slate-50 flex items-center gap-2">
+                        <x-ui.icon name="nav.quality" size="sm" class="text-ember-400 shrink-0" />
+                        <span>Verificación de cotas definidas por Ingeniería</span>
+                        <x-ui.count-pill :value="count($cotas)" />
+                    </h3>
+                    <p class="text-body text-slate-300">Las cotas, C. Nominal y tolerancias están fijadas por Ingeniería (solo lectura). Captura la medición real de Calidad en cada variable.</p>
                 </div>
 
                 @if ($cotas === [])
@@ -411,14 +428,18 @@
                         </div>
 
                         @foreach ($blocks as $bIdx => $indices)
-                            <div wire:key="ccl-blk-{{ $bIdx }}" class="overflow-x-auto rounded-xl border border-white/10 bg-ink-950/60">
-                                <table class="w-full text-xs border-collapse">
+                            <div wire:key="ccl-blk-{{ $bIdx }}" class="overflow-x-auto rounded-xl border border-ember-500/25 bg-ink-950/75 shadow-lg shadow-black/25">
+                                <table class="w-full text-sm border-collapse">
                                     <thead>
-                                        <tr class="border-b border-white/15 bg-white/6 text-slate-200">
-                                            <th class="sticky left-0 z-10 bg-ink-950 px-2.5 py-2.5 text-left font-bold uppercase tracking-wide w-32 shrink-0 border-r border-white/15">Cota</th>
+                                        <tr class="border-b border-ember-500/30 bg-ember-500/10">
+                                            <th class="sticky left-0 z-10 bg-ink-900 px-3 py-2.5 text-left text-xs font-bold uppercase tracking-wider text-ember-300 w-36 shrink-0 border-r border-ember-500/30">
+                                                Cota
+                                            </th>
                                             @foreach ($indices as $idx)
-                                                <th class="px-2 py-2 text-center font-bold min-w-36 border-r border-white/10 last:border-r-0">
-                                                    <div class="text-ember-300 text-sm">{{ $cotas[$idx]['codigo'] }}</div>
+                                                <th class="px-2.5 py-2.5 text-center font-bold min-w-36 border-r border-white/10 last:border-r-0">
+                                                    <span class="inline-flex items-center justify-center rounded-lg border border-ember-400/35 bg-ember-500/15 px-3 py-0.5 text-sm font-bold text-ember-200 tracking-wide">
+                                                        {{ $cotas[$idx]['codigo'] }}
+                                                    </span>
                                                 </th>
                                             @endforeach
                                         </tr>
@@ -426,9 +447,11 @@
                                     <tbody class="divide-y divide-white/10">
                                         {{-- C. NOMINAL (solo lectura desde Ingeniería) --}}
                                         <tr>
-                                            <td class="sticky left-0 z-10 bg-ink-950 px-2.5 py-2 font-bold text-slate-400 uppercase tracking-wide border-r border-white/15">C. Nominal</td>
+                                            <td class="sticky left-0 z-10 bg-ink-900 px-3 py-2.5 text-xs font-bold text-info uppercase tracking-wider border-r border-info/25">
+                                                <span class="inline-block w-1.5 h-1.5 rounded-full bg-info mr-1.5 align-middle"></span>C. Nominal
+                                            </td>
                                             @foreach ($indices as $idx)
-                                                <td class="px-2 py-2 text-center font-semibold text-slate-200 tabular-nums num border-r border-white/10 last:border-r-0 bg-white/2">
+                                                <td class="px-2.5 py-2.5 text-center text-sm font-semibold text-slate-100 tabular-nums num border-r border-white/10 last:border-r-0 bg-info/4">
                                                     {{ ($cotas[$idx]['nominal'] ?? '') !== '' ? $cotas[$idx]['nominal'] : '—' }}
                                                 </td>
                                             @endforeach
@@ -436,9 +459,9 @@
 
                                         {{-- TOLERANCIAS + | - (solo lectura dividida desde Ingeniería) --}}
                                         <tr>
-                                            <td class="sticky left-0 z-10 bg-ink-950 px-2.5 py-2 font-bold text-slate-400 uppercase tracking-wide border-r border-white/15">
-                                                Tolerancias
-                                                <div class="text-[10px] font-normal text-slate-500 normal-case">+ máx | − mín</div>
+                                            <td class="sticky left-0 z-10 bg-ink-900 px-3 py-2.5 text-xs font-bold text-warn uppercase tracking-wider border-r border-warn/25">
+                                                <div><span class="inline-block w-1.5 h-1.5 rounded-full bg-warn mr-1.5 align-middle"></span>Tolerancias</div>
+                                                <div class="text-xs font-normal text-slate-400 normal-case pl-3">+ máx | − mín</div>
                                             </td>
                                             @foreach ($indices as $idx)
                                                 @php
@@ -447,10 +470,10 @@
                                                     $effMas = $eval['cotas_lista'][$idx]['tol_mas_efectiva'] ?? null;
                                                     $effMen = $eval['cotas_lista'][$idx]['tol_menos_efectiva'] ?? null;
                                                 @endphp
-                                                <td class="p-1.5 border-r border-white/10 last:border-r-0 bg-white/2">
-                                                    <div class="grid grid-cols-2 divide-x divide-white/15 rounded-lg border border-white/10 bg-ink-900/60 py-1.5 text-center text-[11px] text-slate-300 tabular-nums num">
-                                                        <span>+{{ $tMas !== '' ? $tMas : ($effMas !== null ? number_format($effMas, 3, '.', '') : '—') }}</span>
-                                                        <span>-{{ $tMen !== '' ? $tMen : ($effMen !== null ? number_format($effMen, 3, '.', '') : '—') }}</span>
+                                                <td class="p-2 border-r border-white/10 last:border-r-0 bg-warn/4">
+                                                    <div class="grid grid-cols-2 divide-x divide-warn/20 rounded-lg border border-warn/20 bg-ink-900/80 py-1.5 text-center text-xs font-semibold tabular-nums num">
+                                                        <span class="text-ok">+{{ $tMas !== '' ? $tMas : ($effMas !== null ? number_format($effMas, 3, '.', '') : '—') }}</span>
+                                                        <span class="text-warn">-{{ $tMen !== '' ? $tMen : ($effMen !== null ? number_format($effMen, 3, '.', '') : '—') }}</span>
                                                     </div>
                                                 </td>
                                             @endforeach
@@ -458,9 +481,11 @@
 
                                         {{-- MEDICIÓN DE CALIDAD (0 ms de lag: wire:model diferido + Alpine en vivo) --}}
                                         <tr>
-                                            <td class="sticky left-0 z-10 bg-ink-950 px-2.5 py-2 font-bold text-slate-100 uppercase tracking-wide border-r border-white/15">Medido Calidad</td>
+                                            <td class="sticky left-0 z-10 bg-ink-900 px-3 py-2.5 text-xs font-bold text-ember-300 uppercase tracking-wider border-r border-ember-500/30">
+                                                <span class="inline-block w-1.5 h-1.5 rounded-full bg-ember-400 mr-1.5 align-middle"></span>Medido Calidad
+                                            </td>
                                             @foreach ($indices as $idx)
-                                                <td class="p-1.5 border-r border-white/10 last:border-r-0">
+                                                <td class="p-2 border-r border-white/10 last:border-r-0 bg-ember-500/4">
                                                     <input
                                                         type="text"
                                                         inputmode="decimal"
@@ -470,10 +495,10 @@
                                                         placeholder="Capturar…"
                                                         :class="{
                                                             'border-bad bg-bad/15 text-bad font-bold': evalItem({{ $idx }}).st === 'FUERA',
-                                                            'border-ok/50 bg-ok/10 text-ok font-semibold': evalItem({{ $idx }}).st === 'OK',
-                                                            'border-ember-500/40 bg-ink-900 text-slate-100': evalItem({{ $idx }}).st === 'vacio'
+                                                            'border-ok/55 bg-ok/12 text-ok font-semibold': evalItem({{ $idx }}).st === 'OK',
+                                                            'border-ember-500/45 bg-ink-900 text-slate-100': evalItem({{ $idx }}).st === 'vacio'
                                                         }"
-                                                        class="w-full min-h-10 rounded-lg border px-2 py-1.5 text-center text-xs tabular-nums num focus:border-ember-400 focus:outline-none transition-colors duration-150"
+                                                        class="w-full min-h-10 rounded-lg border px-2.5 py-1.5 text-center text-sm tabular-nums num focus:border-ember-400 focus:outline-none transition-colors duration-150"
                                                     />
                                                 </td>
                                             @endforeach
@@ -481,18 +506,20 @@
 
                                         {{-- DESVIACIÓN CALCULADA EN 0 MS --}}
                                         <tr>
-                                            <td class="sticky left-0 z-10 bg-ink-950 px-2.5 py-1.5 text-slate-400 font-semibold uppercase tracking-wide border-r border-white/15">Desviación</td>
+                                            <td class="sticky left-0 z-10 bg-ink-900 px-3 py-2 text-xs font-bold text-ok uppercase tracking-wider border-r border-ok/25">
+                                                <span class="inline-block w-1.5 h-1.5 rounded-full bg-ok mr-1.5 align-middle"></span>Desviación
+                                            </td>
                                             @foreach ($indices as $idx)
                                                 <td
                                                     :class="{
-                                                        'text-bad font-bold bg-bad/10': evalItem({{ $idx }}).st === 'FUERA',
-                                                        'text-ok': evalItem({{ $idx }}).st === 'OK',
-                                                        'text-slate-500': evalItem({{ $idx }}).st === 'vacio'
+                                                        'text-bad font-bold bg-bad/12': evalItem({{ $idx }}).st === 'FUERA',
+                                                        'text-ok font-semibold bg-ok/6': evalItem({{ $idx }}).st === 'OK',
+                                                        'text-slate-400 bg-white/2': evalItem({{ $idx }}).st === 'vacio'
                                                     }"
-                                                    class="px-1.5 py-1.5 text-center tabular-nums num text-[11px] border-r border-white/10 last:border-r-0"
+                                                    class="px-2 py-2 text-center tabular-nums num text-sm border-r border-white/10 last:border-r-0"
                                                 >
                                                     <span x-text="fmtDev(evalItem({{ $idx }}).dev)"></span>
-                                                    <span x-show="evalItem({{ $idx }}).st === 'FUERA'" class="block text-[9px] uppercase tracking-wider">FUERA</span>
+                                                    <span x-show="evalItem({{ $idx }}).st === 'FUERA'" class="block text-xs uppercase tracking-wider">FUERA</span>
                                                 </td>
                                             @endforeach
                                         </tr>
@@ -522,9 +549,11 @@
         </div>
     </x-ui.card>
 
-    <div class="mt-6">
-        <livewire:quality.model-release-panel :order-id="$orderId" :key="'model-release-panel-' . $orderId" />
-    </div>
+    @if ($isSigned || $order?->modelo_estado === 'liberado')
+        <div class="mt-6">
+            <livewire:quality.model-release-panel :order-id="$orderId" :key="'model-release-panel-' . $orderId" />
+        </div>
+    @endif
 
     <div class="mt-4 flex flex-wrap items-center justify-start gap-2">
         <x-ui.btn variant="ghost" icon="action.back" x-on:click="requestExit()">Volver al tablero</x-ui.btn>

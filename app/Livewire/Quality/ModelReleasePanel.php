@@ -76,9 +76,9 @@ class ModelReleasePanel extends Component
 
     public string $carDisposition = '';
 
-    public string $carFollowUpType = 'contencion';
+    public string $carContainment = '';
 
-    public string $carFollowUpText = '';
+    public string $carRootCause = '';
 
     public bool $replacingReleaseSigned = false;
 
@@ -128,8 +128,10 @@ class ModelReleasePanel extends Component
             $this->carDisposition = (string) ($draft['carDisposition'] ?? '');
             $this->carTargetDate = (string) ($draft['carTargetDate'] ?? '');
             $this->notes = (string) ($draft['notes'] ?? '');
-            $this->carFollowUpType = (string) ($draft['carFollowUpType'] ?? 'contencion');
-            $this->carFollowUpText = (string) ($draft['carFollowUpText'] ?? '');
+            $legacyType = (string) ($draft['carFollowUpType'] ?? 'contencion');
+            $legacyText = (string) ($draft['carFollowUpText'] ?? '');
+            $this->carContainment = (string) ($draft['carContainment'] ?? ($legacyType === 'contencion' ? $legacyText : ''));
+            $this->carRootCause = (string) ($draft['carRootCause'] ?? ($legacyType === 'causa_raiz' ? $legacyText : ''));
             $this->carAction = (string) ($draft['carAction'] ?? '');
 
             return;
@@ -264,7 +266,8 @@ class ModelReleasePanel extends Component
             'carDetectedAt',
             'carDisposition',
             'carTargetDate',
-            'carFollowUpText',
+            'carContainment',
+            'carRootCause',
         ]);
 
         if (! $this->validateRejectionAuditFields()) {
@@ -291,8 +294,8 @@ class ModelReleasePanel extends Component
             'carDisposition' => $this->carDisposition,
             'carTargetDate' => $this->carTargetDate,
             'notes' => $this->notes,
-            'carFollowUpType' => $this->carFollowUpType,
-            'carFollowUpText' => $this->carFollowUpText,
+            'carContainment' => $this->carContainment,
+            'carRootCause' => $this->carRootCause,
             'carAction' => $this->carAction,
         ]);
         $this->reset(['releaseSignedFile', 'releaseSignedNotes', 'replacingReleaseSigned']);
@@ -336,9 +339,12 @@ class ModelReleasePanel extends Component
             $this->addError('notas', 'Indica el motivo técnico del rechazo (mínimo 5 caracteres).');
             $valid = false;
         }
-        if (mb_strlen(trim($this->carFollowUpText)) < 5) {
-            $label = $this->carFollowUpType === 'causa_raiz' ? 'la causa raíz preliminar' : 'la contención inmediata';
-            $this->addError('carFollowUpText', "Indica {$label} (mínimo 5 caracteres, obligatorio para auditoría).");
+        if (mb_strlen(trim($this->carContainment)) < 5) {
+            $this->addError('carContainment', 'Indica la contención inmediata (mínimo 5 caracteres, obligatorio para auditoría).');
+            $valid = false;
+        }
+        if (mb_strlen(trim($this->carRootCause)) < 5) {
+            $this->addError('carRootCause', 'Indica la causa raíz preliminar (mínimo 5 caracteres, obligatorio para auditoría).');
             $valid = false;
         }
         if (mb_strlen(trim($this->carAction)) < 5) {
@@ -470,7 +476,8 @@ class ModelReleasePanel extends Component
             'notes',
             'carAction',
             'carSupplier',
-            'carFollowUpText',
+            'carContainment',
+            'carRootCause',
             'carTargetDate',
             'masterOverride',
         ]);
@@ -479,13 +486,12 @@ class ModelReleasePanel extends Component
         $this->carSeverity = 'mayor';
         $this->carDetectedAt = 'Verificación dimensional de modelo';
         $this->carDisposition = 'Reparación en taller';
-        $this->carFollowUpType = 'contencion';
 
         $carCode = $order->activeCar?->codigo;
         $carKind = $order->activeCar?->tipo ?: 'CAR';
         $message = match (true) {
             $approved && $order->isModelOnlyRoute() => 'Modelo liberado. Pedido Solo Modelo finalizado.',
-            $approved => 'Modelo liberado. El pedido pasó a Hoja de Proceso.',
+            $approved => 'Modelo liberado. El pedido fue enviado a Producción.',
             $carCode !== null => "{$carKind} {$carCode} generado. El pedido regresó al taller de modelos para corrección.",
             default => 'Modelo rechazado. Se generó incidencia y regresó a Fabricación.',
         };
@@ -631,10 +637,13 @@ class ModelReleasePanel extends Component
         }
 
         $parts = ['['.implode(' · ', $meta).'] '.$base];
-        $followUpText = trim($this->carFollowUpText);
-        if ($followUpText !== '') {
-            $followUpLabel = self::FOLLOW_UP_TYPES[$this->carFollowUpType] ?? self::FOLLOW_UP_TYPES['contencion'];
-            $parts[] = "{$followUpLabel}: {$followUpText}";
+        $containment = trim($this->carContainment);
+        if ($containment !== '') {
+            $parts[] = "Contención inmediata: {$containment}";
+        }
+        $rootCause = trim($this->carRootCause);
+        if ($rootCause !== '') {
+            $parts[] = "Causa raíz preliminar: {$rootCause}";
         }
 
         return implode(' | ', $parts);

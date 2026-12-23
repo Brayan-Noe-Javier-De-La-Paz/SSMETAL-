@@ -246,7 +246,7 @@
                         Guardar borrador
                     </x-ui.btn>
                     @if (! $sheetDone)
-                        <x-ui.btn size="sm" variant="secondary" icon="action.check_off" wire:click="saveProcessSheet({{ $order->id }}, true)">
+                        <x-ui.btn size="lg" variant="secondary" icon="action.check_off" wire:click="saveProcessSheet({{ $order->id }}, true)">
                             Aprobar y enviar a Producción
                         </x-ui.btn>
                     @endif

@@ -299,19 +299,17 @@ class ValidationFormsWorkflowTest extends TestCase
             ->assertDontSee('Aprobar y liberar')
             ->assertDontSee('Liberar y enviar a Ingeniería');
 
-        // Dentro de la vista de verificación dimensional sí se renderiza el panel de dictamen,
-        // solo Fecha de verificación es editable en cabecera y Aprobar/Rechazar permanece oculto hasta subir F-CCL-RDM firmado
+        // Antes de subir F-CCL-RDM firmado el contenedor de Liberación de modelo permanece oculto
         Livewire::test(DimensionalReportModal::class, [
             'orderId' => $this->order->id,
             'formType' => ValidationForm::TYPE_CCL_RDM,
         ])
-            ->assertSee('Dictamen y liberación de modelo')
-            ->assertSee('Falta formato firmado')
+            ->assertDontSee('Liberación de modelo')
             ->assertDontSee('wire:model="linea"', false)
             ->assertDontSee('wire:model="noColada"', false)
             ->assertSee('wire:model="fechaInspeccion"', false);
 
-        // Sin F-CCL-RDM firmado no deja liberar ni rechazar desde el panel
+        // Sin F-CCL-RDM firmado no deja liberar ni rechazar desde el panel si se invoca directamente
         Livewire::test(ModelReleasePanel::class, ['orderId' => $this->order->id])
             ->assertSee('Falta formato firmado')
             ->call('releaseModel', true)
@@ -319,7 +317,7 @@ class ValidationFormsWorkflowTest extends TestCase
             ->call('releaseModel', false)
             ->assertHasErrors('formato_firmado');
 
-        // Con F-CCL-RDM firmado libera correctamente y cierra el formulario de verificación
+        // Con F-CCL-RDM firmado sí aparece el contenedor de Liberación de modelo y libera correctamente
         $cclForm = $forms->saveDimensional($this->order->id, ValidationForm::TYPE_CCL_RDM, [
             'descripcion' => 'Mampara Rockmaster',
             'codigo' => 'QLP48CX-A-17',
@@ -328,6 +326,12 @@ class ValidationFormsWorkflowTest extends TestCase
             'cotas' => ['A' => ['nominal' => '27.830', 'medido' => '27.830']],
         ], $this->quality);
         $forms->attachSignedFile($cclForm->id, UploadedFile::fake()->create('ccl_firmado.pdf', 100, 'application/pdf'), $this->quality);
+
+        Livewire::test(DimensionalReportModal::class, [
+            'orderId' => $this->order->id,
+            'formType' => ValidationForm::TYPE_CCL_RDM,
+        ])
+            ->assertSee('Liberación de modelo');
 
         Livewire::test(ModelReleasePanel::class, ['orderId' => $this->order->id])
             ->set('notes', 'Liberado desde formulario de verificación')
@@ -389,8 +393,8 @@ class ValidationFormsWorkflowTest extends TestCase
             ->set('carSeverity', 'critica')
             ->set('carDetectedAt', 'Verificación dimensional de modelo')
             ->set('carDisposition', 'Ajuste dimensional')
-            ->set('carFollowUpType', 'contencion')
-            ->set('carFollowUpText', 'Retener modelo en área de cuarentena')
+            ->set('carContainment', 'Retener modelo en área de cuarentena')
+            ->set('carRootCause', 'Desgaste en caja de corazones durante fabricación')
             ->set('carAction', 'Ajustar cota A a tolerancia de plano y reenviar')
             ->set('carTargetDate', '2026-12-28')
             // Sin formato de apertura firmado no deja rechazar
@@ -468,5 +472,56 @@ class ValidationFormsWorkflowTest extends TestCase
             ->assertSee('CAR · Firmado')
             ->assertSee('Historial de ciclos anteriores')
             ->assertSee('Llenar formato de validación');
+    }
+
+    public function test_next_step_containers_stay_hidden_until_signed_format_is_uploaded(): void
+    {
+        $forms = app(ValidationFormService::class);
+
+        // 1. Validación de Ingeniería: Envío a Control de calidad oculto antes de firmar F-ING-RDM
+        $this->actingAs($this->engineer);
+        Livewire::test(DimensionalReportModal::class, [
+            'orderId' => $this->order->id,
+            'formType' => ValidationForm::TYPE_ING_RDM,
+        ])
+            ->assertDontSee('Envío a Control de calidad');
+
+        $ingForm = $forms->saveDimensional($this->order->id, ValidationForm::TYPE_ING_RDM, [
+            'fecha_inspeccion' => today()->toDateString(),
+            'descripcion' => 'Mampara Rockmaster',
+            'codigo' => 'QLP48CX-A-17',
+            'cotas' => ['A' => ['nominal' => '27.830', 'tol_mas' => '0.200', 'tol_menos' => '0.200']],
+        ], $this->engineer);
+        $forms->attachSignedFile($ingForm->id, UploadedFile::fake()->create('ing_firmado.pdf', 100, 'application/pdf'), $this->engineer);
+
+        Livewire::test(DimensionalReportModal::class, [
+            'orderId' => $this->order->id,
+            'formType' => ValidationForm::TYPE_ING_RDM,
+        ])
+            ->assertSee('Envío a Control de calidad');
+
+        app(QualityGateService::class)->releaseModelByEngineering($this->order->id, $this->engineer, 'OK', ['formato' => true]);
+
+        // 2. Control de calidad: Liberación de modelo oculto antes de firmar F-CCL-RDM
+        $this->actingAs($this->quality);
+        Livewire::test(DimensionalReportModal::class, [
+            'orderId' => $this->order->id,
+            'formType' => ValidationForm::TYPE_CCL_RDM,
+        ])
+            ->assertDontSee('Liberación de modelo');
+
+        $cclForm = $forms->saveDimensional($this->order->id, ValidationForm::TYPE_CCL_RDM, [
+            'fecha_inspeccion' => today()->toDateString(),
+            'descripcion' => 'Mampara Rockmaster',
+            'codigo' => 'QLP48CX-A-17',
+            'cotas' => ['A' => ['nominal' => '27.830', 'medido' => '27.830']],
+        ], $this->quality);
+        $forms->attachSignedFile($cclForm->id, UploadedFile::fake()->create('ccl_firmado.pdf', 100, 'application/pdf'), $this->quality);
+
+        Livewire::test(DimensionalReportModal::class, [
+            'orderId' => $this->order->id,
+            'formType' => ValidationForm::TYPE_CCL_RDM,
+        ])
+            ->assertSee('Liberación de modelo');
     }
 }

@@ -57,7 +57,7 @@
                                 >
                                     Dar de alta modelo nuevo en catálogo
                                 </x-ui.btn>
-                                <x-ui.btn size="sm" variant="secondary" icon="action.check_off" wire:click="linkModelToOrder({{ $order->id }})">
+                                <x-ui.btn size="lg" variant="secondary" icon="action.check_off" wire:click="linkModelToOrder({{ $order->id }})">
                                     Confirmar recepción y pasar a Ingeniería
                                 </x-ui.btn>
                             </div>

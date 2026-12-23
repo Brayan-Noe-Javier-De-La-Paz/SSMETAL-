@@ -229,11 +229,24 @@
         @endif
 
         @if ($previousHistoryForms->isNotEmpty())
-            <details class="rounded-xl border border-white/10 bg-white/3 px-3.5 py-2 text-xs">
-                <summary class="cursor-pointer select-none font-medium text-slate-300 hover:text-slate-100">
-                    Historial de formatos F-ING-RDM de ciclos anteriores ({{ $previousHistoryForms->count() }})
-                </summary>
-                <div class="mt-2.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="Historial de formatos anteriores">
+            <div x-data="{ open: false }" class="rounded-xl border border-white/10 bg-white/3 overflow-hidden">
+                <button
+                    type="button"
+                    x-on:click="open = !open"
+                    :aria-expanded="open.toString()"
+                    class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-white/5 transition-colors cursor-pointer"
+                >
+                    <span class="flex items-center gap-2 min-w-0">
+                        <x-ui.icon name="misc.history" size="sm" class="text-ember-400 shrink-0" />
+                        <span class="text-xs font-semibold text-slate-200 truncate">Historial de formatos F-ING-RDM de ciclos anteriores</span>
+                        <x-ui.count-pill :value="$previousHistoryForms->count()" />
+                    </span>
+                    <span class="flex items-center gap-1.5 text-xs text-slate-400 shrink-0">
+                        <span x-text="open ? 'Ocultar' : 'Ver'">Ver</span>
+                        <x-ui.icon name="action.expand_down" size="sm" class="transition-transform duration-150" ::class="open ? 'rotate-180' : ''" />
+                    </span>
+                </button>
+                <div x-show="open" x-cloak x-transition class="px-3.5 pb-3 pt-2 border-t border-white/10 flex flex-wrap items-center gap-1.5" role="group" aria-label="Historial de formatos anteriores">
                     @foreach ($previousHistoryForms as $item)
                         <button
                             type="button"
@@ -242,11 +255,11 @@
                             class="{{ Presets::get('chip.base') }} {{ $formId === $item->id ? Presets::get('chip.active') : Presets::get('chip.inactive') }}"
                         >
                             <span class="font-mono">{{ $item->displayFolio() }}</span>
-                            <span class="text-[11px] opacity-80">· {{ $item->fecha_inspeccion?->format('d/m/y') }}</span>
+                            <span class="text-xs opacity-80">· {{ $item->fecha_inspeccion?->format('d/m/y') }}</span>
                         </button>
                     @endforeach
                 </div>
-            </details>
+            </div>
         @endif
 
         <div wire:loading.block wire:target="selectForm,startNewForm" class="space-y-4" aria-busy="true" role="status">
@@ -314,26 +327,29 @@
             <div class="space-y-3">
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 rounded-xl border border-white/10 bg-white/3 px-4 py-3">
                     <div class="min-w-0">
-                        <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Descripción de la pieza</div>
+                        <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Descripción de la pieza</div>
                         <div class="text-sm sm:text-base font-semibold text-slate-50 truncate mt-0.5">{{ $descripcion ?: '—' }}</div>
                     </div>
                     <div class="min-w-0">
-                        <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Pedido</div>
+                        <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Pedido</div>
                         <div class="text-sm sm:text-base font-mono font-semibold text-ember-300 truncate mt-0.5">{{ $order?->codigo ?: '—' }}</div>
                     </div>
                     <div class="min-w-0">
-                        <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Prototipo</div>
+                        <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Prototipo</div>
                         <div class="text-sm sm:text-base font-semibold text-slate-100 mt-0.5">{{ $prototipo ? 'Sí' : 'No' }}</div>
                     </div>
                     <div class="min-w-0">
-                        <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Operador (Ingeniería)</div>
+                        <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Operador (Ingeniería)</div>
                         <div class="text-sm sm:text-base font-semibold text-slate-100 truncate mt-0.5">{{ $operador ?: '—' }}</div>
                     </div>
                 </div>
 
-                <div>
-                    <div class="text-label">1. Datos de captura de Ingeniería (F-ING-RDM)</div>
-                    <p class="text-meta">Descripción, Pedido, Prototipo y Operador se asignan automáticamente (solo lectura). Captura aquí el código del plano/pieza, línea, revisión y datos de esta inspección.</p>
+                <div class="space-y-0.5">
+                    <h3 class="text-section text-slate-50 flex items-center gap-2">
+                        <x-ui.icon name="nav.engineering_validation" size="sm" class="text-ember-400 shrink-0" />
+                        <span>1. Datos de captura de Ingeniería (F-ING-RDM)</span>
+                    </h3>
+                    <p class="text-body text-slate-300">Descripción, Pedido, Prototipo y Operador se asignan automáticamente (solo lectura). Captura aquí el código del plano/pieza, línea, revisión y datos de esta inspección.</p>
                 </div>
 
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -348,9 +364,13 @@
 
             <div class="space-y-3 pt-2 border-t border-white/10">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <div class="text-label">2. Cotas base del plano ({{ count($cotas) }}) · Ingeniería define variables y tolerancias</div>
-                        <p class="text-meta">Estas cotas y tolerancias pasan a Control de Calidad en solo lectura; las filas inferiores del PDF quedan libres para las mediciones.</p>
+                    <div class="space-y-0.5">
+                        <h3 class="text-section text-slate-50 flex items-center gap-2">
+                            <x-ui.icon name="nav.engineering" size="sm" class="text-ember-400 shrink-0" />
+                            <span>2. Cotas base del plano</span>
+                            <x-ui.count-pill :value="count($cotas)" />
+                        </h3>
+                        <p class="text-body text-slate-300">Ingeniería define variables y tolerancias; estas pasan a Control de calidad en solo lectura.</p>
                     </div>
                     @if (! $isReadOnly)
                         <div class="flex flex-wrap items-center gap-2">
@@ -365,20 +385,22 @@
                 </div>
 
                 @foreach ($blocks as $bIdx => $indices)
-                    <div wire:key="ing-blk-{{ $bIdx }}" class="overflow-x-auto rounded-xl border border-white/10 bg-ink-950/60">
-                        <table class="w-full text-xs border-collapse">
+                    <div wire:key="ing-blk-{{ $bIdx }}" class="overflow-x-auto rounded-xl border border-ember-500/25 bg-ink-950/75 shadow-lg shadow-black/25">
+                        <table class="w-full text-sm border-collapse">
                             <thead>
-                                <tr class="border-b border-white/15 bg-white/6 text-slate-200">
-                                    <th class="sticky left-0 z-10 bg-ink-950 px-2.5 py-2 text-left font-bold uppercase tracking-wide w-32 shrink-0 border-r border-white/15">Cota</th>
+                                <tr class="border-b border-ember-500/30 bg-ember-500/10">
+                                    <th class="sticky left-0 z-10 bg-ink-900 px-3 py-2.5 text-left text-xs font-bold uppercase tracking-wider text-ember-300 w-36 shrink-0 border-r border-ember-500/30">
+                                        Cota
+                                    </th>
                                     @foreach ($indices as $idx)
-                                        <th wire:key="ing-hdr-{{ $idx }}" class="p-1.5 min-w-36 border-r border-white/10 last:border-r-0">
+                                        <th wire:key="ing-hdr-{{ $idx }}" class="p-2 min-w-36 border-r border-white/10 last:border-r-0">
                                             <div class="flex items-center gap-1">
                                                 <input
                                                     type="text"
                                                     aria-label="Nombre de variable {{ $idx + 1 }}"
                                                     wire:model="cotas.{{ $idx }}.codigo"
                                                     placeholder="Cota {{ $idx + 1 }}"
-                                                    class="w-full min-h-9 rounded-lg border border-info/40 bg-info/10 px-2 py-1 text-center text-xs font-bold text-slate-100 placeholder:text-slate-500 placeholder:font-normal focus:border-info focus:outline-none transition-colors duration-150"
+                                                    class="w-full min-h-9 rounded-lg border border-ember-400/40 bg-ember-500/15 px-2.5 py-1 text-center text-sm font-bold text-ember-200 placeholder:text-slate-400 placeholder:font-normal focus:border-ember-400 focus:outline-none transition-colors duration-150"
                                                 />
                                                 @if (! $isReadOnly && count($cotas) > 1)
                                                     <button
@@ -398,36 +420,38 @@
                             </thead>
                             <tbody class="divide-y divide-white/10">
                                 <tr>
-                                    <td class="sticky left-0 z-10 bg-ink-950 px-2.5 py-2 font-bold text-slate-300 uppercase tracking-wide border-r border-white/15">C. Nominal</td>
+                                    <td class="sticky left-0 z-10 bg-ink-900 px-3 py-2.5 text-xs font-bold text-info uppercase tracking-wider border-r border-info/25">
+                                        <span class="inline-block w-1.5 h-1.5 rounded-full bg-info mr-1.5 align-middle"></span>C. Nominal
+                                    </td>
                                     @foreach ($indices as $idx)
-                                        <td class="p-1.5 border-r border-white/10 last:border-r-0">
+                                        <td class="p-2 border-r border-white/10 last:border-r-0 bg-info/4">
                                             <input
                                                 type="text"
                                                 inputmode="decimal"
                                                 aria-label="Cota {{ $cotas[$idx]['codigo'] ?? ($idx + 1) }} nominal"
                                                 wire:model="cotas.{{ $idx }}.nominal"
                                                 placeholder="0.000"
-                                                class="w-full min-h-10 rounded-lg border border-white/15 bg-ink-900/90 px-2 py-1.5 text-center text-xs font-semibold text-slate-100 tabular-nums num focus:border-ember-500/60 focus:outline-none transition-colors duration-150"
+                                                class="w-full min-h-10 rounded-lg border border-info/25 bg-ink-900/90 px-2.5 py-1.5 text-center text-sm font-semibold text-slate-100 tabular-nums num focus:border-info focus:outline-none transition-colors duration-150"
                                             />
                                         </td>
                                     @endforeach
                                 </tr>
 
                                 <tr>
-                                    <td class="sticky left-0 z-10 bg-ink-950 px-2.5 py-2 font-bold text-slate-300 uppercase tracking-wide border-r border-white/15">
-                                        Tolerancias
-                                        <div class="text-[10px] font-normal text-slate-400 normal-case">+ máx | − mín</div>
+                                    <td class="sticky left-0 z-10 bg-ink-900 px-3 py-2.5 text-xs font-bold text-warn uppercase tracking-wider border-r border-warn/25">
+                                        <div><span class="inline-block w-1.5 h-1.5 rounded-full bg-warn mr-1.5 align-middle"></span>Tolerancias</div>
+                                        <div class="text-xs font-normal text-slate-400 normal-case pl-3">+ máx | − mín</div>
                                     </td>
                                     @foreach ($indices as $idx)
-                                        <td class="p-1.5 border-r border-white/10 last:border-r-0">
-                                            <div class="grid grid-cols-2 divide-x divide-white/20 rounded-lg border border-white/15 bg-ink-900/90 overflow-hidden focus-within:border-ember-500/60 transition-colors duration-150">
+                                        <td class="p-2 border-r border-white/10 last:border-r-0 bg-warn/4">
+                                            <div class="grid grid-cols-2 divide-x divide-warn/25 rounded-lg border border-warn/25 bg-ink-900/90 overflow-hidden focus-within:border-warn transition-colors duration-150">
                                                 <input
                                                     type="text"
                                                     inputmode="decimal"
                                                     aria-label="Cota {{ $cotas[$idx]['codigo'] ?? ($idx + 1) }} tolerancia superior"
                                                     wire:model="cotas.{{ $idx }}.tol_mas"
                                                     placeholder="+tol"
-                                                    class="w-full min-h-10 bg-transparent px-1 py-1.5 text-center text-[11px] text-slate-200 placeholder:text-slate-500 tabular-nums num focus:outline-none"
+                                                    class="w-full min-h-10 bg-transparent px-1.5 py-1.5 text-center text-sm text-ok placeholder:text-slate-500 tabular-nums num focus:outline-none"
                                                 />
                                                 <input
                                                     type="text"
@@ -435,7 +459,7 @@
                                                     aria-label="Cota {{ $cotas[$idx]['codigo'] ?? ($idx + 1) }} tolerancia inferior"
                                                     wire:model="cotas.{{ $idx }}.tol_menos"
                                                     placeholder="-tol"
-                                                    class="w-full min-h-10 bg-transparent px-1 py-1.5 text-center text-[11px] text-slate-200 placeholder:text-slate-500 tabular-nums num focus:outline-none"
+                                                    class="w-full min-h-10 bg-transparent px-1.5 py-1.5 text-center text-sm text-warn placeholder:text-slate-500 tabular-nums num focus:outline-none"
                                                 />
                                             </div>
                                         </td>
@@ -474,13 +498,15 @@
             $orderClient = $order->purchaseOrder?->client?->nombre ?: '';
         @endphp
 
+        @if ($hasSignedIngForm || $engApproved)
         <div class="mt-6 rounded-2xl border border-l-4 {{ $engApproved ? 'border-ok/45 border-l-ok bg-linear-to-br from-ok/8 via-ink-900/95 to-ink-900/95' : 'border-ember-500/45 border-l-ember-500 bg-linear-to-br from-ember-500/8 via-ink-900/95 to-ink-900/95' }} p-5 sm:p-6 space-y-4 shadow-xl shadow-black/35">
             <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-white/10">
                 <div class="space-y-1.5 min-w-0">
-                    <h3 class="text-lg sm:text-xl font-bold tracking-tight text-slate-50">
-                        Envío a Control de calidad
+                    <h3 class="text-h2 text-slate-50 flex items-center gap-2.5">
+                        <x-ui.icon name="nav.quality" size="md" class="{{ $engApproved ? 'text-ok' : 'text-ember-400' }} shrink-0" />
+                        <span>Envío a Control de calidad</span>
                     </h3>
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-200">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-slate-200">
                         <span class="font-mono font-semibold text-ember-300 whitespace-nowrap">{{ $order->codigo }}</span>
                         @if ($orderPo !== '')
                             <span class="text-slate-500">·</span>
@@ -493,7 +519,7 @@
                             <span class="text-slate-300">{{ $orderClient }}</span>
                         @endif
                     </div>
-                    <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    <p class="text-body text-slate-300 leading-relaxed">
                         Aprueba la 1ª validación técnica una vez cargado el formato F-ING-RDM firmado para turnar este modelo a Control de calidad.
                     </p>
                 </div>
@@ -541,6 +567,7 @@
                         </span>
                     @endif
                     <x-ui.btn
+                        size="lg"
                         variant="primary"
                         icon="state.approved"
                         wire:click="approveAndSendToQuality"
@@ -553,6 +580,7 @@
                 </div>
             @endif
         </div>
+        @endif
     @endif
 
     <div class="mt-4 flex flex-wrap items-center justify-start gap-2">
