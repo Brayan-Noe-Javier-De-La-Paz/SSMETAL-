@@ -222,54 +222,22 @@ class ModelReleasePdfService
     }
 
     /**
-     * @return array{severidad: string, detectado_en: string, disposicion: string, fecha_compromiso: string, seguimiento_etiqueta: string, seguimiento_texto: string, motivo_limpio: string, accion_limpia: string}
+     * @return array{severidad: string, detectado_en: string, disposicion: string, fecha_compromiso: string, contencion: string, causa_raiz: string, motivo_limpio: string, accion_limpia: string}
      */
     private function parseRejectionDraftMeta(string $rawReason, string $rawAction): array
     {
-        $meta = [
-            'severidad' => '',
-            'detectado_en' => '',
-            'disposicion' => '',
-            'fecha_compromiso' => '',
-            'seguimiento_etiqueta' => '',
-            'seguimiento_texto' => '',
-            'motivo_limpio' => trim($rawReason),
-            'accion_limpia' => trim($rawAction),
+        $parsed = \App\Support\CarDetailFormatter::parse($rawReason, $rawAction);
+
+        return [
+            'severidad' => $parsed['severidad'],
+            'detectado_en' => $parsed['detectado_en'],
+            'disposicion' => $parsed['disposicion'],
+            'fecha_compromiso' => $parsed['fecha_compromiso'],
+            'contencion' => $parsed['contencion'],
+            'causa_raiz' => $parsed['causa_raiz'],
+            'motivo_limpio' => $parsed['motivo'],
+            'accion_limpia' => $parsed['accion'],
         ];
-
-        $reasonParts = explode(' | ', trim($rawReason));
-        $first = $reasonParts[0] ?? '';
-        if (preg_match('/^\[([^\]]+)\]\s*(.*)$/s', $first, $m) === 1) {
-            foreach (array_map('trim', explode('·', $m[1])) as $kv) {
-                if (str_starts_with($kv, 'Severidad:')) {
-                    $meta['severidad'] = trim(substr($kv, strlen('Severidad:')));
-                } elseif (str_starts_with($kv, 'Detectado en:')) {
-                    $meta['detectado_en'] = trim(substr($kv, strlen('Detectado en:')));
-                } elseif (str_starts_with($kv, 'Disposición:')) {
-                    $meta['disposicion'] = trim(substr($kv, strlen('Disposición:')));
-                }
-            }
-            $meta['motivo_limpio'] = trim($m[2]);
-        }
-
-        if (isset($reasonParts[1])) {
-            $seg = trim($reasonParts[1]);
-            if (str_starts_with($seg, 'Contención inmediata:')) {
-                $meta['seguimiento_etiqueta'] = 'Contención inmediata';
-                $meta['seguimiento_texto'] = trim(substr($seg, strlen('Contención inmediata:')));
-            } elseif (str_starts_with($seg, 'Causa raíz preliminar:')) {
-                $meta['seguimiento_etiqueta'] = 'Causa raíz preliminar';
-                $meta['seguimiento_texto'] = trim(substr($seg, strlen('Causa raíz preliminar:')));
-            }
-        }
-
-        $actionParts = explode(' | ', trim($rawAction));
-        $meta['accion_limpia'] = trim($actionParts[0] ?? $rawAction);
-        if (isset($actionParts[1]) && str_starts_with(trim($actionParts[1]), 'Fecha compromiso sugerida:')) {
-            $meta['fecha_compromiso'] = trim(substr(trim($actionParts[1]), strlen('Fecha compromiso sugerida:')));
-        }
-
-        return $meta;
     }
 
     public function attachRejectionSigned(Order $order, string $tipo, UploadedFile $file, User $user, ?string $notes = null): Attachment

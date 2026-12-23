@@ -38,55 +38,16 @@ class CarPdfService
             : (file_exists(public_path('Imagenes/Logo.png')) ? public_path('Imagenes/Logo.png') : null);
         $ssmfLogo = $ssmfPath ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($ssmfPath)) : null;
 
+        $rejectionMeta = \App\Support\CarDetailFormatter::parse((string) $car->motivo, (string) ($car->accion_requerida ?? ''));
+
         return Pdf::loadView('pdf.formats.car-report', [
             'car' => $car,
             'handlerName' => $handlerName,
             'ssmfLogo' => $ssmfLogo,
-            'rejectionSummary' => $this->cleanRejectionSummary((string) $car->motivo),
-            'solutionMeta' => $this->parseSolutionMeta((string) ($car->solucion_aplicada ?? '')),
+            'rejectionMeta' => $rejectionMeta,
+            'rejectionSummary' => $rejectionMeta['motivo'],
+            'solutionMeta' => \App\Support\CarDetailFormatter::parseSolution((string) ($car->solucion_aplicada ?? '')),
         ])->setPaper('letter', 'portrait');
-    }
-
-    private function cleanRejectionSummary(string $raw): string
-    {
-        $trimmed = trim($raw);
-        if (preg_match('/^\[[^\]]+\]\s*(.*)$/s', $trimmed, $m) === 1) {
-            return trim($m[1]);
-        }
-
-        return $trimmed;
-    }
-
-    /** @return array{ejecucion: string, tipos: string, responsable: string, proveedor: string, fecha: string, texto_limpio: string} */
-    private function parseSolutionMeta(string $raw): array
-    {
-        $meta = [
-            'ejecucion' => '',
-            'tipos' => '',
-            'responsable' => '',
-            'proveedor' => '',
-            'fecha' => '',
-            'texto_limpio' => trim($raw),
-        ];
-
-        if (preg_match('/^\[([^\]]+)\]\s*(.*)$/s', trim($raw), $m) === 1) {
-            foreach (array_map('trim', explode('·', $m[1])) as $part) {
-                if (str_starts_with($part, 'Ejecución:')) {
-                    $meta['ejecucion'] = trim(substr($part, strlen('Ejecución:')));
-                } elseif (str_starts_with($part, 'Tipo:')) {
-                    $meta['tipos'] = trim(substr($part, strlen('Tipo:')));
-                } elseif (str_starts_with($part, 'Responsable:')) {
-                    $meta['responsable'] = trim(substr($part, strlen('Responsable:')));
-                } elseif (str_starts_with($part, 'Proveedor:')) {
-                    $meta['proveedor'] = trim(substr($part, strlen('Proveedor:')));
-                } elseif (str_starts_with($part, 'Fecha:')) {
-                    $meta['fecha'] = trim(substr($part, strlen('Fecha:')));
-                }
-            }
-            $meta['texto_limpio'] = trim($m[2]);
-        }
-
-        return $meta;
     }
 
     public function generatedFilename(CarRequest $car): string

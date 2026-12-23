@@ -156,15 +156,33 @@
         </table>
     @endif
 
-    <div class="section-hdr">{{ ! empty($outOfToleranceCotas) ? '4.' : '3.' }} Motivo técnico del rechazo</div>
+    @php
+        $secNum = ! empty($outOfToleranceCotas) ? 4 : 3;
+        $hasFollowUp = ! empty($meta['contencion']) || ! empty($meta['causa_raiz']);
+    @endphp
+
+    <div class="section-hdr">{{ $secNum }}. Motivo técnico del rechazo</div>
     <div class="box box-bad">{{ $meta['motivo_limpio'] }}</div>
 
-    @if (! empty($meta['seguimiento_texto']))
-        <div class="section-hdr">{{ ! empty($outOfToleranceCotas) ? '5.' : '4.' }} {{ $meta['seguimiento_etiqueta'] }}</div>
-        <div class="box">{{ $meta['seguimiento_texto'] }}</div>
+    @if ($hasFollowUp)
+        @php $secNum++; @endphp
+        <div class="section-hdr">{{ $secNum }}. Contención inmediata y causa raíz preliminar</div>
+        <table class="grid">
+            <tr>
+                <td style="width: 50%;">
+                    <span class="lbl">Contención inmediata</span>
+                    <span class="val" style="font-weight: normal;">{{ $meta['contencion'] ?: '—' }}</span>
+                </td>
+                <td style="width: 50%;">
+                    <span class="lbl">Causa raíz preliminar</span>
+                    <span class="val" style="font-weight: normal;">{{ $meta['causa_raiz'] ?: '—' }}</span>
+                </td>
+            </tr>
+        </table>
     @endif
 
-    <div class="section-hdr">{{ ! empty($outOfToleranceCotas) ? (! empty($meta['seguimiento_texto']) ? '6.' : '5.') : (! empty($meta['seguimiento_texto']) ? '5.' : '4.') }} Acción correctiva requerida</div>
+    @php $secNum++; @endphp
+    <div class="section-hdr">{{ $secNum }}. Acción correctiva requerida</div>
     <div class="box">{{ $meta['accion_limpia'] }}</div>
 
     <table class="sig-table">

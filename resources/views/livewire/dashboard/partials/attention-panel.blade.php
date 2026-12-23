@@ -65,8 +65,9 @@
                                     <span class="text-meta num whitespace-nowrap">{{ $car->order->codigo }}</span>
                                 @endif
                             </div>
-                            <p class="text-body text-slate-200 truncate" title="{{ $car->motivo }}">
-                                {{ $car->motivo }}
+                            @php $cleanCarReason = \App\Support\CarDetailFormatter::shortReason($car->motivo); @endphp
+                            <p class="text-body text-slate-200 truncate" title="{{ $cleanCarReason }}">
+                                {{ $cleanCarReason }}
                             </p>
                             <p class="text-meta truncate" title="{{ $car->order?->purchaseOrder?->client?->nombre }} · {{ $car->order?->product?->nombre }}">
                                 {{ $car->order?->purchaseOrder?->client?->nombre ?? Format::EMPTY }} · {{ $car->order?->product?->nombre ?? Format::EMPTY }}

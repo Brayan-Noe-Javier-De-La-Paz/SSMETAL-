@@ -97,7 +97,7 @@
                 @endphp
                 <div class="rounded-xl border px-2.5 py-2 text-center {{ $cls }}">
                     <div class="text-xs font-semibold truncate">{{ $m['label'] }}</div>
-                    <div class="text-[11px] opacity-90 mt-0.5">{{ $stText }}</div>
+                    <div class="text-xs opacity-90 mt-0.5">{{ $stText }}</div>
                 </div>
             @endforeach
         </div>
@@ -163,13 +163,29 @@
             @endif
         </div>
 
-        {{-- Historial de incidencias --}}
+        {{-- Historial de incidencias (desplegable) --}}
         @if ($order->carRequests->isNotEmpty())
-            <div class="rounded-xl border border-white/10 bg-white/3 p-3.5 space-y-2">
-                <div class="text-label">Historial de incidencias ({{ $order->carRequests->count() }})</div>
-                <div class="space-y-2">
+            <div x-data="{ open: false }" class="rounded-xl border border-white/10 bg-white/3 overflow-hidden">
+                <button
+                    type="button"
+                    x-on:click="open = !open"
+                    :aria-expanded="open.toString()"
+                    class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-white/5 transition-colors cursor-pointer"
+                >
+                    <span class="flex items-center gap-2 min-w-0">
+                        <x-ui.icon name="state.car" size="sm" class="text-ember-400 shrink-0" />
+                        <span class="text-xs font-semibold text-slate-200 truncate">Historial de incidencias</span>
+                        <x-ui.count-pill :value="$order->carRequests->count()" />
+                    </span>
+                    <span class="flex items-center gap-1.5 text-xs text-slate-400 shrink-0">
+                        <span x-text="open ? 'Ocultar' : 'Ver'">Ver</span>
+                        <x-ui.icon name="action.expand_down" size="sm" class="transition-transform duration-150" ::class="open ? 'rotate-180' : ''" />
+                    </span>
+                </button>
+
+                <div x-show="open" x-cloak x-transition class="px-3.5 pb-3.5 pt-2 border-t border-white/10 space-y-2">
                     @foreach ($order->carRequests as $car)
-                        <div wire:key="mwf-car-{{ $car->id }}" class="rounded-lg border border-white/10 bg-ink-950/60 p-2.5 text-xs space-y-1">
+                        <div wire:key="mwf-car-{{ $car->id }}" class="rounded-lg border border-white/10 bg-ink-950/60 p-2.5 text-xs space-y-1.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div class="flex flex-wrap items-center gap-1.5">
                                     <x-ui.badge group="car_type" :value="$car->tipo ?: 'CAR'" />
@@ -183,12 +199,12 @@
                                     · Proveedor: <strong class="text-slate-200">{{ $car->proveedor_externo }}</strong>
                                 @endif
                             </div>
-                            <p class="text-slate-200"><strong>Motivo:</strong> {{ $car->motivo }}</p>
-                            @if ($car->accion_requerida)
-                                <p class="text-slate-300"><strong>Acción requerida:</strong> {{ $car->accion_requerida }}</p>
-                            @endif
+                            <x-ui.car-summary compact :motivo="$car->motivo" :accion="$car->accion_requerida" />
                             @if ($car->solucion_aplicada)
-                                <p class="text-ok"><strong>Solución aplicada:</strong> {{ $car->solucion_aplicada }}</p>
+                                <div class="rounded-lg border border-ok/25 bg-ok/6 px-2.5 py-1.5 space-y-0.5">
+                                    <div class="text-xs font-semibold uppercase tracking-wider text-ok">Solución aplicada</div>
+                                    <p class="text-slate-200 leading-relaxed">{{ \App\Support\CarDetailFormatter::parseSolution($car->solucion_aplicada)['texto_limpio'] }}</p>
+                                </div>
                             @endif
                         </div>
                     @endforeach

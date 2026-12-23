@@ -82,18 +82,56 @@
                 <span class="val">{{ $car->creator?->nombre ?? 'Control de calidad' }}</span>
             </td>
         </tr>
+        @if (! empty($rejectionMeta['severidad']) || ! empty($rejectionMeta['detectado_en']) || ! empty($rejectionMeta['disposicion']) || ! empty($rejectionMeta['ref_ccl_rdm']))
+            <tr>
+                <td style="width: 25%;">
+                    <span class="lbl">Severidad</span>
+                    <span class="val">{{ $rejectionMeta['severidad'] ?: '—' }}</span>
+                </td>
+                <td style="width: 25%;">
+                    <span class="lbl">Detectado en</span>
+                    <span class="val">{{ $rejectionMeta['detectado_en'] ?: '—' }}</span>
+                </td>
+                <td style="width: 25%;">
+                    <span class="lbl">Disposición</span>
+                    <span class="val">{{ $rejectionMeta['disposicion'] ?: '—' }}</span>
+                </td>
+                <td style="width: 25%;">
+                    <span class="lbl">Ref. F-CCL-RDM</span>
+                    <span class="val">{{ $rejectionMeta['ref_ccl_rdm'] ?: '—' }}</span>
+                </td>
+            </tr>
+        @endif
         <tr>
             <td colspan="4">
-                <span class="lbl">Resumen del rechazo atendido</span>
-                <span class="val" style="font-weight: normal;">{{ $rejectionSummary }}</span>
+                <span class="lbl">Motivo técnico del rechazo</span>
+                <span class="val" style="font-weight: normal;">{{ $rejectionMeta['motivo'] ?: $rejectionSummary }}</span>
             </td>
         </tr>
-        @if ($car->accion_requerida)
+        @if (! empty($rejectionMeta['contencion']) || ! empty($rejectionMeta['causa_raiz']))
             <tr>
-                <td colspan="4">
-                    <span class="lbl">Acción correctiva solicitada por Calidad</span>
-                    <span class="val" style="font-weight: normal;">{{ $car->accion_requerida }}</span>
+                <td colspan="2" style="width: 50%;">
+                    <span class="lbl">Contención inmediata</span>
+                    <span class="val" style="font-weight: normal;">{{ $rejectionMeta['contencion'] ?: '—' }}</span>
                 </td>
+                <td colspan="2" style="width: 50%;">
+                    <span class="lbl">Causa raíz preliminar</span>
+                    <span class="val" style="font-weight: normal;">{{ $rejectionMeta['causa_raiz'] ?: '—' }}</span>
+                </td>
+            </tr>
+        @endif
+        @if (! empty($rejectionMeta['accion']) || ! empty($rejectionMeta['fecha_compromiso']))
+            <tr>
+                <td colspan="{{ ! empty($rejectionMeta['fecha_compromiso']) ? 3 : 4 }}">
+                    <span class="lbl">Acción correctiva solicitada por Calidad</span>
+                    <span class="val" style="font-weight: normal;">{{ $rejectionMeta['accion'] ?: '—' }}</span>
+                </td>
+                @if (! empty($rejectionMeta['fecha_compromiso']))
+                    <td style="width: 25%;">
+                        <span class="lbl">Fecha compromiso</span>
+                        <span class="val">{{ $rejectionMeta['fecha_compromiso'] }}</span>
+                    </td>
+                @endif
             </tr>
         @endif
     </table>

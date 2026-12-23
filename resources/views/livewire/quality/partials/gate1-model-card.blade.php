@@ -106,29 +106,50 @@
     @endif
 
     @if ($order->carRequests->isNotEmpty())
-        <div class="rounded-xl border border-white/10 bg-white/4 p-2.5 text-xs space-y-1.5">
-            <div class="text-meta font-semibold">Historial de incidencias ({{ $order->carRequests->count() }})</div>
-            @foreach ($order->carRequests->take(3) as $car)
-                <div wire:key="g1-car-{{ $car->id }}" class="rounded-lg border border-white/10 bg-ink-950/50 p-2 space-y-1">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-1.5">
-                            <x-ui.badge group="car_type" :value="$car->tipo ?: 'CAR'" />
-                            <span class="font-mono font-semibold text-slate-100">{{ $car->codigo }} · Ciclo #{{ $car->numero_ciclo }}</span>
+        <div x-data="{ open: false }" class="rounded-xl border border-white/10 bg-white/4 overflow-hidden">
+            <button
+                type="button"
+                x-on:click="open = !open"
+                :aria-expanded="open.toString()"
+                class="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left hover:bg-white/5 transition-colors cursor-pointer"
+            >
+                <span class="flex items-center gap-2 min-w-0">
+                    <x-ui.icon name="state.car" size="sm" class="text-ember-400 shrink-0" />
+                    <span class="text-xs font-semibold text-slate-200 truncate">Historial de incidencias</span>
+                    <x-ui.count-pill :value="$order->carRequests->count()" />
+                </span>
+                <span class="flex items-center gap-1.5 text-xs text-slate-400 shrink-0">
+                    <span x-text="open ? 'Ocultar' : 'Ver'">Ver</span>
+                    <x-ui.icon name="action.expand_down" size="sm" class="transition-transform duration-150" ::class="open ? 'rotate-180' : ''" />
+                </span>
+            </button>
+
+            <div x-show="open" x-cloak x-transition class="px-3 pb-3 pt-1 border-t border-white/10 space-y-2 text-xs">
+                @foreach ($order->carRequests->take(3) as $car)
+                    <div wire:key="g1-car-{{ $car->id }}" class="rounded-lg border border-white/10 bg-ink-950/50 p-2.5 space-y-1.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5">
+                                <x-ui.badge group="car_type" :value="$car->tipo ?: 'CAR'" />
+                                <span class="font-mono font-semibold text-slate-100">{{ $car->codigo }} · Ciclo #{{ $car->numero_ciclo }}</span>
+                            </div>
+                            <x-ui.badge group="car_status" :value="$car->estado" />
                         </div>
-                        <x-ui.badge group="car_status" :value="$car->estado" />
-                    </div>
-                    <div class="text-meta">
-                        {{ Labels::get('car_origin_category', $car->categoria_origen ?? 'fabricacion_interna') }}
-                        @if ($car->proveedor_externo)
-                            · Proveedor: <strong class="text-slate-200">{{ $car->proveedor_externo }}</strong>
+                        <div class="text-meta">
+                            {{ Labels::get('car_origin_category', $car->categoria_origen ?? 'fabricacion_interna') }}
+                            @if ($car->proveedor_externo)
+                                · Proveedor: <strong class="text-slate-200">{{ $car->proveedor_externo }}</strong>
+                            @endif
+                        </div>
+                        <x-ui.car-summary compact :motivo="$car->motivo" :accion="$car->accion_requerida" />
+                        @if ($car->solucion_aplicada)
+                            <div class="rounded-lg border border-ok/25 bg-ok/6 px-2.5 py-1.5 space-y-0.5">
+                                <div class="text-xs font-semibold uppercase tracking-wider text-ok">Corrección aplicada</div>
+                                <p class="text-slate-200 leading-relaxed">{{ \App\Support\CarDetailFormatter::parseSolution($car->solucion_aplicada)['texto_limpio'] }}</p>
+                            </div>
                         @endif
                     </div>
-                    <p class="text-slate-300"><strong>Motivo:</strong> {{ $car->motivo }}</p>
-                    @if ($car->solucion_aplicada)
-                        <p class="text-ok/90"><strong>Corrección aplicada:</strong> {{ $car->solucion_aplicada }}</p>
-                    @endif
-                </div>
-            @endforeach
+                @endforeach
+            </div>
         </div>
     @endif
 

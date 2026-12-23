@@ -1,7 +1,8 @@
 @php
     use App\Support\Format;
 
-    $g1Step = $steps->firstWhere('numero', 4);
+    $stepsCollection = collect($steps ?? []);
+    $g1Step = $stepsCollection->firstWhere('numero', 4);
     $cars = $order->carRequests ?? collect();
 @endphp
 
@@ -32,12 +33,12 @@
                             <span class="font-mono font-bold text-slate-100">{{ $car->codigo }} · Ciclo #{{ $car->numero_ciclo }}</span>
                             <x-ui.badge group="car_status" :value="$car->estado" />
                         </div>
-                        <p class="text-slate-200"><strong>Motivo:</strong> {{ $car->motivo }}</p>
-                        @if ($car->accion_requerida)
-                            <p class="text-meta"><strong>Acción requerida:</strong> {{ $car->accion_requerida }}</p>
-                        @endif
+                        <x-ui.car-summary compact :motivo="$car->motivo" :accion="$car->accion_requerida" />
                         @if ($car->solucion_aplicada)
-                            <p class="text-ok/90"><strong>Solución aplicada:</strong> {{ $car->solucion_aplicada }}</p>
+                            <div class="rounded-lg border border-ok/25 bg-ok/6 px-2.5 py-1.5 space-y-0.5">
+                                <div class="text-xs font-semibold uppercase tracking-wider text-ok">Solución aplicada</div>
+                                <p class="text-slate-200 leading-relaxed">{{ \App\Support\CarDetailFormatter::parseSolution($car->solucion_aplicada)['texto_limpio'] }}</p>
+                            </div>
                         @endif
                         <div class="text-meta">
                             Abierto por {{ $car->creator?->nombre ?? 'Calidad' }} · {{ Format::dateTime($car->creado_en) }}

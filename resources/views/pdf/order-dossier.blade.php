@@ -213,6 +213,10 @@
             </thead>
             <tbody>
                 @foreach ($order->carRequests as $car)
+                    @php
+                        $carParsed = \App\Support\CarDetailFormatter::parse($car->motivo, $car->accion_requerida);
+                        $solParsed = \App\Support\CarDetailFormatter::parseSolution($car->solucion_aplicada);
+                    @endphp
                     <tr>
                         <td><strong>{{ $car->codigo }}</strong> (#{{ $car->numero_ciclo }})</td>
                         <td>
@@ -221,8 +225,19 @@
                                 <br>{{ $car->proveedor_externo }}
                             @endif
                         </td>
-                        <td>{{ $car->motivo }}</td>
-                        <td>{{ $car->solucion_aplicada ?: Format::EMPTY }}</td>
+                        <td>
+                            @if ($carParsed['severidad'] !== '')
+                                <strong>Severidad:</strong> {{ $carParsed['severidad'] }}<br>
+                            @endif
+                            {{ $carParsed['motivo'] ?: Format::EMPTY }}
+                            @if ($carParsed['contencion'] !== '')
+                                <br><strong>Contención:</strong> {{ $carParsed['contencion'] }}
+                            @endif
+                            @if ($carParsed['causa_raiz'] !== '')
+                                <br><strong>Causa raíz:</strong> {{ $carParsed['causa_raiz'] }}
+                            @endif
+                        </td>
+                        <td>{{ $solParsed['texto_limpio'] !== '' ? $solParsed['texto_limpio'] : Format::EMPTY }}</td>
                         <td>{{ Labels::get('car_status', $car->estado) }}</td>
                     </tr>
                 @endforeach
