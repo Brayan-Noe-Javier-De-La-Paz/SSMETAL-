@@ -63,7 +63,7 @@
 
     <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-3 pb-4">
     {{-- Skeleton fiel al listado al filtrar --}}
-    <x-ui.skeleton variant="cards" :count="4" wire:loading wire:target="setStatusFilter,search,statusFilter,companyId,clearFilters" />
+    <x-ui.skeleton variant="cards" :count="4" wire:loading.block wire:target="setStatusFilter,search,statusFilter,companyId,clearFilters" />
 
     {{-- Listado de pedidos con barra de progreso en 6 bloques --}}
     <div wire:loading.remove wire:target="setStatusFilter,search,statusFilter,companyId,clearFilters" class="space-y-3">
@@ -166,7 +166,7 @@
                                 @elseif ($block['status'] === 'blocked')
                                     <x-ui.icon name="action.block" size="sm" class="size-3.5 text-bad shrink-0" />
                                 @elseif ($block['status'] === 'current')
-                                    <span class="text-[11px] font-bold num shrink-0">{{ $block['time_label'] }}</span>
+                                    <span class="text-xs font-bold num shrink-0">{{ $block['time_label'] }}</span>
                                 @endif
                             </div>
                         @endforeach

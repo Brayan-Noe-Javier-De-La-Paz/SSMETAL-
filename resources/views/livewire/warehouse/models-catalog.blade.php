@@ -77,8 +77,8 @@
         </x-ui.card>
 
         <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-4 pb-4">
-        <x-ui.skeleton variant="table" :count="6" :columns="5" wire:loading wire:target="setTab,statusFilter,search" />
-        <x-ui.skeleton variant="panel" wire:loading wire:target="toggleModelForm,editModel,openMovement" />
+        <x-ui.skeleton variant="table" :count="6" :columns="5" wire:loading.block wire:target="setTab,statusFilter,search" />
+        <x-ui.skeleton variant="form" :count="4" wire:loading.block wire:target="toggleModelForm,editModel,openMovement" />
 
         <div wire:loading.remove wire:target="setTab,statusFilter,search" class="space-y-4">
         @if ($tab === 'embarques' && Modules::enabled('warehouse_shipping'))

@@ -4,8 +4,8 @@
     'columns' => 5,
 ])
 {{-- Esqueleto de carga fiel a la estructura real (sin spinners).
-     variant: kpi|cards|table|tabs|panel --}}
-<div {{ $attributes->merge(['aria-busy' => 'true', 'aria-live' => 'polite']) }} role="status">
+     variant: kpi|cards|table|tabs|form|backlog-board|quality-board|dimensional-form|order-form|engineering-card|floor-card|machining-card|quality-card|panel --}}
+<div {{ $attributes->twMerge('w-full min-w-0')->merge(['aria-busy' => 'true', 'aria-live' => 'polite']) }} role="status">
     <span class="sr-only">Cargando contenido…</span>
 
     @if ($variant === 'kpi')
@@ -260,6 +260,99 @@
                         @endfor
                     </div>
                 @endfor
+            </div>
+        </div>
+    @elseif ($variant === 'backlog-board')
+        <div class="w-full space-y-4">
+            {{-- 4 KPIs compactos 1:1 --}}
+            <div class="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
+                @for ($i = 0; $i < 4; $i++)
+                    <div class="glass-solid rounded-glass flex min-w-0 flex-col gap-2 p-4">
+                        <div class="flex items-center gap-2">
+                            <div class="size-4 rounded-md ssmf-skeleton shrink-0"></div>
+                            <div class="h-3 w-28 rounded-md ssmf-skeleton"></div>
+                        </div>
+                        <div class="h-8 w-20 rounded-lg ssmf-skeleton"></div>
+                        <div class="h-3 w-36 max-w-full rounded-md ssmf-skeleton"></div>
+                    </div>
+                @endfor
+            </div>
+
+            {{-- Bloque empresa + tabla de 6 columnas 1:1 --}}
+            <div class="space-y-3">
+                <div class="flex items-center gap-2.5 px-1">
+                    <div class="h-9 w-9 rounded-xl ssmf-skeleton shrink-0"></div>
+                    <div class="space-y-1.5 min-w-0">
+                        <div class="h-5 w-48 max-w-full rounded-md ssmf-skeleton"></div>
+                        <div class="h-3 w-40 max-w-full rounded-md ssmf-skeleton"></div>
+                    </div>
+                </div>
+
+                <div class="w-full overflow-hidden rounded-glass border border-white/10 bg-ink-800">
+                    <div class="grid grid-cols-6 items-center gap-4 border-b border-white/10 bg-ink-900 px-3.5 py-2.5">
+                        <div class="h-3 w-20 rounded ssmf-skeleton"></div>
+                        <div class="h-3 w-28 rounded ssmf-skeleton"></div>
+                        <div class="h-3 w-28 rounded ssmf-skeleton"></div>
+                        <div class="h-3 w-24 rounded ssmf-skeleton"></div>
+                        <div class="h-3 w-16 rounded ssmf-skeleton justify-self-end"></div>
+                        <div class="h-3 w-16 rounded ssmf-skeleton justify-self-end"></div>
+                    </div>
+                    <div class="divide-y divide-white/5">
+                        @for ($r = 0; $r < $count; $r++)
+                            <div class="grid grid-cols-6 items-center gap-4 px-3.5 py-3">
+                                <div class="space-y-1.5 min-w-0">
+                                    <div class="h-4 w-32 max-w-full rounded ssmf-skeleton"></div>
+                                    <div class="flex items-center gap-1.5">
+                                        <div class="h-3 w-20 rounded ssmf-skeleton"></div>
+                                        <div class="h-4 w-7 rounded-full ssmf-skeleton"></div>
+                                    </div>
+                                </div>
+                                <div class="space-y-1.5 min-w-0">
+                                    <div class="h-4 w-36 max-w-full rounded ssmf-skeleton"></div>
+                                    <div class="h-3 w-44 max-w-full rounded ssmf-skeleton"></div>
+                                </div>
+                                <div class="space-y-1.5 min-w-0">
+                                    <div class="h-3 w-24 rounded ssmf-skeleton"></div>
+                                    <div class="flex items-center gap-1.5">
+                                        <div class="size-7 rounded-lg ssmf-skeleton"></div>
+                                        <div class="size-7 rounded-lg ssmf-skeleton"></div>
+                                        <div class="size-7 rounded-lg ssmf-skeleton"></div>
+                                        <div class="size-7 rounded-lg ssmf-skeleton"></div>
+                                    </div>
+                                </div>
+                                <div class="space-y-1.5 min-w-0">
+                                    <div class="h-5 w-32 max-w-full rounded-full ssmf-skeleton"></div>
+                                    <div class="h-3 w-24 rounded ssmf-skeleton"></div>
+                                </div>
+                                <div class="space-y-1.5 justify-self-end text-right">
+                                    <div class="h-4 w-14 rounded ssmf-skeleton ml-auto"></div>
+                                    <div class="h-3 w-16 rounded ssmf-skeleton ml-auto"></div>
+                                    <div class="h-2 w-20 rounded-full ssmf-skeleton ml-auto"></div>
+                                </div>
+                                <div class="flex items-center justify-end gap-1.5">
+                                    <div class="h-9 w-20 rounded-xl ssmf-skeleton"></div>
+                                    <div class="h-5 w-9 rounded-full ssmf-skeleton"></div>
+                                    <div class="size-9 rounded-xl ssmf-skeleton"></div>
+                                </div>
+                            </div>
+                        @endfor
+                    </div>
+                </div>
+            </div>
+        </div>
+    @elseif ($variant === 'form')
+        <div class="w-full space-y-4">
+            <div class="grid gap-3.5 sm:grid-cols-2">
+                @for ($i = 0; $i < $count; $i++)
+                    <div class="space-y-1.5">
+                        <div class="h-3 w-28 rounded ssmf-skeleton"></div>
+                        <div class="h-11 w-full rounded-xl ssmf-skeleton"></div>
+                    </div>
+                @endfor
+            </div>
+            <div class="space-y-1.5">
+                <div class="h-3 w-36 rounded ssmf-skeleton"></div>
+                <div class="h-24 w-full rounded-xl ssmf-skeleton"></div>
             </div>
         </div>
     @elseif ($variant === 'order-form')

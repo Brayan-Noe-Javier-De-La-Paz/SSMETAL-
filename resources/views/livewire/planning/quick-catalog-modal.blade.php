@@ -50,7 +50,7 @@
 
                 <form wire:submit.prevent="save" autocomplete="off" class="flex min-h-0 flex-1 flex-col">
                     <div data-modal-scroll class="{{ Presets::get('modal.body') }} space-y-4">
-                        <x-ui.skeleton variant="panel" wire:loading wire:target="setClientMode,material_tipo" />
+                        <x-ui.skeleton variant="form" :count="4" wire:loading.block wire:target="setClientMode,material_tipo" />
                         <div wire:loading.remove wire:target="setClientMode,material_tipo" class="space-y-4">
                         @if ($kind === 'client')
                             @include('livewire.planning.partials.quick-client-fields')

@@ -45,7 +45,7 @@
         </x-ui.card>
 
         {{-- Skeleton al filtrar reportes --}}
-        <x-ui.skeleton variant="table" :count="6" :columns="6" wire:loading wire:target="search,companyId,from,to,clearFilters" />
+        <x-ui.skeleton variant="table" :count="6" :columns="7" wire:loading.block wire:target="search,companyId,from,to,clearFilters" />
 
         {{-- Tabla responsiva de OTs terminadas e inspecciones --}}
         <div wire:loading.remove wire:target="search,companyId,from,to,clearFilters" class="space-y-4">

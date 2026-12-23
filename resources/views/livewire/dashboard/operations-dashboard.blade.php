@@ -52,7 +52,7 @@
 
         <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-5 pb-4">
         {{-- Indicadores operativos del día --}}
-        <x-ui.skeleton variant="kpi" :count="4" wire:loading />
+        <x-ui.skeleton variant="kpi" :count="4" wire:loading.block />
         <section class="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]" wire:loading.remove>
             <x-ui.kpi
                 label="Hornos activos"

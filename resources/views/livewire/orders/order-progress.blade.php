@@ -209,7 +209,7 @@
     </nav>
 
     {{-- Skeleton al cambiar de pestaña --}}
-    <x-ui.skeleton variant="tabs" wire:loading wire:target="selectTab" class="w-full" />
+    <x-ui.skeleton variant="tabs" wire:loading.block wire:target="selectTab" class="w-full" />
 
     <div wire:loading.remove wire:target="selectTab" class="min-w-0">
         @if ($activeTab === 'progreso')

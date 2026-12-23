@@ -55,7 +55,7 @@
         </x-ui.card>
 
         <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-4 pb-4">
-        <x-ui.skeleton variant="table" :count="7" :columns="5" wire:loading wire:target="search,entity,from,to,perPage,clearFilters" />
+        <x-ui.skeleton variant="table" :count="7" :columns="5" wire:loading.block wire:target="search,entity,from,to,perPage,clearFilters" />
 
         <div wire:loading.remove wire:target="search,entity,from,to,perPage,clearFilters" class="space-y-4">
         @if ($logs->isEmpty())

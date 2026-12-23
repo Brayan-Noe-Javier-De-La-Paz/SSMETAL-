@@ -1,4 +1,4 @@
-@props(['name', 'title', 'subtitle' => null, 'icon' => null, 'closeButton' => true, 'loadingTarget' => null])
+@props(['name', 'title', 'subtitle' => null, 'icon' => null, 'closeButton' => true, 'loadingTarget' => null, 'skeletonVariant' => 'panel'])
 {{-- Drawer lateral derecho con glass-modal (ideal para ficha de OT sobre tablas). --}}
 @php
     $titleId = 'drawer-title-' . $name;
@@ -47,7 +47,7 @@
         </header>
         <div class="{{ \App\Support\Ui\Presets::get('drawer.body') }}">
             @if ($loadingTarget)
-                <x-ui.skeleton variant="panel" wire:loading wire:target="{{ $loadingTarget }}" />
+                <x-ui.skeleton :variant="$skeletonVariant" wire:loading.block wire:target="{{ $loadingTarget }}" />
                 <div wire:loading.remove wire:target="{{ $loadingTarget }}">{{ $slot }}</div>
             @else
                 {{ $slot }}

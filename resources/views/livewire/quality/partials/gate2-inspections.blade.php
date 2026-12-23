@@ -4,7 +4,7 @@
 @endphp
 
 <section class="space-y-4">
-    <x-ui.skeleton variant="panel" wire:loading wire:target="openInspection" />
+    <x-ui.skeleton variant="form" :count="4" wire:loading.block wire:target="openInspection" />
 
     @if ($inspectingWorkOrderId)
         <x-ui.card title="Registrar inspección final" icon="action.inspect" variant="accent" class="space-y-4">

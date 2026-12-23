@@ -10,13 +10,16 @@
     <span class="sr-only">Cargando vista…</span>
 
     {{-- Cabecera común de página --}}
-    <div class="flex flex-col gap-4 py-2 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-3 py-2 xl:flex-row xl:items-center xl:justify-between">
         <div class="space-y-2 min-w-0">
-            <div class="h-3 w-28 rounded-md ssmf-skeleton"></div>
-            <div class="h-8 w-64 max-w-full rounded-lg ssmf-skeleton"></div>
-            <div class="h-4 w-80 max-w-full rounded-md ssmf-skeleton"></div>
+            <div class="h-3 w-32 rounded-md ssmf-skeleton"></div>
+            <div class="flex items-center gap-2.5">
+                <div class="size-6 rounded-md ssmf-skeleton shrink-0"></div>
+                <div class="h-9 w-64 max-w-full rounded-lg ssmf-skeleton"></div>
+            </div>
         </div>
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="flex flex-wrap items-center justify-end gap-2">
+            <div class="h-11 w-44 rounded-xl ssmf-skeleton"></div>
             <div class="h-11 w-36 rounded-xl ssmf-skeleton"></div>
         </div>
     </div>
@@ -177,24 +180,9 @@
         <x-ui.skeleton variant="table" :count="6" :columns="5" />
     </div>
 
-    {{-- 9. Backlog (/backlog): barra filtros + 5 KPIs + tabla ancha --}}
-    <div data-skeleton-view="backlog" hidden class="space-y-5">
-        <div class="glass-solid rounded-glass p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div class="h-11 rounded-xl ssmf-skeleton"></div>
-            <div class="h-11 rounded-xl ssmf-skeleton"></div>
-            <div class="h-11 rounded-xl ssmf-skeleton"></div>
-            <div class="h-11 rounded-xl ssmf-skeleton"></div>
-        </div>
-        <div class="grid gap-4 grid-cols-2 sm:grid-cols-3 xl:grid-cols-5">
-            @for ($i = 0; $i < 5; $i++)
-                <div class="glass-solid rounded-glass p-5 space-y-2.5">
-                    <div class="h-3 w-24 rounded-md ssmf-skeleton"></div>
-                    <div class="h-8 w-20 rounded-lg ssmf-skeleton"></div>
-                    <div class="h-3 w-28 rounded-md ssmf-skeleton"></div>
-                </div>
-            @endfor
-        </div>
-        <x-ui.skeleton variant="table" :count="6" :columns="6" />
+    {{-- 9. Backlog (/backlog): 4 KPIs compactos + cabecera empresa + tabla 6 columnas 1:1 --}}
+    <div data-skeleton-view="backlog" hidden>
+        <x-ui.skeleton variant="backlog-board" :count="4" />
     </div>
 
     {{-- 10. Progreso de pedidos (/pedidos/progreso): buscador 2fr/1fr + tarjetas verticales con 6 bloques --}}
