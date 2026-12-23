@@ -142,23 +142,13 @@
                                 <div class="text-xs font-medium text-slate-200 truncate max-w-40" title="{{ $processName }}">
                                     {{ $processName }}
                                 </div>
-                                <div class="flex flex-wrap items-center gap-1.5 mt-1">
-                                    @if ($order->flujo_entrada === 'sin_modelo')
-                                        <x-ui.badge group="drawing_status" :value="$order->dibujo_estado ?? 'pendiente'" />
-                                    @endif
-                                    @if ($openCar)
-                                        <x-ui.badge variant="bad" icon="state.car">{{ $openCar->codigo }}</x-ui.badge>
-                                    @elseif ($order->modelo_recibido)
-                                        <x-ui.badge variant="ok">Modelo liberado</x-ui.badge>
-                                    @else
-                                        <x-ui.badge group="model_stage_status" :value="$order->modelo_estado ?? 'pendiente'" />
-                                    @endif
-                                    @if (! $isModelTab)
-                                        <x-ui.badge :variant="$hasProcessSheet ? 'ok' : 'warn'">
-                                            {{ $hasProcessSheet ? 'Hoja lista' : 'Sin Hoja Proceso' }}
-                                        </x-ui.badge>
-                                    @endif
-                                </div>
+                                @include('livewire.planning.partials.backlog-flow-icons', [
+                                    'order' => $order,
+                                    'isModelTab' => $isModelTab,
+                                    'hasProcessSheet' => $hasProcessSheet,
+                                    'openCar' => $openCar,
+                                    'workflowTargetOrderId' => $workflowTargetOrderId,
+                                ])
                             </td>
                             <td class="whitespace-nowrap">
                                 <div x-data="{ editing: false }" class="space-y-1">
@@ -267,64 +257,112 @@
                                         </x-ui.badge>
                                     @endif
 
-                                    <div x-data="{ menu: false }" class="relative">
-                                        <x-ui.btn
-                                            size="sm"
-                                            variant="ghost"
-                                            icon="action.more"
-                                            class="px-2"
-                                            aria-label="Más acciones para {{ $order->codigo }}"
-                                            x-on:click="menu = !menu"
-                                            x-on:click.outside="menu = false"
-                                        />
-                                        <div
-                                            x-show="menu"
-                                            x-cloak
-                                            x-transition.opacity.duration.150ms
-                                            class="absolute right-0 mt-1.5 w-56 rounded-xl glass-modal border border-white/15 p-1.5 shadow-glass z-30 text-left space-y-1"
-                                        >
-                                            @if (Modules::enabled('models_workflow'))
-                                                <a
-                                                    href="{{ route('models.workflow', ['pedido' => $workflowTargetOrderId]) }}"
-                                                    class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
-                                                >
-                                                    <x-ui.icon name="nav.models_flow" size="sm" class="text-ember-400" />
-                                                    <span>Flujo de modelos</span>
-                                                </a>
-                                            @endif
-                                            <a
-                                                href="{{ route('orders.progress', $order) }}"
-                                                class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
+                                    <div
+                                        x-data="{
+                                            menu: false,
+                                            top: 0,
+                                            left: 0,
+                                            place() {
+                                                const r = this.$refs.trigger.getBoundingClientRect();
+                                                const w = this.$refs.panel?.offsetWidth || 224;
+                                                const h = this.$refs.panel?.offsetHeight || 200;
+                                                this.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w));
+                                                const below = r.bottom + 6;
+                                                this.top = (below + h > window.innerHeight - 8 && r.top - h - 6 >= 8)
+                                                    ? r.top - h - 6
+                                                    : Math.max(8, Math.min(window.innerHeight - h - 8, below));
+                                            },
+                                            toggle() {
+                                                if (this.menu) { this.menu = false; return; }
+                                                this.menu = true;
+                                                this.$nextTick(() => this.place());
+                                            }
+                                        }"
+                                        x-on:keydown.escape.window="menu = false"
+                                        x-on:resize.window="if (menu) place()"
+                                        x-on:scroll.window.capture="if (menu) menu = false"
+                                        class="relative"
+                                    >
+                                        <span x-ref="trigger" class="inline-flex">
+                                            <x-ui.btn
+                                                size="sm"
+                                                variant="ghost"
+                                                icon="action.more"
+                                                class="px-2"
+                                                aria-label="Más acciones para {{ $order->codigo }}"
+                                                aria-haspopup="menu"
+                                                x-bind:aria-expanded="menu.toString()"
+                                                x-on:click="toggle()"
+                                            />
+                                        </span>
+                                        <template x-teleport="body">
+                                            <div
+                                                x-ref="panel"
+                                                x-show="menu"
+                                                x-cloak
+                                                x-transition.opacity.duration.150ms
+                                                x-on:click.outside="if (!$refs.trigger.contains($event.target)) menu = false"
+                                                x-bind:style="{ top: top + 'px', left: left + 'px' }"
+                                                role="menu"
+                                                class="fixed w-56 rounded-xl glass-modal border border-white/15 p-1.5 shadow-glass z-50 text-left space-y-1"
                                             >
-                                                <x-ui.icon name="misc.rules" size="sm" class="text-slate-400" />
-                                                <span>Progreso y Checklist</span>
-                                            </a>
-                                            <a
-                                                href="{{ route('exports.pdf.internal-po', ['order' => $order, 'descargar' => 1]) }}"
-                                                class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
-                                            >
-                                                <x-ui.icon name="action.download_pdf" size="sm" class="text-slate-400" />
-                                                <span>Descargar PDF OC Interna</span>
-                                            </a>
-                                            @if ($canManage)
+                                                @if (Modules::enabled('models_workflow'))
+                                                    <a
+                                                        href="{{ route('models.workflow', ['pedido' => $workflowTargetOrderId]) }}"
+                                                        wire:navigate
+                                                        role="menuitem"
+                                                        x-on:click="menu = false"
+                                                        class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
+                                                    >
+                                                        <x-ui.icon name="nav.models_flow" size="sm" class="text-ember-400" />
+                                                        <span>Flujo de modelos</span>
+                                                    </a>
+                                                @endif
                                                 <a
-                                                    href="{{ route('orders.edit', $order) }}"
+                                                    href="{{ route('orders.progress', $order) }}"
+                                                    wire:navigate
+                                                    role="menuitem"
+                                                    x-on:click="menu = false"
                                                     class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
                                                 >
-                                                    <x-ui.icon name="action.edit" size="sm" class="text-slate-400" />
-                                                    <span>Editar pedido</span>
+                                                    <x-ui.icon name="misc.rules" size="sm" class="text-slate-400" />
+                                                    <span>Progreso y Checklist</span>
                                                 </a>
-                                            @endif
-                                            @if ($showOts && $canOperate && $readyForOt && ! $hasActiveOt)
                                                 <a
-                                                    href="{{ route('work-orders.create', ['pedido' => $order->id]) }}"
+                                                    href="{{ route('exports.pdf.internal-po', ['order' => $order, 'descargar' => 1]) }}"
+                                                    role="menuitem"
+                                                    x-on:click="menu = false"
                                                     class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
                                                 >
-                                                    <x-ui.icon name="action.create_work_order" size="sm" class="text-slate-400" />
-                                                    <span>Levantar OT</span>
+                                                    <x-ui.icon name="action.download_pdf" size="sm" class="text-slate-400" />
+                                                    <span>Descargar PDF OC Interna</span>
                                                 </a>
-                                            @endif
-                                        </div>
+                                                @if ($canManage)
+                                                    <a
+                                                        href="{{ route('orders.edit', $order) }}"
+                                                        wire:navigate
+                                                        role="menuitem"
+                                                        x-on:click="menu = false"
+                                                        class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
+                                                    >
+                                                        <x-ui.icon name="action.edit" size="sm" class="text-slate-400" />
+                                                        <span>Editar pedido</span>
+                                                    </a>
+                                                @endif
+                                                @if ($showOts && $canOperate && $readyForOt && ! $hasActiveOt)
+                                                    <a
+                                                        href="{{ route('work-orders.create', ['pedido' => $order->id]) }}"
+                                                        wire:navigate
+                                                        role="menuitem"
+                                                        x-on:click="menu = false"
+                                                        class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
+                                                    >
+                                                        <x-ui.icon name="action.create_work_order" size="sm" class="text-slate-400" />
+                                                        <span>Levantar OT</span>
+                                                    </a>
+                                                @endif
+                                            </div>
+                                        </template>
                                     </div>
                                 </div>
                             </td>
@@ -345,6 +383,7 @@
                         $poPdfAttachment = $orderAttachments->firstWhere('categoria', 'orden_compra_interna');
                         $poPdfHref = $poPdfAttachment ? route('attachments.preview', $poPdfAttachment) : route('exports.pdf.internal-po', $order);
                         $workflowTargetOrderId = $order->pedido_padre_id ?: $order->id;
+                        $openCar = $order->carRequests->firstWhere('estado', 'abierto');
                         $cardAccent = ! $order->modelo_recibido ? 'row-accent-bad' : ($order->inicio_programacion ? 'row-accent-ok' : 'row-accent-warn');
                     @endphp
                     <x-ui.card wire:key="bl-card-{{ $order->id }}" variant="solid" class="space-y-2.5 {{ $cardAccent }}">
@@ -360,9 +399,13 @@
                                     {{ $order->purchaseOrder?->numero_interno ?: Format::EMPTY }} · {{ $order->purchaseOrder?->client?->nombre ?? Format::EMPTY }}
                                 </div>
                             </div>
-                            <x-ui.badge :variant="$order->modelo_recibido ? 'ok' : 'warn'">
-                                {{ $order->modelo_recibido ? 'Modelo liberado' : Labels::get('model_stage_status', $order->modelo_estado ?? 'pendiente') }}
-                            </x-ui.badge>
+                            @include('livewire.planning.partials.backlog-flow-icons', [
+                                'order' => $order,
+                                'isModelTab' => $isModelTab,
+                                'hasProcessSheet' => $hasProcessSheet,
+                                'openCar' => $openCar,
+                                'workflowTargetOrderId' => $workflowTargetOrderId,
+                            ])
                         </div>
                         <div class="text-sm text-slate-200 truncate">{{ $order->product?->nombre ?? Format::EMPTY }}</div>
                         <div class="flex flex-wrap items-center justify-between gap-2 text-meta tabular-nums">

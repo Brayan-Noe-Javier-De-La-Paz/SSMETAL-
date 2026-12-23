@@ -166,6 +166,8 @@ class BacklogBoard extends Component
             ->groupBy('tipo_pedido')
             ->pluck('total', 'tipo_pedido');
 
+        $filterOptions = $this->availableFilterOptions($companiesAll);
+
         return view('livewire.planning.backlog-board', [
             'companyTables' => $built['tables'],
             'attachmentsByOrder' => $this->loadAttachmentsByOrder($built['order_ids']),
@@ -173,16 +175,64 @@ class BacklogBoard extends Component
             'castingCount' => (int) ($typeCounts['fundicion'] ?? 0),
             'modelCount' => (int) ($typeCounts['modelo'] ?? 0),
             'meltProgressByOrder' => $this->meltProgressForOrders($built['order_ids']),
-            'companies' => $companiesAll->pluck('nombre', 'id')->all(),
-            'materials' => Material::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
-            'statuses' => ProcessStatus::query()->orderBy('posicion')->pluck('nombre', 'id')->all(),
-            'entryFlows' => Labels::options('entry_flow'),
+            'companies' => $filterOptions['companies'],
+            'materials' => $filterOptions['materials'],
+            'statuses' => $filterOptions['statuses'],
+            'entryFlows' => $filterOptions['entryFlows'],
+            'assignmentOptions' => $filterOptions['assignments'],
             'canManage' => $user->canManage(),
             'canOperate' => $user->canOperate(),
             'hasFilters' => $this->hasActiveFilters(),
             'quickCounts' => $this->quickViewCounts(),
             'advancedFilterCount' => $this->advancedFilterCount(),
         ]);
+    }
+
+    /**
+     * Opciones dinámicas limitadas a valores realmente registrados en el backlog activo.
+     *
+     * @param  Collection<int, Company>  $companiesAll
+     * @return array{companies: array<int, string>, materials: array<int, string>, statuses: array<int, string>, entryFlows: array<string, string>, assignments: array<string, string>}
+     */
+    private function availableFilterOptions(Collection $companiesAll): array
+    {
+        $base = Order::query()->where('tipo_pedido', $this->backlogType);
+
+        $companyIds = (clone $base)->join('ordenes_compra', 'ordenes_compra.id', '=', 'pedidos.orden_compra_id')
+            ->distinct()->pluck('ordenes_compra.empresa_id')->filter()->map(intval(...))->all();
+        $materialIds = (clone $base)->whereNotNull('material_id')->distinct()->pluck('material_id')->map(intval(...))->all();
+        $statusIds = (clone $base)->whereNotNull('estado_proceso_id')->distinct()->pluck('estado_proceso_id')->map(intval(...))->all();
+        $flowKeys = (clone $base)->whereNotNull('flujo_entrada')->where('flujo_entrada', '!=', '')->distinct()->pluck('flujo_entrada')->all();
+
+        if (is_numeric($this->companyId)) {
+            $companyIds[] = (int) $this->companyId;
+        }
+        if (is_numeric($this->materialId)) {
+            $materialIds[] = (int) $this->materialId;
+        }
+        if (is_numeric($this->statusId)) {
+            $statusIds[] = (int) $this->statusId;
+        }
+        if ($this->entryFlow !== '') {
+            $flowKeys[] = $this->entryFlow;
+        }
+
+        $stats = (clone $base)
+            ->selectRaw('SUM(CASE WHEN inicio_programacion IS NULL THEN 1 ELSE 0 END) as unassigned_count, SUM(CASE WHEN inicio_programacion IS NOT NULL THEN 1 ELSE 0 END) as assigned_count')
+            ->first();
+
+        $assignments = array_filter([
+            'unassigned' => ((int) ($stats->unassigned_count ?? 0) > 0 || $this->assignment === 'unassigned') ? 'Sin asignar' : null,
+            'assigned' => ((int) ($stats->assigned_count ?? 0) > 0 || $this->assignment === 'assigned') ? 'Programadas' : null,
+        ]);
+
+        return [
+            'companies' => $companiesAll->whereIn('id', array_unique($companyIds))->pluck('nombre', 'id')->all(),
+            'materials' => $materialIds !== [] ? Material::query()->whereIn('id', array_unique($materialIds))->orderBy('nombre')->pluck('nombre', 'id')->all() : [],
+            'statuses' => $statusIds !== [] ? ProcessStatus::query()->whereIn('id', array_unique($statusIds))->orderBy('posicion')->pluck('nombre', 'id')->all() : [],
+            'entryFlows' => array_intersect_key(Labels::options('entry_flow'), array_flip(array_unique($flowKeys))),
+            'assignments' => $assignments,
+        ];
     }
 
     /**

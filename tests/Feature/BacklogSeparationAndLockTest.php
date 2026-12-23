@@ -221,5 +221,53 @@ class BacklogSeparationAndLockTest extends TestCase
             ->assertDontSee('pagination.next')
             ->assertDontSee('Showing');
     }
+
+    public function test_backlog_filters_only_list_values_registered_in_active_backlog(): void
+    {
+        $planner = $this->user('master');
+        $company = Company::where('codigo', 'SSMF')->firstOrFail();
+        $client = Client::create(['nombre' => 'Cliente Filtros Dinámicos SA']);
+        $usedMaterial = Material::create(['nombre' => 'Material Activo Test', 'tipo' => 'fundicion']);
+        $unusedMaterial = Material::create(['nombre' => 'Material Sin Pedidos Test', 'tipo' => 'fundicion']);
+        $product = Product::create([
+            'codigo_interno' => 'P-FLT-01',
+            'nombre' => 'Pieza Filtro Dinámico',
+            'material_id' => $usedMaterial->id,
+            'peso_unitario_kg' => 30,
+        ]);
+        $po = PurchaseOrder::create([
+            'empresa_id' => $company->id,
+            'cliente_id' => $client->id,
+            'numero_interno' => 'OCI-FLT-01',
+            'fecha_compra' => today(),
+            'fecha_compromiso' => today()->addDays(15),
+        ]);
+        $statusId = ProcessStatus::where('codigo', 'pendiente')->value('id');
+
+        Order::create([
+            'codigo' => 'SSMF-PF-2026-00980',
+            'orden_compra_id' => $po->id,
+            'producto_id' => $product->id,
+            'material_id' => $usedMaterial->id,
+            'estado_proceso_id' => $statusId,
+            'flujo_entrada' => 'con_modelo',
+            'tipo_pedido' => 'fundicion',
+            'cantidad' => 3,
+            'cantidad_pendiente' => 3,
+            'peso_unitario_kg' => 30,
+            'peso_por_fundir_kg' => 90,
+            'modelo_recibido' => true,
+        ]);
+
+        $this->actingAs($planner);
+
+        Livewire::test(BacklogBoard::class)
+            ->assertSee('Material Activo Test')
+            ->assertDontSee('Material Sin Pedidos Test')
+            ->assertSee('Modelo entregado por cliente')
+            ->assertDontSee('Fabricar modelo nuevo')
+            ->assertSee('Sin asignar')
+            ->assertDontSee('Programadas');
+    }
 }
 
