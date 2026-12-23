@@ -47,7 +47,10 @@
                     @endif
                     <span class="text-meta">{{ $order?->codigo }} · {{ $order?->purchaseOrder?->client?->nombre }}</span>
                 </div>
-                <h2 class="text-section font-bold text-slate-50 mt-1">Liberación de Molde</h2>
+                <h2 class="text-h2 text-slate-50 mt-1 flex items-center gap-2">
+                    <x-ui.icon name="nav.molding" size="md" class="text-ember-400 shrink-0" />
+                    <span>Liberación de Molde</span>
+                </h2>
             </div>
             <button type="button" x-on:click="requestExit()" aria-label="Cerrar" class="inline-flex items-center justify-center rounded-xl min-h-11 min-w-11 text-slate-400 hover:bg-white/10 hover:text-slate-100 transition-colors duration-150 cursor-pointer">
                 <x-ui.icon name="action.close" size="md" />
@@ -77,28 +80,31 @@
                 <x-ui.field name="inspecciono" label="Inspeccionó" wire:model.blur="inspecciono" class="sm:col-span-2" />
             </div>
 
-            <div class="space-y-2">
-                <div class="text-label">1. Dimensiones del modelo (Macho / Hembra)</div>
-                <div class="overflow-x-auto rounded-xl border border-white/10 bg-ink-950/50">
-                    <table class="w-full text-xs border-collapse">
+            <div class="space-y-2.5">
+                <h3 class="text-section text-slate-50 flex items-center gap-2">
+                    <x-ui.icon name="nav.engineering" size="sm" class="text-ember-400 shrink-0" />
+                    <span>1. Dimensiones del modelo (Macho / Hembra)</span>
+                </h3>
+                <div class="overflow-x-auto rounded-xl border border-ember-500/25 bg-ink-950/75 shadow-lg shadow-black/20">
+                    <table class="w-full text-sm border-collapse">
                         <thead>
-                            <tr class="border-b border-white/10 bg-white/5 text-slate-300">
-                                <th class="px-3 py-2 text-left w-16">Cota</th>
-                                <th class="px-3 py-2 text-left">Descripción</th>
-                                <th class="px-3 py-2 text-center w-36">Macho</th>
-                                <th class="px-3 py-2 text-center w-36">Hembra</th>
+                            <tr class="border-b border-ember-500/30 bg-ember-500/10 text-xs uppercase tracking-wider">
+                                <th class="px-3 py-2.5 text-left font-bold text-ember-300 w-16 border-r border-ember-500/25">Cota</th>
+                                <th class="px-3 py-2.5 text-left font-bold text-slate-200 border-r border-white/10">Descripción</th>
+                                <th class="px-3 py-2.5 text-center font-bold text-info w-36 border-r border-white/10 bg-info/8">Macho</th>
+                                <th class="px-3 py-2.5 text-center font-bold text-warn w-36 bg-warn/8">Hembra</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-white/8">
                             @foreach ($modelSpecs as $key => $label)
-                                <tr wire:key="ldm-row-{{ $key }}">
-                                    <td class="px-3 py-1.5 font-bold text-ember-300">{{ $key }}</td>
-                                    <td class="px-3 py-1.5 text-slate-200">{{ $label }}</td>
-                                    <td class="p-1.5">
-                                        <input type="text" wire:model.blur="macho.{{ $key }}" placeholder="—" class="w-full rounded-lg border border-white/12 bg-ink-900/80 px-2 py-1 text-center text-xs text-slate-100 num focus:border-ember-500/60 focus:outline-none" />
+                                <tr wire:key="ldm-row-{{ $key }}" class="even:bg-white/1.5 hover:bg-ember-500/5 transition-colors">
+                                    <td class="px-3 py-2 font-bold text-ember-300 bg-ember-500/5 border-r border-ember-500/20">{{ $key }}</td>
+                                    <td class="px-3 py-2 text-slate-100 border-r border-white/10">{{ $label }}</td>
+                                    <td class="p-1.5 border-r border-white/10 bg-info/4">
+                                        <input type="text" wire:model.blur="macho.{{ $key }}" placeholder="—" class="w-full rounded-lg border border-info/25 bg-ink-900/85 px-2 py-1.5 text-center text-sm text-slate-100 num focus:border-info focus:outline-none" />
                                     </td>
-                                    <td class="p-1.5">
-                                        <input type="text" wire:model.blur="hembra.{{ $key }}" placeholder="—" class="w-full rounded-lg border border-white/12 bg-ink-900/80 px-2 py-1 text-center text-xs text-slate-100 num focus:border-ember-500/60 focus:outline-none" />
+                                    <td class="p-1.5 bg-warn/4">
+                                        <input type="text" wire:model.blur="hembra.{{ $key }}" placeholder="—" class="w-full rounded-lg border border-warn/25 bg-ink-900/85 px-2 py-1.5 text-center text-sm text-slate-100 num focus:border-warn focus:outline-none" />
                                     </td>
                                 </tr>
                             @endforeach

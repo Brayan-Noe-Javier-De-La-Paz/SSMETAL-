@@ -136,10 +136,10 @@
         @if ($editingMaterialPdf)
             <div class="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/8 px-3 py-2 text-xs">
                 <div class="flex items-center gap-2 min-w-0">
-                    <span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300 shrink-0">PDF</span>
+                    <span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-xs font-bold uppercase text-emerald-300 shrink-0">PDF</span>
                     <span class="truncate text-slate-200 font-medium">{{ $editingMaterialPdf->nombre_original }}</span>
                 </div>
-                <span class="text-[11px] text-emerald-300 shrink-0">Actual</span>
+                <span class="text-xs text-emerald-300 shrink-0">Actual</span>
             </div>
         @endif
 
@@ -169,7 +169,7 @@
                     <p class="text-xs font-medium text-slate-200">
                         Arrastra tu PDF aquí o <span class="text-ember-400 underline underline-offset-2">haz clic para explorar</span>
                     </p>
-                    <p class="text-[11px] text-slate-400">
+                    <p class="text-xs text-slate-400">
                         {{ $editingMaterialPdf ? 'Subir un nuevo PDF reemplazará la ficha actual · Máx. 20 MB' : 'Formato PDF · Máx. 20 MB' }}
                     </p>
                 </div>
@@ -183,7 +183,7 @@
                         </span>
                         <div class="min-w-0">
                             <p class="truncate text-xs font-semibold text-slate-100" x-text="fileName"></p>
-                            <p class="text-[11px] text-slate-400" x-text="fileSize"></p>
+                            <p class="text-xs text-slate-400" x-text="fileSize"></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">

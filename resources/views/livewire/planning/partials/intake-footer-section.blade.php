@@ -37,7 +37,7 @@
                         @if ($fStep['done'])
                             <x-ui.icon name="state.approved" size="sm" />
                         @else
-                            <span class="h-4 w-4 rounded-full border border-current/40 inline-flex items-center justify-center text-[10px]">{{ $fStep['num'] }}</span>
+                            <span class="h-4 w-4 rounded-full border border-current/40 inline-flex items-center justify-center text-xs">{{ $fStep['num'] }}</span>
                         @endif
                         <span>{{ $fStep['label'] }}</span>
                     </span>

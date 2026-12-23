@@ -130,7 +130,7 @@
                                     x="{{ $cx }}"
                                     y="{{ max(14, $barY - 8) }}"
                                     text-anchor="middle"
-                                    class="fill-slate-200 text-[11px] font-semibold tabular-nums"
+                                    class="fill-slate-200 text-xs font-semibold tabular-nums"
                                 >{{ Format::number($b['kg'], 0) }}</text>
                             @endif
 
@@ -138,7 +138,7 @@
                                 x="{{ $cx }}"
                                 y="202"
                                 text-anchor="middle"
-                                class="fill-slate-400 text-[11px]"
+                                class="fill-slate-400 text-xs"
                             >{{ $b['label'] }}</text>
                         </g>
                     @endforeach

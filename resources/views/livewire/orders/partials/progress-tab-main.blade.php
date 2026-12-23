@@ -66,7 +66,7 @@
                             <span class="{{ Presets::get('checklist.step_num') }}">{{ $step->numero }}</span>
                             <div class="min-w-0 space-y-0.5">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <h3 class="text-sm sm:text-base font-semibold text-slate-100">{{ $step->nombre }}</h3>
+                                    <h3 class="text-section text-slate-50">{{ $step->nombre }}</h3>
                                     @if ($isCurrent)
                                         <x-ui.badge variant="ember">Etapa actual</x-ui.badge>
                                     @endif

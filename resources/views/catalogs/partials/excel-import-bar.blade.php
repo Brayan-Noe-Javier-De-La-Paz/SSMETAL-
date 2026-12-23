@@ -53,7 +53,7 @@
                             <x-ui.icon name="action.download_excel" size="md" />
                         </span>
                         <div class="min-w-0 space-y-0.5">
-                            <div class="text-[11px] font-bold uppercase tracking-widest text-ember-400">
+                            <div class="text-xs font-bold uppercase tracking-widest text-ember-400">
                                 Carga masiva por Excel
                             </div>
                             <h2 class="text-lg font-bold text-slate-50 leading-tight">
@@ -72,7 +72,7 @@
                                 <span class="flex size-6 shrink-0 items-center justify-center rounded-full border border-ember-400/40 bg-ember-500/20 text-xs font-bold text-ember-300">
                                     1
                                 </span>
-                                <h3 class="text-sm font-semibold text-slate-100">
+                                <h3 class="text-section text-slate-50">
                                     Descarga y llena la plantilla oficial
                                 </h3>
                             </div>
@@ -87,7 +87,7 @@
                             </x-ui.btn>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-slate-300">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-slate-300">
                             <div class="rounded-lg border border-white/8 bg-ink-950/45 px-3 py-2">
                                 <div class="font-semibold text-slate-100">2 hojas incluidas</div>
                                 <p class="text-slate-400 mt-0.5">Hoja <span class="text-slate-200">Datos</span> lista para llenar y hoja <span class="text-slate-200">Instrucciones</span>.</p>
@@ -104,9 +104,9 @@
 
                         @if ($expectedColumns !== [])
                             <div class="pt-1 flex flex-wrap items-center gap-1.5">
-                                <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mr-1">Columnas:</span>
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">Columnas:</span>
                                 @foreach ($expectedColumns as $col)
-                                    <span class="rounded-md border border-white/10 bg-ink-950/65 px-2 py-0.5 font-mono text-[11px] text-slate-200">
+                                    <span class="rounded-md border border-white/10 bg-ink-950/65 px-2 py-0.5 font-mono text-xs text-slate-200">
                                         {{ $col }}
                                     </span>
                                 @endforeach
@@ -128,11 +128,11 @@
                                     <span class="flex size-6 shrink-0 items-center justify-center rounded-full border border-ember-400/40 bg-ember-500/20 text-xs font-bold text-ember-300">
                                         2
                                     </span>
-                                    <h3 class="text-sm font-semibold text-slate-100">
+                                    <h3 class="text-section text-slate-50">
                                         Sube tu archivo Excel completado
                                     </h3>
                                 </div>
-                                <span x-show="fileName" x-cloak class="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                                <span x-show="fileName" x-cloak class="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
                                     Listo para importar
                                 </span>
                             </div>
@@ -166,7 +166,7 @@
                                         <p class="text-xs font-medium text-slate-200">
                                             Arrastra tu archivo .xlsx aquí o <span class="text-ember-400 underline underline-offset-2">haz clic para explorar</span>
                                         </p>
-                                        <p class="text-[11px] text-slate-400">Formato permitido: Excel (.xlsx)</p>
+                                        <p class="text-xs text-slate-400">Formato permitido: Excel (.xlsx)</p>
                                     </div>
                                 </template>
 

@@ -47,7 +47,10 @@
                     @endif
                     <span class="text-meta">{{ $order?->codigo }} · {{ $order?->purchaseOrder?->client?->nombre }}</span>
                 </div>
-                <h2 class="text-section font-bold text-slate-50 mt-1">Control de Calidad · Material Liberado</h2>
+                <h2 class="text-h2 text-slate-50 mt-1 flex items-center gap-2">
+                    <x-ui.icon name="state.approved" size="md" class="text-ok shrink-0" />
+                    <span>Control de Calidad · Material Liberado</span>
+                </h2>
             </div>
             <button type="button" x-on:click="requestExit()" aria-label="Cerrar" class="inline-flex items-center justify-center rounded-xl min-h-11 min-w-11 text-slate-400 hover:bg-white/10 hover:text-slate-100 transition-colors duration-150 cursor-pointer">
                 <x-ui.icon name="action.close" size="md" />

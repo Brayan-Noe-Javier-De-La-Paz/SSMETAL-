@@ -338,7 +338,7 @@
             <div x-show="matches(@js($sectionSearchText))" class="space-y-1.5">
                 <div class="px-3 pb-1 flex items-center gap-2 text-label">
                     @if ($section['step'])
-                        <span class="inline-flex items-center justify-center rounded-md border border-ember-500/35 bg-ember-500/12 px-1.5 py-0.5 text-[11px] font-bold text-ember-400 tabular-nums">{{ $section['step'] }}</span>
+                        <span class="inline-flex items-center justify-center rounded-md border border-ember-500/35 bg-ember-500/12 px-1.5 py-0.5 text-xs font-bold text-ember-400 tabular-nums">{{ $section['step'] }}</span>
                     @endif
                     <span>{{ $section['title'] }}</span>
                 </div>
@@ -428,7 +428,7 @@
             <img src="{{ asset('Imagenes/icon-sfs.png') }}" alt="SFS" class="h-10 w-auto object-contain shrink-0">
         </a>
 
-        <span x-show="!collapsed" x-cloak class="text-[11px] font-semibold uppercase tracking-widest text-slate-400 shrink-0">Menú</span>
+        <span x-show="!collapsed" x-cloak class="text-xs font-semibold uppercase tracking-widest text-slate-400 shrink-0">Menú</span>
     </div>
 
     <div x-show="!collapsed" x-cloak class="px-3 pt-3 pb-1 shrink-0">
@@ -464,7 +464,7 @@
             <div x-show="collapsed || matches(@js($sectionSearchText))" class="space-y-1.5">
                 <div x-show="!collapsed" class="px-3 pb-1 flex items-center gap-2 text-label">
                     @if ($section['step'])
-                        <span class="inline-flex items-center justify-center rounded-md border border-ember-500/35 bg-ember-500/12 px-1.5 py-0.5 text-[11px] font-bold text-ember-400 tabular-nums">{{ $section['step'] }}</span>
+                        <span class="inline-flex items-center justify-center rounded-md border border-ember-500/35 bg-ember-500/12 px-1.5 py-0.5 text-xs font-bold text-ember-400 tabular-nums">{{ $section['step'] }}</span>
                     @endif
                     <span>{{ $section['title'] }}</span>
                 </div>

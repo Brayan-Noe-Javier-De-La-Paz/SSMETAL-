@@ -20,9 +20,9 @@
             @if ($eyebrow)
                 <p class="{{ \App\Support\Ui\Presets::get('page.eyebrow') }}">{{ $eyebrow }}</p>
             @endif
-            <h1 class="flex min-w-0 items-center gap-2 text-title font-bold text-slate-50">
+            <h1 class="flex min-w-0 items-center gap-2.5 text-h1 text-slate-50">
                 @if ($icon)
-                    <x-ui.icon :name="$icon" size="md" class="text-ember-400 shrink-0" />
+                    <x-ui.icon :name="$icon" size="lg" class="text-ember-400 shrink-0" />
                 @endif
                 <span class="min-w-0 truncate" title="{{ $title }}">{{ $title }}</span>
             </h1>

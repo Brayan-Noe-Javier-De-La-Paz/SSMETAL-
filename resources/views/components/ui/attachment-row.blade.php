@@ -20,7 +20,7 @@
     <div class="min-w-0 flex items-center gap-2 flex-1">
         <div class="flex items-center gap-1 shrink-0">
             <x-ui.badge :variant="$originVariant">{{ $originLabel }}</x-ui.badge>
-            <span class="rounded-md border border-white/10 bg-ink-950/70 px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase text-slate-400">
+            <span class="rounded-md border border-white/10 bg-ink-950/70 px-1.5 py-0.5 text-xs font-mono font-semibold uppercase text-slate-400">
                 {{ strtoupper($ext ?: 'DOC') }}
             </span>
         </div>
@@ -33,7 +33,7 @@
                 <span class="font-medium">{{ $attachment->nombre_original }}</span>
             </div>
             @if (filled($attachment->notas))
-                <div class="text-[11px] text-slate-300 break-words">
+                <div class="text-xs text-slate-300 break-words">
                     <span class="font-medium text-ember-300">Nota técnica:</span> {{ $attachment->notas }}
                 </div>
             @endif

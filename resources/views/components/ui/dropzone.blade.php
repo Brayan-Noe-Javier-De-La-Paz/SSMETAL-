@@ -126,7 +126,7 @@
                 </div>
             </div>
             @if ($compact)
-                <div class="flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-300 border-t border-white/10 pt-2">
+                <div class="flex flex-wrap items-center justify-center gap-1.5 text-xs text-slate-300 border-t border-white/10 pt-2">
                     <span class="font-medium text-slate-400 mr-0.5">Nomenclatura:</span>
                     <span class="inline-flex items-center gap-1 rounded-full border border-ember-500/40 bg-ember-500/12 px-2 py-0.5 text-ember-400">
                         <x-ui.icon name="action.view" size="sm" />

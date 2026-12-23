@@ -43,7 +43,7 @@ final class Presets
             'danger-solid' => 'ssmf-btn-danger bg-linear-135 from-red-600 to-red-700 text-slate-50 font-semibold shadow-lg shadow-bad/30 hover:from-red-500 hover:to-red-600 active:brightness-95',
             'sm' => 'px-3 text-sm',
             'md' => 'px-4 text-sm',
-            'lg' => 'px-5 text-base',
+            'lg' => 'min-h-12 px-6 text-base floor:min-h-13',
             'icon' => 'size-11 p-0 floor:size-12',
         ],
         'badge' => [
@@ -84,15 +84,16 @@ final class Presets
         // El contenedor estiliza <thead>, <th>, <td> y filas: en las vistas se escribe HTML plano.
         // Marcadores: class="num" (cifra a la derecha) · class="sticky-col" (primera columna fija).
         'table' => [
-            'wrapper' => '@container/table w-full max-w-full min-w-0 overflow-x-auto rounded-glass border border-white/10 bg-ink-800 '
+            'wrapper' => '@container/table w-full max-w-full min-w-0 overflow-x-auto rounded-glass border border-ember-500/20 bg-ink-800 shadow-lg shadow-black/20 '
                 .'[&_table]:w-full [&_table]:border-collapse [&_table]:text-left [&_table]:text-sm [&_table]:leading-[1.5] [&_table]:text-slate-100 '
-                .'[&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:border-b [&_thead]:border-white/10 [&_thead]:bg-ink-900 [&_thead]:text-xs [&_thead]:font-semibold [&_thead]:leading-[1.2] [&_thead]:uppercase [&_thead]:tracking-[0.05em] [&_thead]:text-slate-400 '
-                .'[&_th]:whitespace-nowrap [&_th]:font-semibold '
+                .'[&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:border-b [&_thead]:border-ember-500/25 [&_thead]:bg-ink-950/95 [&_thead]:text-xs [&_thead]:font-bold [&_thead]:leading-[1.2] [&_thead]:uppercase [&_thead]:tracking-[0.06em] [&_thead]:text-ember-300/90 '
+                .'[&_th]:whitespace-nowrap [&_th]:font-bold '
                 .'[&_td]:align-middle '
-                .'[&_tbody]:divide-y [&_tbody]:divide-white/5 '
-                .'[&_tbody_tr]:transition-colors [&_tbody_tr]:duration-150 [&_tbody_tr]:hover:bg-white/5 '
+                .'[&_tbody]:divide-y [&_tbody]:divide-white/8 '
+                .'[&_tbody_tr:nth-child(even)]:bg-white/1.5 '
+                .'[&_tbody_tr]:transition-colors [&_tbody_tr]:duration-150 [&_tbody_tr]:hover:bg-ember-500/6 '
                 .'[&_.num]:whitespace-nowrap [&_.num]:text-right [&_.num]:tabular-nums '
-                .'[&_.sticky-col]:sticky [&_.sticky-col]:left-0 [&_thead_.sticky-col]:z-20 [&_thead_.sticky-col]:bg-ink-900 [&_tbody_.sticky-col]:z-10 [&_tbody_.sticky-col]:bg-ink-800 [&_tbody_tr:hover_.sticky-col]:bg-ink-700',
+                .'[&_.sticky-col]:sticky [&_.sticky-col]:left-0 [&_thead_.sticky-col]:z-20 [&_thead_.sticky-col]:bg-ink-950 [&_thead_.sticky-col]:border-r [&_thead_.sticky-col]:border-white/10 [&_tbody_.sticky-col]:z-10 [&_tbody_.sticky-col]:bg-ink-800 [&_tbody_.sticky-col]:border-r [&_tbody_.sticky-col]:border-white/8 [&_tbody_tr:hover_.sticky-col]:bg-ink-700',
             'padded' => '[&_th]:px-4 [&_th]:py-3 [&_td]:px-4 [&_td]:py-3',
             'compact' => '[&_th]:px-2.5 [&_th]:py-2.5 [&_td]:px-2.5 [&_td]:py-2.5 @[1200px]/table:[&_th]:px-3.5 @[1200px]/table:[&_td]:px-3.5 @[1200px]/table:[&_td]:py-3',
             'cards' => 'grid gap-4',

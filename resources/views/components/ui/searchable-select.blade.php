@@ -66,7 +66,7 @@
         <div
             role="group"
             aria-label="Modo de selección para {{ $label }}"
-            class="absolute right-0 top-1/2 -translate-y-1/2 inline-flex shrink-0 items-center rounded-lg border border-white/10 bg-ink-950/70 p-0.5 text-[11px]"
+            class="absolute right-0 top-1/2 -translate-y-1/2 inline-flex shrink-0 items-center rounded-lg border border-white/10 bg-ink-950/70 p-0.5 text-xs"
         >
             <button
                 type="button"
@@ -183,12 +183,12 @@
                     >
                         <span
                             x-show="opt.code"
-                            class="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-[11px] font-medium text-slate-300 num"
+                            class="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-xs font-medium text-slate-300 num"
                             x-text="@js($codePrefix) + opt.code"
                         ></span>
                         <span
                             x-show="opt.secondaryCode"
-                            class="rounded border border-info/30 bg-info/10 px-1.5 py-0.5 text-[11px] font-medium text-sky-300 num"
+                            class="rounded border border-info/30 bg-info/10 px-1.5 py-0.5 text-xs font-medium text-sky-300 num"
                             x-text="@js($secondaryCodePrefix) + opt.secondaryCode"
                         ></span>
                     </span>
@@ -197,7 +197,7 @@
 
             <div
                 x-show="totalMatches > maxVisible"
-                class="border-t border-white/10 px-3 py-1.5 text-[11px] text-slate-400"
+                class="border-t border-white/10 px-3 py-1.5 text-xs text-slate-400"
                 x-text="`Mostrando ${filteredOptions.length} de ${totalMatches} coincidencias · sigue escribiendo para acotar`"
             ></div>
         </div>
