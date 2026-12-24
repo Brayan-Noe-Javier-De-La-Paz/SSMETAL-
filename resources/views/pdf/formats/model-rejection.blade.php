@@ -1,3 +1,6 @@
+@php
+    $isEngineeringArea = ($area ?? 'calidad') === 'ingenieria';
+@endphp
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -39,7 +42,7 @@
             </td>
             <td style="width: 52%;">
                 <div class="title">DICTAMEN DE RECHAZO DE MODELO</div>
-                <div class="subtitle">NO CONFORMIDAD DETECTADA · APERTURA DE {{ $tipo }} · CONTROL DE CALIDAD</div>
+                <div class="subtitle">NO CONFORMIDAD DETECTADA · APERTURA DE {{ $tipo }} · {{ $isEngineeringArea ? 'INGENIERÍA' : 'CONTROL DE CALIDAD' }}</div>
             </td>
             <td style="width: 26%; background: #ffffff;">
                 <div class="folio">{{ $order->codigo }}</div>
@@ -77,7 +80,7 @@
                 <span class="val">{{ $order->material?->nombre ?? '—' }}</span>
             </td>
             <td style="width: 25%;">
-                <span class="lbl">Inspector (Calidad)</span>
+                <span class="lbl">{{ $isEngineeringArea ? 'Responsable (Ingeniería)' : 'Inspector (Calidad)' }}</span>
                 <span class="val">{{ $inspectorName }}</span>
             </td>
         </tr>
@@ -126,7 +129,7 @@
     </table>
 
     @if (! empty($outOfToleranceCotas))
-        <div class="section-hdr">3. Desviaciones dimensionales detectadas en F-CCL-RDM</div>
+        <div class="section-hdr">3. Desviaciones dimensionales detectadas en {{ $isEngineeringArea ? 'F-ING-RDM' : 'F-CCL-RDM' }}</div>
         <table class="grid">
             <thead>
                 <tr>
@@ -185,19 +188,34 @@
     <div class="section-hdr">{{ $secNum }}. Acción correctiva requerida</div>
     <div class="box">{{ $meta['accion_limpia'] }}</div>
 
+    @php
+        $sigs = $signatures ?? [];
+        $actorSig = $isEngineeringArea ? ($sigs['ingenieria']['signature'] ?? null) : ($sigs['calidad']['signature'] ?? null);
+        $modelsSig = $sigs['modelos']['signature'] ?? null;
+        $counterSig = $isEngineeringArea ? ($sigs['calidad']['signature'] ?? null) : ($sigs['ingenieria']['signature'] ?? null);
+    @endphp
     <table class="sig-table">
         <tr>
             <td>
+                @if ($actorSig)
+                    <div style="height: 36px; margin-bottom: 4px;"><img src="{{ $actorSig }}" alt="Firma dictamen" style="max-height: 36px; max-width: 130px;"></div>
+                @endif
                 <div class="sig-line">{{ $inspectorName }}</div>
-                <div class="sig-sub">Dictaminó rechazo · Control de Calidad</div>
+                <div class="sig-sub">Dictaminó rechazo · {{ $isEngineeringArea ? 'Ingeniería' : 'Control de Calidad' }}</div>
             </td>
             <td>
-                <div class="sig-line">Taller de Modelos / Proveedor</div>
+                @if ($modelsSig)
+                    <div style="height: 36px; margin-bottom: 4px;"><img src="{{ $modelsSig }}" alt="Firma Modelos" style="max-height: 36px; max-width: 130px;"></div>
+                @endif
+                <div class="sig-line">{{ $sigs['modelos']['name'] ?? 'Taller de Modelos / Proveedor' }}</div>
                 <div class="sig-sub">Enterado · Recibe modelo para corrección</div>
             </td>
             <td>
-                <div class="sig-line">Ingeniería</div>
-                <div class="sig-sub">Enterado · Seguimiento técnico</div>
+                @if ($counterSig)
+                    <div style="height: 36px; margin-bottom: 4px;"><img src="{{ $counterSig }}" alt="Firma seguimiento" style="max-height: 36px; max-width: 130px;"></div>
+                @endif
+                <div class="sig-line">{{ $isEngineeringArea ? ($sigs['calidad']['name'] ?? 'Control de Calidad') : ($sigs['ingenieria']['name'] ?? 'Ingeniería') }}</div>
+                <div class="sig-sub">{{ $isEngineeringArea ? 'Enterado · Seguimiento de calidad' : 'Enterado · Seguimiento técnico' }}</div>
             </td>
         </tr>
     </table>

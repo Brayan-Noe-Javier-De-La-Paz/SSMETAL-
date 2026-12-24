@@ -32,6 +32,7 @@ use App\Livewire\Production\MeltingPlanner;
 use App\Livewire\Quality\QualityCenter;
 use App\Livewire\Reports\ReportsCenter;
 use App\Livewire\Warehouse\ModelsCatalog;
+use App\Support\Ui\NavBadges;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -41,7 +42,7 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::redirect('/', '/backlog');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
-    Route::get('/api/nav-badges', static fn () => response()->json(\App\Support\Ui\NavBadges::counts()))->name('api.nav-badges');
+    Route::get('/api/nav-badges', static fn () => response()->json(NavBadges::counts()))->name('api.nav-badges');
     Route::get('/dashboard/ejecutivo', ExecutiveDashboard::class)->name('dashboard.executive');
     Route::get('/dashboard/produccion', OperationsDashboard::class)->name('dashboard.operations');
     Route::get('/fusiones', MeltingPlanner::class)->name('melts.planner');
@@ -97,6 +98,12 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
         ->where('codigo', '[0-9]{5}')
         ->name('postal-codes.show');
     Route::get('/usuarios', [UserController::class, 'index'])->name('users.index');
+    Route::get('/usuarios/{user}/firma', [UserController::class, 'signature'])
+        ->whereNumber('user')
+        ->name('users.signature');
+    Route::post('/usuarios/{user}/estado', [UserController::class, 'toggleActive'])
+        ->whereNumber('user')
+        ->name('users.toggle-active');
     Route::post('/usuarios/{id?}', [UserController::class, 'save'])
         ->whereNumber('id')
         ->name('users.save');

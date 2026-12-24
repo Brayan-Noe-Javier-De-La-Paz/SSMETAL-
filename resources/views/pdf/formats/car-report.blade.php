@@ -82,7 +82,7 @@
                 <span class="val">{{ $car->creator?->nombre ?? 'Control de calidad' }}</span>
             </td>
         </tr>
-        @if (! empty($rejectionMeta['severidad']) || ! empty($rejectionMeta['detectado_en']) || ! empty($rejectionMeta['disposicion']) || ! empty($rejectionMeta['ref_ccl_rdm']))
+        @if (! empty($rejectionMeta['severidad']) || ! empty($rejectionMeta['detectado_en']) || ! empty($rejectionMeta['disposicion']) || ! empty($rejectionMeta['ref_ccl_rdm']) || ! empty($rejectionMeta['ref_ing_rdm']))
             <tr>
                 <td style="width: 25%;">
                     <span class="lbl">Severidad</span>
@@ -97,8 +97,8 @@
                     <span class="val">{{ $rejectionMeta['disposicion'] ?: '—' }}</span>
                 </td>
                 <td style="width: 25%;">
-                    <span class="lbl">Ref. F-CCL-RDM</span>
-                    <span class="val">{{ $rejectionMeta['ref_ccl_rdm'] ?: '—' }}</span>
+                    <span class="lbl">{{ ! empty($rejectionMeta['ref_ing_rdm']) && empty($rejectionMeta['ref_ccl_rdm']) ? 'Ref. F-ING-RDM' : 'Ref. F-CCL-RDM' }}</span>
+                    <span class="val">{{ $rejectionMeta['ref_ccl_rdm'] ?: ($rejectionMeta['ref_ing_rdm'] ?: '—') }}</span>
                 </td>
             </tr>
         @endif
@@ -168,16 +168,25 @@
     <table class="sig-table">
         <tr>
             <td>
+                @if (! empty($handlerSignature))
+                    <div style="height: 36px; margin-bottom: 4px;"><img src="{{ $handlerSignature }}" alt="Firma corrección" style="max-height: 36px; max-width: 130px;"></div>
+                @endif
                 <div class="sig-line">{{ $solutionMeta['responsable'] ?: ($car->handler?->nombre ?? ($handlerName ?: 'Responsable Técnico')) }}</div>
                 <div class="sig-sub">Ejecutó corrección · Taller / Proveedor</div>
             </td>
             <td>
-                <div class="sig-line">Ingeniería</div>
+                @if (! empty($signatures['ingenieria']['signature']))
+                    <div style="height: 36px; margin-bottom: 4px;"><img src="{{ $signatures['ingenieria']['signature'] }}" alt="Firma Ingeniería" style="max-height: 36px; max-width: 130px;"></div>
+                @endif
+                <div class="sig-line">{{ $signatures['ingenieria']['name'] ?? 'Ingeniería' }}</div>
                 <div class="sig-sub">Recibe para nueva 1ª validación</div>
             </td>
             <td>
+                @if (! empty($creatorSignature))
+                    <div style="height: 36px; margin-bottom: 4px;"><img src="{{ $creatorSignature }}" alt="Firma apertura" style="max-height: 36px; max-width: 130px;"></div>
+                @endif
                 <div class="sig-line">{{ $car->creator?->nombre ?? 'Control de Calidad' }}</div>
-                <div class="sig-sub">Vo.Bo. · Control de Calidad</div>
+                <div class="sig-sub">Vo.Bo. · {{ $car->origen === 'validacion_ingenieria' ? 'Ingeniería' : 'Control de Calidad' }}</div>
             </td>
         </tr>
     </table>

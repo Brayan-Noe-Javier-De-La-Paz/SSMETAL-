@@ -24,6 +24,11 @@ return new class extends Migration
             Schema::create('usuarios', function (Blueprint $table): void {
                 $table->id();
                 $table->uuid('uuid')->unique('usuarios_uuid_unico');
+                $table->string('titulo', 15)->nullable();
+                $table->string('nombres', 120)->nullable();
+                $table->string('apellido_paterno', 80)->nullable();
+                $table->string('apellido_materno', 80)->nullable();
+                $table->string('puesto', 120)->nullable();
                 $table->string('nombre');
                 $table->string('usuario', 50)->unique('usuarios_usuario_unico');
                 $table->string('correo')->nullable()->unique('usuarios_correo_unico');
@@ -33,6 +38,7 @@ return new class extends Migration
                 $table->foreignId('empresa_id')->nullable()->constrained('empresas')->restrictOnDelete();
                 $table->string('perfil', 20)->default('consulta');
                 $table->boolean('activo')->default(true);
+                $table->string('firma_ruta', 255)->nullable();
                 $table->boolean('modo_piso')->default(false);
                 $table->timestamp('creado_en')->nullable();
                 $table->timestamp('actualizado_en')->nullable();
@@ -87,4 +93,3 @@ return new class extends Migration
         Schema::dropIfExists('empresas');
     }
 };
-
