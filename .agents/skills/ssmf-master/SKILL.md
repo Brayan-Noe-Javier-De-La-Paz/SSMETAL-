@@ -34,11 +34,12 @@ Antes de escribir código ante **cualquier** petición (error, función nueva, r
 
 **Prohibido** sin autorización expresa del usuario: React, Vue, Bootstrap, jQuery, Flux UI, códigos QR (`html5-qrcode`), otras librerías de iconos, CDNs de CSS/JS/fuentes, ORMs distintos de Eloquent, estilos `style=""` para valores estáticos.
 
-## 3. Índice de skills vigentes (15 skills, cero solapamiento)
+## 3. Índice de skills vigentes (16 skills, cero solapamiento)
 
 | Área | Si la tarea involucra… | Lee |
 |---|---|---|
-| **Acabado y UX** | Pulir, diseñar o entregar cualquier pantalla, menú, botón, modal, drawer, animación, esqueleto, estado límite o revisión visual | **`ssmf-hacerlo-fino`** |
+| **Acabado y UX** | Pulir, diseñar o entregar cualquier pantalla, menú, botón, modal, drawer, esqueleto, estado límite o revisión visual | **`ssmf-hacerlo-fino`** |
+| **Movimiento** | Animaciones de aparición, modales, alertas críticas vs notificaciones, micro-interacciones, curvas físicas y `prefers-reduced-motion` | **`ssmf-motion-and-microinteractions`** |
 | **Diseño** | Tokens Tailwind v4 (`@theme`), colores, vidrio (`glass-1/2/3`), sombras, contraste AA, modo piso | `ssmf-design-system-glass` |
 | **Componentes** | `x-ui.*`, `Presets`, `Format`, `Labels`, iconos Lucide (`config/ui_icons.php` + `<x-ui.icon>`) | `ssmf-ui-presets-and-components` |
 | **Responsive** | Mobile-first 320 px → 4K, anti-overflow (`min-w-0`), tablas → tarjetas, tabletas de piso | `ssmf-responsive-design` |

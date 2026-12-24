@@ -41,6 +41,8 @@
 
     --radius-glass: 1rem;
     --ease-out-strong: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in-exit: cubic-bezier(0.55, 0.055, 0.675, 0.19);
+    --ease-spring-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
     --shadow-glass:
         0 8px 32px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
     --shadow-glow: 0 0 24px rgb(255 122 26 / 0.35);
@@ -420,8 +422,118 @@
     }
 }
 
+@keyframes ssmf-backdrop-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes ssmf-modal-pop {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes ssmf-drawer-in {
+    from {
+        opacity: 0;
+        transform: translateX(28px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes ssmf-panel-reveal {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.99);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes ssmf-alert-icon {
+    from {
+        opacity: 0;
+        transform: scale(0.75);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes ssmf-pop-in {
+    from {
+        opacity: 0;
+        transform: scale(0.88);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes ssmf-shake-x {
+    0%, 100% {
+        transform: translateX(0);
+    }
+    20% {
+        transform: translateX(-5px);
+    }
+    40% {
+        transform: translateX(5px);
+    }
+    60% {
+        transform: translateX(-3px);
+    }
+    80% {
+        transform: translateX(3px);
+    }
+}
+
 @utility animate-fade-up {
-    animation: ssmf-fade-up 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: ssmf-fade-up 220ms var(--ease-out-strong) both;
+}
+
+@utility animate-backdrop-in {
+    animation: ssmf-backdrop-in 180ms ease-out both;
+}
+
+@utility animate-modal-pop {
+    animation: ssmf-modal-pop 240ms var(--ease-out-strong) both;
+}
+
+@utility animate-drawer-in {
+    animation: ssmf-drawer-in 260ms var(--ease-out-strong) both;
+}
+
+@utility animate-panel-reveal {
+    animation: ssmf-panel-reveal 220ms var(--ease-out-strong) both;
+}
+
+@utility animate-alert-icon {
+    animation: ssmf-alert-icon 340ms var(--ease-spring-pop) 80ms both;
+}
+
+@utility animate-pop-in {
+    animation: ssmf-pop-in 200ms var(--ease-spring-pop) both;
+}
+
+@utility animate-shake-x {
+    animation: ssmf-shake-x 320ms ease-out both;
 }
 
 @utility animate-pulse-soft {
@@ -445,23 +557,44 @@
 }
 
 @utility row-accent-ok {
-    box-shadow: inset 3px 0 0 var(--color-ok);
+    box-shadow: inset 4px 0 0 var(--color-ok);
 }
 
 @utility row-accent-warn {
-    box-shadow: inset 3px 0 0 var(--color-warn);
+    box-shadow: inset 4px 0 0 var(--color-warn);
 }
 
 @utility row-accent-ember {
-    box-shadow: inset 3px 0 0 var(--color-ember-500);
+    box-shadow: inset 4px 0 0 var(--color-ember-500);
 }
 
 @utility row-accent-bad {
-    box-shadow: inset 3px 0 0 var(--color-bad);
+    box-shadow: inset 4px 0 0 var(--color-bad);
 }
 
 @utility row-accent-info {
-    box-shadow: inset 3px 0 0 var(--color-info);
+    box-shadow: inset 4px 0 0 var(--color-info);
+}
+
+/* Garantiza que la franja semántica izquierda sea visible incluso en columnas sticky-col con fondo opaco */
+tr.row-accent-ok > td:first-child {
+    border-left: 4px solid var(--color-ok);
+}
+
+tr.row-accent-warn > td:first-child {
+    border-left: 4px solid var(--color-warn);
+}
+
+tr.row-accent-ember > td:first-child {
+    border-left: 4px solid var(--color-ember-500);
+}
+
+tr.row-accent-bad > td:first-child {
+    border-left: 4px solid var(--color-bad);
+}
+
+tr.row-accent-info > td:first-child {
+    border-left: 4px solid var(--color-info);
 }
 
 /* ---------- Base responsive y robusta ---------- */
