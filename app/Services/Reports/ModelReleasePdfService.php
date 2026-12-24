@@ -28,24 +28,34 @@ class ModelReleasePdfService
 
     public const CATEGORY_REJECTION_SIGNED = 'formato_car_apertura_firmado';
 
+    public const CATEGORY_ING_RELEASE_GENERATED = 'formato_liberacion_ing_generado';
+
+    public const CATEGORY_ING_RELEASE_SIGNED = 'formato_liberacion_ing_firmado';
+
+    public const CATEGORY_ING_REJECTION_GENERATED = 'formato_car_apertura_ing_generado';
+
+    public const CATEGORY_ING_REJECTION_SIGNED = 'formato_car_apertura_ing_firmado';
+
     public function __construct(
         private readonly AttachmentService $attachments,
         private readonly ValidationFormService $validationForms,
         private readonly CarPdfService $carPdf,
     ) {}
 
-    public function renderRelease(Order $order, string $inspectorName, string $notes = ''): DomPdfDocument
+    public function renderRelease(Order $order, string $inspectorName, string $notes = '', string $area = 'calidad', ?User $actor = null): DomPdfDocument
     {
         $order->loadMissing([
             'purchaseOrder.client',
             'product',
             'material',
-            'engineeringModelReleasedBy:id,nombre',
+            'engineeringModelReleasedBy',
         ]);
 
         $cycleNumber = $this->validationForms->activeCycleNumber($order->id);
         $ingForm = $this->validationForms->latestFor($order->id, ValidationForm::TYPE_ING_RDM);
-        $cclForm = $this->validationForms->latestFor($order->id, ValidationForm::TYPE_CCL_RDM);
+        $cclForm = $area === 'calidad'
+            ? $this->validationForms->latestFor($order->id, ValidationForm::TYPE_CCL_RDM)
+            : null;
 
         $ssmfPath = file_exists(public_path('Imagenes/logo-ssmf.png'))
             ? public_path('Imagenes/logo-ssmf.png')
@@ -53,8 +63,10 @@ class ModelReleasePdfService
         $ssmfLogo = $ssmfPath ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($ssmfPath)) : null;
 
         $measurements = $this->extractMeasurements($cclForm, $ingForm);
+        $signatures = app(OrderSignatureResolver::class)->resolveForOrder($order, $actor, $area);
 
         return Pdf::loadView('pdf.formats.model-release', [
+            'area' => $area,
             'order' => $order,
             'cycleNumber' => $cycleNumber,
             'ingFolio' => $ingForm?->folio,
@@ -63,6 +75,7 @@ class ModelReleasePdfService
             'inspectorName' => $inspectorName,
             'notes' => trim($notes),
             'ssmfLogo' => $ssmfLogo,
+            'signatures' => $signatures,
         ])->setPaper('letter', 'portrait');
     }
 
@@ -134,7 +147,7 @@ class ModelReleasePdfService
         );
 
         $filename = $this->releaseFilename($order, $cycle);
-        $binary = $this->renderRelease($order, (string) $user->nombre, $notes)->output();
+        $binary = $this->renderRelease($order, (string) $user->nombre, $notes, 'calidad', $user)->output();
 
         return $this->upsertGeneratedPdf(
             $order,
@@ -196,6 +209,7 @@ class ModelReleasePdfService
         $ssmfLogo = $ssmfPath ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($ssmfPath)) : null;
 
         $meta = $this->parseRejectionDraftMeta($draft['motivo'], $draft['accion_requerida']);
+        $signatures = app(OrderSignatureResolver::class)->resolveForOrder($order, $user, 'calidad');
 
         $binary = Pdf::loadView('pdf.formats.model-rejection', [
             'order' => $order,
@@ -209,6 +223,7 @@ class ModelReleasePdfService
             'outOfToleranceCotas' => $outCotas,
             'meta' => $meta,
             'ssmfLogo' => $ssmfLogo,
+            'signatures' => $signatures,
         ])->setPaper('letter', 'portrait')->output();
 
         return $this->upsertGeneratedPdf(
@@ -254,6 +269,128 @@ class ModelReleasePdfService
             $user,
             $notes ?: "Formato de apertura {$safeType} (Ciclo #{$cycle}) firmado",
             "APERTURA_{$safeType}_C{$cycle}_{$safeOrder}_FIRMADO",
+        );
+    }
+
+    public function syncEngineeringReleaseGenerated(Order $order, User $user, string $notes = ''): Attachment
+    {
+        $cycle = $this->validationForms->activeCycleNumber($order->id);
+        $this->purgeCycleDrafts(
+            $order,
+            [self::CATEGORY_ING_REJECTION_GENERATED, self::CATEGORY_ING_REJECTION_SIGNED],
+            $cycle,
+            $user,
+        );
+
+        $filename = $this->attachments->pathResolver()->buildOrderDocumentFilename(
+            'LIBERACION-INGENIERIA',
+            $order,
+            'pdf',
+            "C{$cycle}",
+        );
+        $binary = $this->renderRelease($order, (string) $user->nombre, $notes, 'ingenieria', $user)->output();
+
+        return $this->upsertGeneratedPdf(
+            $order,
+            self::CATEGORY_ING_RELEASE_GENERATED,
+            $filename,
+            $binary,
+            "Acta de liberación técnica de modelo (Ciclo #{$cycle}) generada por Ingeniería",
+            $user,
+        );
+    }
+
+    public function attachEngineeringReleaseSigned(Order $order, UploadedFile $file, User $user, ?string $notes = null): Attachment
+    {
+        $cycle = $this->validationForms->activeCycleNumber($order->id);
+        $safeOrder = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $order->codigo) ?: (string) $order->id;
+
+        return $this->attachments->store(
+            $file,
+            Order::class,
+            $order->id,
+            self::CATEGORY_ING_RELEASE_SIGNED,
+            $user,
+            $notes ?: "Acta de liberación técnica de modelo (Ciclo #{$cycle}) firmada por Ingeniería",
+            "LIBERACION_INGENIERIA_C{$cycle}_{$safeOrder}_FIRMADO",
+        );
+    }
+
+    /**
+     * Genera el PDF oficial de Dictamen de Rechazo desde Ingeniería.
+     *
+     * @param  array{tipo: string, categoria_origen: string, proveedor_externo: ?string, motivo: string, accion_requerida: string}  $draft
+     */
+    public function syncEngineeringRejectionDraftPdf(Order $order, array $draft, User $user): Attachment
+    {
+        $order->loadMissing(['purchaseOrder.client', 'product', 'material']);
+        $cycle = $this->validationForms->activeCycleNumber($order->id);
+        $this->purgeCycleDrafts(
+            $order,
+            [self::CATEGORY_ING_RELEASE_GENERATED, self::CATEGORY_ING_RELEASE_SIGNED],
+            $cycle,
+            $user,
+        );
+
+        $tipo = strtoupper($draft['tipo'] ?: 'CAR');
+        $filename = $this->attachments->pathResolver()->buildOrderDocumentFilename(
+            "RECHAZO-ING-{$tipo}",
+            $order,
+            'pdf',
+            "C{$cycle}",
+        );
+
+        $ingForm = $this->validationForms->latestFor($order->id, ValidationForm::TYPE_ING_RDM);
+        $outCotas = is_array($ingForm?->cotas_fuera_json) ? $ingForm->cotas_fuera_json : [];
+
+        $ssmfPath = file_exists(public_path('Imagenes/logo-ssmf.png'))
+            ? public_path('Imagenes/logo-ssmf.png')
+            : (file_exists(public_path('Imagenes/Logo.png')) ? public_path('Imagenes/Logo.png') : null);
+        $ssmfLogo = $ssmfPath ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($ssmfPath)) : null;
+
+        $meta = $this->parseRejectionDraftMeta($draft['motivo'], $draft['accion_requerida']);
+        $signatures = app(OrderSignatureResolver::class)->resolveForOrder($order, $user, 'ingenieria');
+
+        $binary = Pdf::loadView('pdf.formats.model-rejection', [
+            'area' => 'ingenieria',
+            'order' => $order,
+            'cycleNumber' => $cycle,
+            'tipo' => $tipo,
+            'categoriaOrigen' => $draft['categoria_origen'],
+            'proveedorExterno' => $draft['proveedor_externo'],
+            'inspectorName' => (string) $user->nombre,
+            'ingFolio' => $ingForm?->folio,
+            'cclFolio' => null,
+            'outOfToleranceCotas' => $outCotas,
+            'meta' => $meta,
+            'ssmfLogo' => $ssmfLogo,
+            'signatures' => $signatures,
+        ])->setPaper('letter', 'portrait')->output();
+
+        return $this->upsertGeneratedPdf(
+            $order,
+            self::CATEGORY_ING_REJECTION_GENERATED,
+            $filename,
+            $binary,
+            "Dictamen de rechazo {$tipo} (Ciclo #{$cycle}) generado por Ingeniería",
+            $user,
+        );
+    }
+
+    public function attachEngineeringRejectionSigned(Order $order, string $tipo, UploadedFile $file, User $user, ?string $notes = null): Attachment
+    {
+        $cycle = $this->validationForms->activeCycleNumber($order->id);
+        $safeType = strtoupper($tipo ?: 'CAR');
+        $safeOrder = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $order->codigo) ?: (string) $order->id;
+
+        return $this->attachments->store(
+            $file,
+            Order::class,
+            $order->id,
+            self::CATEGORY_ING_REJECTION_SIGNED,
+            $user,
+            $notes ?: "Formato de apertura {$safeType} (Ciclo #{$cycle}) firmado por Ingeniería",
+            "APERTURA_ING_{$safeType}_C{$cycle}_{$safeOrder}_FIRMADO",
         );
     }
 

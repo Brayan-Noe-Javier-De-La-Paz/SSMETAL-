@@ -30,6 +30,7 @@ class CarService
         string $type = 'CAR',
         string $originCategory = 'fabricacion_interna',
         ?string $externalSupplier = null,
+        string $origen = 'liberacion_modelo',
     ): CarRequest {
         $normalizedType = strtoupper(trim($type));
         if (! in_array($normalizedType, ['CAR', 'SCAR'], true)) {
@@ -65,7 +66,7 @@ class CarService
             'tipo' => $normalizedType,
             'categoria_origen' => $originCategory,
             'proveedor_externo' => $supplier,
-            'origen' => 'liberacion_modelo',
+            'origen' => $origen,
             'estado' => 'abierto',
             'motivo' => trim($reason),
             'accion_requerida' => $requiredAction !== null && trim($requiredAction) !== '' ? trim($requiredAction) : null,
@@ -74,12 +75,13 @@ class CarService
 
         AuditLog::create([
             'usuario_id' => $user->id,
-            'accion' => 'calidad.car_generado',
+            'accion' => $origen === 'validacion_ingenieria' ? 'ingenieria.car_generado' : 'calidad.car_generado',
             'entidad' => 'solicitudes_car',
             'entidad_id' => $car->id,
             'detalles' => [
                 'car' => $car->codigo,
                 'tipo' => $normalizedType,
+                'origen' => $origen,
                 'categoria_origen' => $originCategory,
                 'proveedor_externo' => $supplier,
                 'pedido' => $order->codigo,

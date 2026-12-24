@@ -18,15 +18,16 @@
     $cycleNumber = (int) ($row['cycleNumber'] ?? 1);
     $ingRdmForm = $row['ingRdmForm'] ?? null;
     $hasSignedIngRdm = (bool) ($row['hasSignedIngRdm'] ?? false);
+    $preVerdict = $row['preVerdict'] ?? null;
     $isUploadingHere = $uploadOrderId === $order->id;
     $isModelOnly = $order->isModelOnlyRoute();
     $requiresModelDrawing = $order->requiresDoubleModelRelease();
     $missingRequiredDrawing = $isModelOnly ? ! $hasModelDrawing : ! $hasTechnicalDrawing;
 
     $accent = match (true) {
-        $hasOpenCar => 'row-accent-bad',
+        $hasOpenCar || $preVerdict === 'reject' => 'row-accent-bad',
+        $engValidated || $preVerdict === 'approve' => 'row-accent-ok',
         $readyForEng => 'row-accent-ember',
-        $engValidated => 'row-accent-ok',
         default => 'row-accent-warn',
     };
 @endphp
@@ -65,6 +66,12 @@
                 <x-ui.badge variant="neutral">En Flujo de modelos</x-ui.badge>
             @endif
 
+            @if ($preVerdict === 'reject')
+                <x-ui.badge variant="bad" icon="state.car">Pre-rechazo CAR/SCAR</x-ui.badge>
+            @elseif ($preVerdict === 'approve')
+                <x-ui.badge variant="ok" icon="state.approved">Pre-liberación</x-ui.badge>
+            @endif
+
             <x-ui.badge :variant="$order->flujo_entrada === 'con_modelo' ? 'info' : 'warn'">
                 {{ $order->flujo_entrada === 'con_modelo' ? 'Acreditación visual' : 'Modelo fabricado' }}
             </x-ui.badge>
@@ -94,43 +101,59 @@
             ? (bool) $archivo
             : (! empty($planosFiles) || ! empty($dibujosFiles) || (bool) $archivo));
     @endphp
-    <div class="rounded-xl border border-white/10 bg-white/3 p-3 space-y-2">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-2 min-w-0">
-                <span class="text-label">
-                    {{ $cycleNumber > 1 ? "Carpeta · Ciclo #{$cycleNumber} ({$attachments->count()})" : "Documentos y planos ({$attachments->count()})" }}
+    <div class="space-y-2">
+        <div x-data="{ open: false }" class="rounded-xl border border-white/10 bg-white/3 overflow-hidden">
+            <button
+                type="button"
+                x-on:click="open = !open"
+                :aria-expanded="open.toString()"
+                class="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left hover:bg-white/5 transition-colors cursor-pointer"
+            >
+                <span class="flex flex-wrap items-center gap-2 min-w-0">
+                    <x-ui.icon name="field.attachment" size="sm" class="text-ember-400 shrink-0" />
+                    <span class="text-xs font-semibold text-slate-200 truncate">
+                        {{ $cycleNumber > 1 ? "Carpeta · Ciclo #{$cycleNumber}" : 'Documentos y planos' }}
+                    </span>
+                    <x-ui.count-pill :value="$attachments->count()" />
+                    @if ($cycleNumber > 1)
+                        <x-ui.badge variant="ember">Ciclo #{{ $cycleNumber }}</x-ui.badge>
+                    @endif
                 </span>
-                @if ($cycleNumber > 1)
-                    <x-ui.badge variant="ember">Ciclo #{{ $cycleNumber }}</x-ui.badge>
+                <span class="flex items-center gap-1.5 text-xs text-slate-400 shrink-0">
+                    <span x-text="open ? 'Ocultar' : 'Ver'">Ver</span>
+                    <x-ui.icon name="action.expand_down" size="sm" class="transition-transform duration-150" ::class="open ? 'rotate-180' : ''" />
+                </span>
+            </button>
+
+            <div x-show="open" x-cloak x-transition class="px-3 pb-3 pt-2 border-t border-white/10 space-y-1.5">
+                @if ($attachments->isNotEmpty())
+                    @foreach ($attachments as $att)
+                        @php
+                            $isOwnCategory = in_array($att->categoria, \App\Livewire\Engineering\EngineeringModelValidation::OWN_ATTACHMENT_CATEGORIES, true);
+                            $canReplaceAtt = $canValidate && ! $qualityReleased && $isOwnCategory;
+                            $canDeleteAtt = $canValidate && ! $engValidated && ! $qualityReleased && $isOwnCategory;
+                        @endphp
+                        <x-ui.attachment-row
+                            wire:key="engval-att-{{ $att->id }}"
+                            :attachment="$att"
+                            :can-replace="$canReplaceAtt"
+                            :replace-action="'selectForReplace(' . $order->id . ', ' . $att->id . ')'"
+                            :can-delete="$canDeleteAtt"
+                            :delete-action="'deleteAttachment(' . $order->id . ', ' . $att->id . ')'"
+                        />
+                    @endforeach
+                @else
+                    <p class="text-meta">Sin archivos adjuntos todavía.</p>
                 @endif
             </div>
-            @if ($canValidate && ($missingRequiredDrawing || $isUploadingHere) && ((! $engValidated && ! $qualityReleased) || $isUploadingHere) && ! ($isUploadingHere && $hasSelectedFiles))
+        </div>
+
+        @if ($canValidate && ($missingRequiredDrawing || $isUploadingHere) && ((! $engValidated && ! $qualityReleased) || $isUploadingHere) && ! ($isUploadingHere && $hasSelectedFiles))
+            <div class="flex justify-end">
                 <x-ui.btn size="sm" variant="secondary" icon="action.upload_file" wire:click="selectForUpload({{ $order->id }}, '{{ $isModelOnly ? 'dibujo_modelo' : 'plano' }}')" class="min-h-9 px-3 text-xs">
                     {{ $isUploadingHere ? 'Cerrar carga' : ($isModelOnly ? 'Adjuntar dibujo de modelo' : 'Adjuntar plano / dibujo') }}
                 </x-ui.btn>
-            @endif
-        </div>
-
-        @if ($attachments->isNotEmpty())
-            <div class="space-y-1.5 max-h-60 overflow-y-auto pr-1">
-                @foreach ($attachments as $att)
-                    @php
-                        $isOwnCategory = in_array($att->categoria, \App\Livewire\Engineering\EngineeringModelValidation::OWN_ATTACHMENT_CATEGORIES, true);
-                        $canReplaceAtt = $canValidate && ! $qualityReleased && $isOwnCategory;
-                        $canDeleteAtt = $canValidate && ! $engValidated && ! $qualityReleased && $isOwnCategory;
-                    @endphp
-                    <x-ui.attachment-row
-                        wire:key="engval-att-{{ $att->id }}"
-                        :attachment="$att"
-                        :can-replace="$canReplaceAtt"
-                        :replace-action="'selectForReplace(' . $order->id . ', ' . $att->id . ')'"
-                        :can-delete="$canDeleteAtt"
-                        :delete-action="'deleteAttachment(' . $order->id . ', ' . $att->id . ')'"
-                    />
-                @endforeach
             </div>
-        @else
-            <p class="text-meta">Sin archivos adjuntos todavía.</p>
         @endif
 
         <x-ui.previous-cycles-history
@@ -139,13 +162,61 @@
             :key-prefix="'engval-prev-' . $order->id"
         />
 
+        @if ($order->carRequests->isNotEmpty())
+            <div x-data="{ open: false }" class="rounded-xl border border-white/10 bg-white/4 overflow-hidden">
+                <button
+                    type="button"
+                    x-on:click="open = !open"
+                    :aria-expanded="open.toString()"
+                    class="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left hover:bg-white/5 transition-colors cursor-pointer"
+                >
+                    <span class="flex items-center gap-2 min-w-0">
+                        <x-ui.icon name="state.car" size="sm" class="text-ember-400 shrink-0" />
+                        <span class="text-xs font-semibold text-slate-200 truncate">Historial de incidencias</span>
+                        <x-ui.count-pill :value="$order->carRequests->count()" />
+                    </span>
+                    <span class="flex items-center gap-1.5 text-xs text-slate-400 shrink-0">
+                        <span x-text="open ? 'Ocultar' : 'Ver'">Ver</span>
+                        <x-ui.icon name="action.expand_down" size="sm" class="transition-transform duration-150" ::class="open ? 'rotate-180' : ''" />
+                    </span>
+                </button>
+
+                <div x-show="open" x-cloak x-transition class="px-3 pb-3 pt-1 border-t border-white/10 space-y-2 text-xs">
+                    @foreach ($order->carRequests->take(3) as $car)
+                        <div wire:key="engval-car-{{ $car->id }}" class="rounded-lg border border-white/10 bg-ink-950/50 p-2.5 space-y-1.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5">
+                                    <x-ui.badge group="car_type" :value="$car->tipo ?: 'CAR'" />
+                                    <span class="font-mono font-semibold text-slate-100">{{ $car->codigo }} · Ciclo #{{ $car->numero_ciclo }}</span>
+                                </div>
+                                <x-ui.badge group="car_status" :value="$car->estado" />
+                            </div>
+                            <div class="text-meta">
+                                {{ Labels::get('car_origin_category', $car->categoria_origen ?? 'fabricacion_interna') }}
+                                @if ($car->proveedor_externo)
+                                    · Proveedor: <strong class="text-slate-200">{{ $car->proveedor_externo }}</strong>
+                                @endif
+                            </div>
+                            <x-ui.car-summary compact :motivo="$car->motivo" :accion="$car->accion_requerida" />
+                            @if ($car->solucion_aplicada)
+                                <div class="rounded-lg border border-ok/25 bg-ok/6 px-2.5 py-1.5 space-y-0.5">
+                                    <div class="text-xs font-semibold uppercase tracking-wider text-ok">Corrección aplicada</div>
+                                    <p class="text-slate-200 leading-relaxed">{{ \App\Support\CarDetailFormatter::parseSolution($car->solucion_aplicada)['texto_limpio'] }}</p>
+                                </div>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
         @if ($isUploadingHere)
             @php
                 $hasSelectedFiles = $replaceAttachmentId
                     ? (bool) $archivo
                     : (! empty($planosFiles) || ! empty($dibujosFiles) || (bool) $archivo);
             @endphp
-            <div class="pt-3 border-t border-white/10 space-y-3">
+            <div class="rounded-xl border border-white/10 bg-white/3 p-3 space-y-3">
                 @if ($replaceAttachmentId)
                     <div class="rounded-lg border border-ember-500/35 bg-ember-500/10 px-3 py-1.5 text-xs text-ember-300">
                         Reemplazando documento existente (el archivo anterior se sustituye conservando trazabilidad en bitácora).
@@ -252,7 +323,16 @@
                         <span>Descargar PDF</span>
                     </a>
                 @endif
-                @if ($hasSignedIngRdm)
+                @if ($hasSignedIngRdm && ! $engValidated && $canValidate)
+                    <x-ui.btn
+                        variant="primary"
+                        icon="state.approved"
+                        wire:click="openDimensionalForm({{ $order->id }}, 'form')"
+                        class="min-h-11 px-3.5 text-xs"
+                    >
+                        Abrir validación y dictaminar
+                    </x-ui.btn>
+                @elseif ($hasSignedIngRdm)
                     <x-ui.btn
                         variant="secondary"
                         icon="action.view"
@@ -333,87 +413,28 @@
 
         @if ($ingRdmForm?->fuera_de_tolerancia && filled($ingRdmForm->datos_json['resumen_fuera'] ?? null))
             <p class="text-xs text-warn">{{ $ingRdmForm->datos_json['resumen_fuera'] }}</p>
+        @elseif ($hasSignedIngRdm && ! $engValidated)
+            <p class="text-xs text-ok">Formato F-ING-RDM firmado. Abre la validación para aprobar y enviar a Calidad o generar un CAR / SCAR.</p>
         @elseif ($hasSignedIngRdm)
             <p class="text-xs text-ok/90">Formato firmado y cerrado (solo lectura, no admite modificaciones).</p>
         @elseif ($ingRdmForm && ! $hasSignedIngRdm && $readyForEng && ! $isUploadingSignedHere)
             <p class="text-xs text-slate-300">Descarga el PDF para recabar firmas, usa <strong>Editar formato</strong> si hay algún error, o <strong>Subir formato firmado</strong> aquí mismo.</p>
         @elseif (! $hasSignedIngRdm && $readyForEng && ! $isUploadingSignedHere)
-            <p class="text-xs text-slate-300" x-text="hasLocalDraft ? 'Tienes un borrador iniciado de este formato. Retómalo, descarga el PDF y súbelo firmado.' : 'Llena el formato de validación de Ingeniería, descarga el PDF, recaba firmas y súbelo para poder aprobar.'"></p>
+            <p class="text-xs text-slate-300" x-text="hasLocalDraft ? 'Tienes un borrador iniciado de este formato. Retómalo, descarga el PDF y súbelo firmado.' : 'Llena el formato de validación de Ingeniería, descarga el PDF, recaba firmas y dictamina el modelo dentro del formulario.'"></p>
         @endif
     </div>
 
-    @php
-        $masterOverrideChecked = $isMaster && ! empty($masterOverrideByOrder[$order->id]);
-        $canShowEngValidationForm = $canValidate && ($readyForEng || ($isMaster && ! $engValidated && $masterOverrideChecked));
-        $effectiveMissingDrawing = $missingRequiredDrawing && ! $masterOverrideChecked;
-        $pendingPrevLabel = $hasOpenCar
-            ? 'la corrección de incidencia CAR/SCAR en Flujo de modelos'
-            : 'la acreditación o fabricación del modelo en Flujo de modelos';
-    @endphp
-
-    @if ($isMaster && ! $engValidated && ! $readyForEng)
-        <x-ui.master-override-check
-            wire-model="masterOverrideByOrder.{{ $order->id }}"
-            :pending-label="$pendingPrevLabel"
-        />
+    @if ($missingRequiredDrawing && $readyForEng && $canValidate)
+        <div class="rounded-xl border border-warn/45 bg-warn/10 px-3 py-2 text-xs text-warn">
+            @if ($isModelOnly)
+                <p><strong>Documento obligatorio para aprobar:</strong> adjunta el <strong>Dibujo de modelo</strong> usando el botón superior antes de aprobar el modelo.</p>
+            @else
+                <p><strong>Documento obligatorio para aprobar:</strong> adjunta al menos 1 archivo (<strong>Plano de pieza</strong> o <strong>Dibujo de modelo</strong>) usando el botón superior antes de aprobar el modelo.</p>
+            @endif
+        </div>
     @endif
 
-    @if ($canShowEngValidationForm)
-        @php
-            $orderChecks = $checksByOrder[$order->id] ?? [];
-            $allChecksConfirmed = collect(array_keys(QualityGateService::REQUIRED_ENGINEERING_CHECKS))
-                ->every(static fn (string $key): bool => ! empty($orderChecks[$key]));
-        @endphp
-
-        @if ($missingRequiredDrawing)
-            <div class="rounded-xl border border-warn/45 bg-warn/10 px-3 py-2 text-xs text-warn space-y-2">
-                @if ($isModelOnly)
-                    <p><strong>Documento obligatorio para validar:</strong> adjunta el <strong>Dibujo de modelo</strong> usando el botón superior para habilitar las verificaciones de Ingeniería.</p>
-                @else
-                    <p><strong>Documento obligatorio para validar:</strong> adjunta al menos 1 archivo (<strong>Plano de pieza</strong> o <strong>Dibujo de modelo</strong>) usando el botón superior para habilitar las verificaciones de Ingeniería.</p>
-                @endif
-                @if ($isMaster && $readyForEng)
-                    <x-ui.master-override-check
-                        wire-model="masterOverrideByOrder.{{ $order->id }}"
-                        :pending-label="$isModelOnly ? 'el Dibujo de modelo' : 'el Plano de pieza o Dibujo de modelo'"
-                    />
-                @endif
-            </div>
-        @endif
-
-        @if (! $effectiveMissingDrawing)
-        @php
-            $canApproveEng = $hasSignedIngRdm || $masterOverrideChecked;
-        @endphp
-        <div class="space-y-2.5 pt-2 border-t border-white/10">
-            <input
-                type="text"
-                wire:model="notesByOrder.{{ $order->id }}"
-                placeholder="Observaciones técnicas de Ingeniería para Calidad (opcional)…"
-                class="{{ Presets::cls('field.control') }} text-sm"
-            />
-
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                @if (! $canApproveEng)
-                    <span class="text-xs text-warn">Sube primero el formato F-ING-RDM firmado para habilitar la aprobación.</span>
-                @else
-                    <span class="text-xs text-ok">Formato F-ING-RDM firmado listo para turnar a Calidad.</span>
-                @endif
-                <x-ui.btn
-                    size="lg"
-                    variant="primary"
-                    icon="state.approved"
-                    wire:click="validateAndSendToQuality({{ $order->id }})"
-                    wire:target="validateAndSendToQuality({{ $order->id }})"
-                    wire:loading.attr="disabled"
-                    :disabled="! $canApproveEng"
-                >
-                    Aprobar y enviar a Calidad
-                </x-ui.btn>
-            </div>
-        </div>
-        @endif
-    @else
+    @if (! $readyForEng || ! $canValidate)
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
             <div class="text-meta min-w-0">
                 @if ($qualityReleased)
@@ -423,7 +444,7 @@
                     por {{ $order->engineeringModelReleasedBy?->nombre ?? 'Ingeniería' }}
                     ({{ Format::dateTime($order->modelo_ingenieria_liberado_en) }}) · En turno de Control de calidad
                 @elseif ($hasOpenCar)
-                    Incidencia CAR/SCAR abierta · Al corregirse en Flujo de modelos volverá a 1ª validación
+                    Incidencia CAR/SCAR abierta · Al corregirse volverá a 1ª validación de Ingeniería
                 @elseif ($readyForEng)
                     En espera de 1ª validación por el área de Ingeniería
                 @else
@@ -438,6 +459,10 @@
                 @elseif ($engValidated && ! $qualityReleased)
                     <x-ui.btn size="sm" variant="primary" icon="nav.quality" :href="route('quality.center', ['filtro' => 'ready', 'q' => $order->codigo])">
                         Ir a Control de calidad
+                    </x-ui.btn>
+                @elseif ($hasOpenCar)
+                    <x-ui.btn size="sm" variant="primary" icon="state.car" :href="route('models.cars', ['estado' => 'abierto', 'q' => $order->codigo])">
+                        Ir a Incidencias CAR y SCAR
                     </x-ui.btn>
                 @elseif (! $readyForEng && ! $qualityReleased)
                     <x-ui.btn size="sm" variant="primary" icon="nav.models_flow" :href="route('models.workflow', ['pedido' => $order->id])">

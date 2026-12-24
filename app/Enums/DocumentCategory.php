@@ -34,6 +34,10 @@ enum DocumentCategory: string
     case HOJA_PROCESO = 'hoja_proceso';
     case FORMATO_F_ING_RDM_GENERADO = 'formato_f_ing_rdm_generado';
     case FORMATO_F_ING_RDM_FIRMADO = 'formato_f_ing_rdm_firmado';
+    case FORMATO_LIBERACION_ING_GENERADO = 'formato_liberacion_ing_generado';
+    case FORMATO_LIBERACION_ING_FIRMADO = 'formato_liberacion_ing_firmado';
+    case FORMATO_CAR_APERTURA_ING_GENERADO = 'formato_car_apertura_ing_generado';
+    case FORMATO_CAR_APERTURA_ING_FIRMADO = 'formato_car_apertura_ing_firmado';
 
     // 02_PEDIDOS -> 03_MODELOS_Y_ALMACEN
     case ACREDITACION_VISUAL = 'acreditacion_visual';
@@ -132,6 +136,10 @@ enum DocumentCategory: string
             self::HOJA_PROCESO => '02_INGENIERIA/HOJAS_PROCESO',
             self::FORMATO_F_ING_RDM_GENERADO => '02_INGENIERIA/F_ING_RDM/GENERADOS',
             self::FORMATO_F_ING_RDM_FIRMADO => '02_INGENIERIA/F_ING_RDM/FIRMADOS',
+            self::FORMATO_LIBERACION_ING_GENERADO => '02_INGENIERIA/LIBERACIONES/GENERADOS',
+            self::FORMATO_LIBERACION_ING_FIRMADO => '02_INGENIERIA/LIBERACIONES/FIRMADOS',
+            self::FORMATO_CAR_APERTURA_ING_GENERADO,
+            self::FORMATO_CAR_APERTURA_ING_FIRMADO => '02_INGENIERIA/CAR_SCAR',
 
             // 03_MODELOS_Y_ALMACEN
             self::ACREDITACION_VISUAL => '03_MODELOS_Y_ALMACEN/ACREDITACION_VISUAL',
@@ -186,6 +194,10 @@ enum DocumentCategory: string
             self::HOJA_PROCESO => 'HOJA-PROCESO',
             self::FORMATO_F_ING_RDM_GENERADO => 'F-ING-RDM',
             self::FORMATO_F_ING_RDM_FIRMADO => 'F-ING-RDM-FIRMADO',
+            self::FORMATO_LIBERACION_ING_GENERADO => 'ACTA-LIB-ING',
+            self::FORMATO_LIBERACION_ING_FIRMADO => 'ACTA-LIB-ING-FIRMADA',
+            self::FORMATO_CAR_APERTURA_ING_GENERADO => 'CAR-APERTURA-ING',
+            self::FORMATO_CAR_APERTURA_ING_FIRMADO => 'CAR-APERTURA-ING-FIRMADO',
             self::ACREDITACION_VISUAL => 'ACRED-VISUAL',
             self::RESGUARDO_MODELO => 'RESGUARDO',
             self::FORMATO_F_CCL_RDM_GENERADO => 'F-CCL-RDM',
@@ -227,6 +239,8 @@ enum DocumentCategory: string
             self::FORMATO_CAR_FIRMADO,
             self::FORMATO_CAR_APERTURA_GENERADO,
             self::FORMATO_CAR_APERTURA_FIRMADO,
+            self::FORMATO_CAR_APERTURA_ING_GENERADO,
+            self::FORMATO_CAR_APERTURA_ING_FIRMADO,
         ], true);
     }
 

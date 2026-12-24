@@ -29,8 +29,8 @@ class CarPdfService
             'order.purchaseOrder.client',
             'order.product',
             'order.material',
-            'creator:id,nombre',
-            'handler:id,nombre',
+            'creator',
+            'handler',
         ]);
 
         $ssmfPath = file_exists(public_path('Imagenes/logo-ssmf.png'))
@@ -39,6 +39,9 @@ class CarPdfService
         $ssmfLogo = $ssmfPath ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($ssmfPath)) : null;
 
         $rejectionMeta = \App\Support\CarDetailFormatter::parse((string) $car->motivo, (string) ($car->accion_requerida ?? ''));
+        $signatures = $car->order
+            ? app(OrderSignatureResolver::class)->resolveForOrder($car->order)
+            : [];
 
         return Pdf::loadView('pdf.formats.car-report', [
             'car' => $car,
@@ -47,6 +50,9 @@ class CarPdfService
             'rejectionMeta' => $rejectionMeta,
             'rejectionSummary' => $rejectionMeta['motivo'],
             'solutionMeta' => \App\Support\CarDetailFormatter::parseSolution((string) ($car->solucion_aplicada ?? '')),
+            'signatures' => $signatures,
+            'creatorSignature' => $car->creator?->signatureDataUri(),
+            'handlerSignature' => $car->handler?->signatureDataUri(),
         ])->setPaper('letter', 'portrait');
     }
 

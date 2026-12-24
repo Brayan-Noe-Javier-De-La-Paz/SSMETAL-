@@ -517,6 +517,18 @@ class EngineeringModelValidation extends Component
                     && $validationForms->formCycleNumber($f) === $cycleNumber,
             );
 
+            $activeAtts = $partition['active'];
+            $hasPreRejection = ! $engValidated && $activeAtts->contains(static fn (Attachment $a): bool => in_array(
+                (string) $a->categoria,
+                ['formato_car_apertura_ing_generado', 'formato_car_apertura_ing_firmado'],
+                true,
+            ));
+            $hasPreRelease = ! $engValidated && ! $hasPreRejection && $activeAtts->contains(static fn (Attachment $a): bool => in_array(
+                (string) $a->categoria,
+                ['formato_liberacion_ing_generado', 'formato_liberacion_ing_firmado'],
+                true,
+            ));
+
             $rows[] = [
                 'order' => $order,
                 'step' => $gateStep,
@@ -524,10 +536,11 @@ class EngineeringModelValidation extends Component
                 'engValidated' => $engValidated,
                 'qualityReleased' => $qualityReleased,
                 'hasOpenCar' => $hasOpenCar,
+                'preVerdict' => $hasPreRejection ? 'reject' : ($hasPreRelease ? 'approve' : null),
                 'hasModelDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => in_array($a->categoria, Order::TECHNICAL_DRAWING_CATEGORIES, true)),
                 'hasTechnicalDrawing' => $orderAttachments->contains(static fn (Attachment $a): bool => in_array($a->categoria, Order::TECHNICAL_DRAWING_CATEGORIES, true)),
                 'cycleNumber' => $cycleNumber,
-                'attachments' => $partition['active'],
+                'attachments' => $activeAtts,
                 'previousAttachments' => $partition['previous'],
                 'previousByCycle' => $partition['previousByCycle'],
                 'ingRdmForm' => $ingForm,

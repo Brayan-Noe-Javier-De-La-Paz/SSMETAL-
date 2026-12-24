@@ -216,7 +216,7 @@
             </div>
 
             {{-- Formulario 1: Aprobar y liberar (respaldado por F-CCL-RDM firmado + Acta de liberación firmada) --}}
-            <div x-show="mode === 'approve'" x-cloak class="rounded-xl border border-ok/30 bg-ink-950/55 p-4 space-y-3.5">
+            <div x-show="mode === 'approve'" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" class="rounded-xl border border-ok/30 bg-ink-950/55 p-4 space-y-3.5">
                 <x-ui.field
                     name="notes"
                     label="Observaciones de liberación de Calidad (opcional)"
@@ -237,9 +237,15 @@
                             {{ $releaseGeneratedAtt ? 'Regenerar PDF de liberación' : 'Generar PDF de liberación' }}
                         </x-ui.btn>
                     </div>
-                    @if ($releaseGeneratedAtt)
-                        <x-ui.attachment-row :attachment="$releaseGeneratedAtt" />
-                    @endif
+                    <div wire:loading.block wire:target="generateReleasePdf" class="rounded-xl border border-white/10 bg-ink-950/60 p-3 space-y-2" aria-busy="true">
+                        <div class="h-3.5 w-48 rounded ssmf-skeleton"></div>
+                        <div class="h-3 w-32 rounded ssmf-skeleton"></div>
+                    </div>
+                    <div wire:loading.remove wire:target="generateReleasePdf">
+                        @if ($releaseGeneratedAtt)
+                            <x-ui.attachment-row :attachment="$releaseGeneratedAtt" />
+                        @endif
+                    </div>
                 </div>
 
                 {{-- Paso 2: Subir Acta de liberación firmada (se habilita al generar el PDF del paso 1) --}}
@@ -320,7 +326,7 @@
             </div>
 
             {{-- Formulario 2: Formato completo de Rechazo (CAR / SCAR) --}}
-            <div x-show="mode === 'reject'" x-cloak class="rounded-xl border border-bad/30 bg-ink-950/55 p-4 space-y-4">
+            <div x-show="mode === 'reject'" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" class="rounded-xl border border-bad/30 bg-ink-950/55 p-4 space-y-4">
                 {{-- Cabecera fija heredada del pedido y del reporte (solo lectura) --}}
                 <div class="space-y-2.5 pb-3 border-b border-white/10">
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -576,11 +582,17 @@
                             {{ $rejectionGeneratedAtt ? 'Regenerar PDF ' . ($carType ?: 'CAR/SCAR') : 'Generar PDF ' . ($carType ?: 'CAR/SCAR') }}
                         </x-ui.btn>
                     </div>
-                    @if ($rejectionGeneratedAtt)
-                        <x-ui.attachment-row :attachment="$rejectionGeneratedAtt" />
-                    @else
-                        <p class="text-xs text-slate-300">Llena el motivo técnico y la acción correctiva, genera el PDF para recabar firmas y súbelo firmado abajo.</p>
-                    @endif
+                    <div wire:loading.block wire:target="generateRejectionPdf" class="rounded-xl border border-white/10 bg-ink-950/60 p-3 space-y-2" aria-busy="true">
+                        <div class="h-3.5 w-52 rounded ssmf-skeleton"></div>
+                        <div class="h-3 w-36 rounded ssmf-skeleton"></div>
+                    </div>
+                    <div wire:loading.remove wire:target="generateRejectionPdf">
+                        @if ($rejectionGeneratedAtt)
+                            <x-ui.attachment-row :attachment="$rejectionGeneratedAtt" />
+                        @else
+                            <p class="text-xs text-slate-300">Llena el motivo técnico y la acción correctiva, genera el PDF para recabar firmas y súbelo firmado abajo.</p>
+                        @endif
+                    </div>
                 </div>
 
                 {{-- Paso 2: Subir formato de apertura CAR/SCAR firmado (se habilita al generar el PDF del paso 1) --}}

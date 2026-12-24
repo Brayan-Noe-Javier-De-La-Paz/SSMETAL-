@@ -81,20 +81,36 @@
     @endif
 
     @if ($attachments->isNotEmpty() || $previousAttachments->isNotEmpty())
-        <div class="rounded-xl border border-white/10 bg-white/3 p-3 space-y-2">
-            <div class="flex flex-wrap items-center gap-2">
-                <span class="text-label">
-                    {{ $cycleNumber > 1 ? "Carpeta · Ciclo #{$cycleNumber} ({$attachments->count()})" : "Documentos y planos ({$attachments->count()})" }}
-                </span>
-                @if ($cycleNumber > 1)
-                    <x-ui.badge variant="ember">Ciclo #{{ $cycleNumber }}</x-ui.badge>
-                @endif
-            </div>
+        <div class="space-y-2">
             @if ($attachments->isNotEmpty())
-                <div class="space-y-1.5 max-h-60 overflow-y-auto pr-1">
-                    @foreach ($attachments as $att)
-                        <x-ui.attachment-row wire:key="g1-att-{{ $att->id }}" :attachment="$att" />
-                    @endforeach
+                <div x-data="{ open: false }" class="rounded-xl border border-white/10 bg-white/3 overflow-hidden">
+                    <button
+                        type="button"
+                        x-on:click="open = !open"
+                        :aria-expanded="open.toString()"
+                        class="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left hover:bg-white/5 transition-colors cursor-pointer"
+                    >
+                        <span class="flex flex-wrap items-center gap-2 min-w-0">
+                            <x-ui.icon name="field.attachment" size="sm" class="text-ember-400 shrink-0" />
+                            <span class="text-xs font-semibold text-slate-200 truncate">
+                                {{ $cycleNumber > 1 ? "Carpeta · Ciclo #{$cycleNumber}" : 'Documentos y planos' }}
+                            </span>
+                            <x-ui.count-pill :value="$attachments->count()" />
+                            @if ($cycleNumber > 1)
+                                <x-ui.badge variant="ember">Ciclo #{{ $cycleNumber }}</x-ui.badge>
+                            @endif
+                        </span>
+                        <span class="flex items-center gap-1.5 text-xs text-slate-400 shrink-0">
+                            <span x-text="open ? 'Ocultar' : 'Ver'">Ver</span>
+                            <x-ui.icon name="action.expand_down" size="sm" class="transition-transform duration-150" ::class="open ? 'rotate-180' : ''" />
+                        </span>
+                    </button>
+
+                    <div x-show="open" x-cloak x-transition class="px-3 pb-3 pt-2 border-t border-white/10 space-y-1.5">
+                        @foreach ($attachments as $att)
+                            <x-ui.attachment-row wire:key="g1-att-{{ $att->id }}" :attachment="$att" />
+                        @endforeach
+                    </div>
                 </div>
             @endif
             <x-ui.previous-cycles-history

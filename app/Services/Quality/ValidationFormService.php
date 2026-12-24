@@ -48,6 +48,10 @@ class ValidationFormService
         'formato_liberacion_firmado',
         'formato_car_apertura_generado',
         'formato_car_apertura_firmado',
+        'formato_liberacion_ing_generado',
+        'formato_liberacion_ing_firmado',
+        'formato_car_apertura_ing_generado',
+        'formato_car_apertura_ing_firmado',
     ];
 
     /** @var list<string> */
@@ -604,6 +608,7 @@ class ValidationFormService
             ->with('signedAttachment')
             ->where('pedido_id', $orderId)
             ->where('tipo_formato', $type)
+            ->where('estatus', '!=', 'revertido')
             ->when($workOrderId !== null, static fn ($q) => $q->where('orden_trabajo_id', $workOrderId))
             ->latest('id');
 

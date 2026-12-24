@@ -162,6 +162,137 @@ class QualityGateService
     }
 
     /**
+     * Rechazo de modelo desde 1ª Validación de Ingeniería. Genera un CAR o SCAR y regresa el pedido
+     * al apartado de Incidencias CAR y SCAR para que, al corregirse, repita el ciclo desde Ingeniería.
+     */
+    public function rejectModelByEngineering(
+        int $orderId,
+        User $user,
+        ?string $notes = null,
+        ?string $requiredAction = null,
+        string $carType = 'CAR',
+        string $originCategory = 'fabricacion_interna',
+        ?string $externalSupplier = null,
+        bool $masterOverride = false,
+    ): Order {
+        abort_unless($user->canValidateEngineering(), 403);
+
+        $trimmedNotes = trim((string) $notes);
+        $trimmedAction = trim((string) $requiredAction);
+        $kind = strtoupper(trim($carType)) === 'SCAR' ? 'SCAR' : 'CAR';
+
+        if (mb_strlen($trimmedNotes) < 5) {
+            throw ValidationException::withMessages([
+                'notas' => "Indica el motivo técnico del rechazo (mínimo 5 caracteres) para generar el {$kind}.",
+            ]);
+        }
+        if (mb_strlen($trimmedAction) < 5) {
+            throw ValidationException::withMessages([
+                'accion_requerida' => "Indica la acción correctiva requerida (mínimo 5 caracteres) para el {$kind}.",
+            ]);
+        }
+
+        return DB::transaction(function () use (
+            $orderId,
+            $user,
+            $trimmedNotes,
+            $trimmedAction,
+            $carType,
+            $originCategory,
+            $externalSupplier,
+            $masterOverride,
+        ): Order {
+            $order = Order::query()->lockForUpdate()->findOrFail($orderId);
+            $steps = $this->checklist->ensureForOrder($order);
+            $step4 = $steps->firstWhere('numero', 4);
+            $canMasterBypass = $user->isMaster() && $masterOverride;
+
+            if ($step4?->estado === 'completado' || $order->modelo_estado === 'liberado') {
+                throw ValidationException::withMessages([
+                    'liberacion_ingenieria' => 'Este modelo ya cuenta con liberación definitiva de Calidad y no puede rechazarse desde Ingeniería.',
+                ]);
+            }
+
+            if ($order->hasEngineeringModelRelease() && ! $canMasterBypass) {
+                throw ValidationException::withMessages([
+                    'liberacion_ingenieria' => 'Ingeniería ya aprobó la 1ª validación de este modelo.',
+                ]);
+            }
+
+            if ($order->carRequests()->where('estado', 'abierto')->exists() && ! $canMasterBypass) {
+                throw ValidationException::withMessages([
+                    'liberacion_ingenieria' => 'Existe una incidencia CAR/SCAR abierta pendiente de corrección.',
+                ]);
+            }
+
+            if ($step4?->estado !== 'en_curso' && ! $canMasterBypass) {
+                throw ValidationException::withMessages([
+                    $user->isMaster() ? 'master_override' : 'liberacion_ingenieria' => $user->isMaster()
+                        ? 'El paso previo en Flujo de modelos sigue pendiente. Marca el check obligatorio de validación Master para rechazar.'
+                        : 'El modelo aún no ha completado su paso previo en Flujo de modelos; no puede rechazarse todavía.',
+                ]);
+            }
+
+            $car = $this->cars->openForModelRejection(
+                $order,
+                $trimmedNotes,
+                $trimmedAction,
+                $user,
+                $carType,
+                $originCategory,
+                $externalSupplier,
+                'validacion_ingenieria',
+            );
+
+            $order->update([
+                'modelo_recibido' => false,
+                'modelo_estado' => 'en_fabricacion',
+                'modelo_ingenieria_liberado_en' => null,
+                'modelo_ingenieria_liberado_por' => null,
+                'modelo_ingenieria_notas' => null,
+            ]);
+
+            ProcessChecklistStep::query()
+                ->where('pedido_id', $order->id)
+                ->where('numero', 2)
+                ->update([
+                    'estado' => 'en_curso',
+                    'responsable_id' => $user->id,
+                    'completado_en' => null,
+                    'notas' => "{$car->tipo} {$car->codigo} (Ingeniería): {$trimmedNotes}",
+                ]);
+
+            ProcessChecklistStep::query()
+                ->where('pedido_id', $order->id)
+                ->where('numero', 4)
+                ->update([
+                    'estado' => 'pendiente',
+                    'responsable_id' => $user->id,
+                    'completado_en' => null,
+                    'notas' => "{$car->tipo} {$car->codigo} abierto por Ingeniería: {$trimmedNotes}",
+                ]);
+
+            AuditLog::create([
+                'usuario_id' => $user->id,
+                'accion' => 'ingenieria.modelo_rechazado',
+                'entidad' => 'pedidos',
+                'entidad_id' => $order->id,
+                'detalles' => [
+                    'codigo' => $order->codigo,
+                    'car_codigo' => $car->codigo,
+                    'car_tipo' => $car->tipo,
+                    'notas' => $trimmedNotes,
+                    'master_override' => $canMasterBypass,
+                ],
+            ]);
+
+            NavBadges::flush();
+
+            return $order->refresh()->load('activeCar');
+        }, 3);
+    }
+
+    /**
      * Compuerta 1: liberación o rechazo del modelo. Si rechaza, genera un CAR o SCAR y regresa a Fabricación/Reparación (etapa 2).
      *
      * @param  array<string, bool>  $qualityChecks

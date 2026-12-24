@@ -484,7 +484,7 @@ class ValidationFormsWorkflowTest extends TestCase
             'orderId' => $this->order->id,
             'formType' => ValidationForm::TYPE_ING_RDM,
         ])
-            ->assertDontSee('Envío a Control de calidad');
+            ->assertDontSee('Liberación técnica de modelo');
 
         $ingForm = $forms->saveDimensional($this->order->id, ValidationForm::TYPE_ING_RDM, [
             'fecha_inspeccion' => today()->toDateString(),
@@ -498,7 +498,7 @@ class ValidationFormsWorkflowTest extends TestCase
             'orderId' => $this->order->id,
             'formType' => ValidationForm::TYPE_ING_RDM,
         ])
-            ->assertSee('Envío a Control de calidad');
+            ->assertSee('Liberación técnica de modelo');
 
         app(QualityGateService::class)->releaseModelByEngineering($this->order->id, $this->engineer, 'OK', ['formato' => true]);
 

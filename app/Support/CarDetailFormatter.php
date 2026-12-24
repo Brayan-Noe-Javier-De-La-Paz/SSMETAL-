@@ -14,6 +14,7 @@ final class CarDetailFormatter
      *     detectado_en: string,
      *     disposicion: string,
      *     ref_ccl_rdm: string,
+     *     ref_ing_rdm: string,
      *     motivo: string,
      *     contencion: string,
      *     causa_raiz: string,
@@ -28,6 +29,7 @@ final class CarDetailFormatter
             'detectado_en' => '',
             'disposicion' => '',
             'ref_ccl_rdm' => '',
+            'ref_ing_rdm' => '',
             'motivo' => '',
             'contencion' => '',
             'causa_raiz' => '',
@@ -49,9 +51,10 @@ final class CarDetailFormatter
                     'Detectado en' => 'detectado_en',
                     'Disposición' => 'disposicion',
                     'Ref. F-CCL-RDM' => 'ref_ccl_rdm',
+                    'Ref. F-ING-RDM' => 'ref_ing_rdm',
                 ];
 
-                $pattern = '/(Severidad|Detectado en|Disposición|Ref\. F-CCL-RDM):\s*(.*?)(?=\s*·\s*(?:Severidad|Detectado en|Disposición|Ref\. F-CCL-RDM):|$)/u';
+                $pattern = '/(Severidad|Detectado en|Disposición|Ref\. F-CCL-RDM|Ref\. F-ING-RDM):\s*(.*?)(?=\s*·\s*(?:Severidad|Detectado en|Disposición|Ref\. F-CCL-RDM|Ref\. F-ING-RDM):|$)/u';
                 if (preg_match_all($pattern, $header, $pairs, PREG_SET_ORDER)) {
                     foreach ($pairs as $pair) {
                         $field = $keyMap[$pair[1]] ?? null;

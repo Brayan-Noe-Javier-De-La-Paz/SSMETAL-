@@ -40,7 +40,7 @@ return new class extends Migration
                 $table->string('tipo', 10)->default('CAR');
                 $table->string('categoria_origen', 30)->default('fabricacion_interna');
                 $table->string('proveedor_externo', 160)->nullable();
-                $table->string('origen', 30)->default('liberacion_modelo');
+                $table->string('origen', 50)->default('liberacion_modelo');
                 $table->string('estado', 20)->default('abierto');
                 $table->text('motivo');
                 $table->text('accion_requerida')->nullable();
@@ -69,7 +69,7 @@ return new class extends Migration
                 $table->string('entidad_tipo', 60);
                 $table->unsignedBigInteger('entidad_id');
                 $table->foreignId('subido_por')->constrained('usuarios')->restrictOnDelete();
-                $table->string('categoria', 30)->default('plano');
+                $table->string('categoria', 64)->default('plano');
                 $table->string('nombre_original', 255);
                 $table->string('ruta_storage', 255);
                 $table->string('extension', 15);

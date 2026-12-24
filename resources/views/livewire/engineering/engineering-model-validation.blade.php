@@ -36,11 +36,11 @@
             title="Validación de Ingeniería"
             eyebrow="02 · Modelos, Calidad e Ingeniería"
             icon="view.engineering_validation"
-            subtitle="Ingeniería realiza aquí la 1ª validación técnica del modelo y lo envía a Control de calidad para la 2ª validación"
+            subtitle="Ingeniería realiza aquí la 1ª validación técnica del modelo: aprueba y envía a Control de calidad, o rechaza generando un CAR / SCAR"
             :help-steps="[
                 '1. Flujo de modelos acredita la foto física o termina la fabricación del modelo y lo envía aquí.',
-                '2. Ingeniería adjunta plano/dibujo si falta, revisa contracción, ángulos y sobrematerial.',
-                '3. Al aprobar la 1ª validación, el pedido pasa automáticamente a Control de calidad para la 2ª validación definitiva.',
+                '2. Ingeniería adjunta plano/dibujo si falta, llena y sube firmado el formato F-ING-RDM y abre el dictamen.',
+                '3. Al aprobar, genera y sube el Acta de liberación firmada para turnar a Control de calidad; si rechaza, levanta un CAR/SCAR que al corregirse repite el ciclo desde Ingeniería.',
             ]"
         >
             <div class="flex flex-wrap items-center justify-end gap-2" role="group" aria-label="Filtrar validación de ingeniería">
