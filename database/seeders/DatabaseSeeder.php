@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
     {
         Company::firstOrCreate(['codigo' => 'SSMF'], ['nombre' => 'SS Metal Foundry']);
         Company::firstOrCreate(['codigo' => 'SFS'], ['nombre' => 'Steel Fused Solutions']);
+
         for ($n = 1; $n <= 5; $n++) {
             CastingLevel::firstOrCreate(
                 ['nivel' => $n],
@@ -25,6 +26,7 @@ class DatabaseSeeder extends Seeder
                 ],
             );
         }
+
         $statuses = [
             'pendiente' => 'Por fundir / pendiente',
             'modelo_pendiente' => 'Modelo faltante',
@@ -40,43 +42,70 @@ class DatabaseSeeder extends Seeder
         foreach (array_keys($statuses) as $n => $codigo) {
             ProcessStatus::firstOrCreate(['codigo' => $codigo], ['nombre' => $statuses[$codigo], 'posicion' => $n]);
         }
-        foreach (
-            [
-                'Acero al Carbón' => 'acero',
-                'Chatarra de Retorno' => 'acero',
-                'Ferroaleaciones' => 'acero',
-                'Aleación Especial' => 'acero',
-                'Hierro Gris' => 'hierro_gris',
-                'Hierro Nodular' => 'hierro_gris',
-                'Acero Inoxidable 316' => 'acero',
-            ] as $nombre => $familia
-        ) {
+
+        $foundryMaterials = [
+            'Acero al Carbón ASTM A216 WCB' => ['familia' => 'acero', 'desc' => 'Acero al carbono soldable para válvulas y recipientes a presión'],
+            'Acero al Carbón' => ['familia' => 'acero', 'desc' => 'Acero estructural de uso general para piezas industriales'],
+            'Acero Baja Aleación ASTM A487 4C' => ['familia' => 'acero', 'desc' => 'Acero de alta resistencia mecánica para servicio severo'],
+            'Acero Inoxidable 304 (CF8)' => ['familia' => 'acero', 'desc' => 'Acero inoxidable austenítico resistente a corrosión general'],
+            'Acero Inoxidable 316 (CF8M)' => ['familia' => 'acero', 'desc' => 'Acero inoxidable con molibdeno para ambientes corrosivos'],
+            'Acero Inoxidable 316' => ['familia' => 'acero', 'desc' => 'Acero inoxidable serie 316 de grado fundición'],
+            'Acero al Manganeso ASTM A128' => ['familia' => 'acero', 'desc' => 'Acero austenítico resistente al impacto y abrasión minera'],
+            'Aleación Especial' => ['familia' => 'acero', 'desc' => 'Aleación formulada bajo especificación técnica del cliente'],
+            'Chatarra de Retorno' => ['familia' => 'acero', 'desc' => 'Retorno interno clasificado para balance de carga'],
+            'Ferroaleaciones' => ['familia' => 'acero', 'desc' => 'Adición metalúrgica para ajuste fino de composición química'],
+            'Hierro Gris Clase 30 (ASTM A48)' => ['familia' => 'hierro_gris', 'desc' => 'Hierro gris perlítico con excelente amortiguación y maquinabilidad'],
+            'Hierro Gris' => ['familia' => 'hierro_gris', 'desc' => 'Hierro fundido gris para carcasas, tapas y bases industriales'],
+            'Hierro Nodular 65-45-12' => ['familia' => 'hierro_gris', 'desc' => 'Hierro dúctil ferrítico de alta elongación y tenacidad'],
+            'Hierro Nodular 80-55-06' => ['familia' => 'hierro_gris', 'desc' => 'Hierro dúctil perlítico-ferrítico para alta resistencia al desgaste'],
+            'Hierro Nodular' => ['familia' => 'hierro_gris', 'desc' => 'Hierro fundido nodular de uso estructural'],
+            'Hierro Blanco Alto Cromo (ASTM A532)' => ['familia' => 'hierro_gris', 'desc' => 'Hierro blanco aleado para bombas de lodos y alta abrasión'],
+        ];
+        foreach ($foundryMaterials as $nombre => $meta) {
             Material::firstOrCreate(
                 ['nombre' => $nombre],
-                ['tipo' => 'fundicion', 'familia_carga' => $familia],
+                [
+                    'tipo' => 'fundicion',
+                    'familia_carga' => $meta['familia'],
+                    'descripcion' => $meta['desc'],
+                ],
             );
         }
-        foreach (
-            [
-                'Madera' => 'Material para fabricación de modelos en madera',
-                'Aluminio (Modelo)' => 'Modelo metálico en aluminio',
-                'Resina / Poliuretano' => 'Modelo en resina o poliuretano de alta durabilidad',
-            ] as $nombre => $descripcion
-        ) {
+
+        $modelMaterials = [
+            'Madera' => 'Material para fabricación de modelos en madera de pino o cedro estufado',
+            'Madera Caoba / Cedro' => 'Madera fina estable para modelos de alta precisión dimensional',
+            'Aluminio (Modelo)' => 'Modelo metálico en aluminio para series repetitivas de producción',
+            'Resina / Poliuretano' => 'Modelo en resina o poliuretano maquinable de alta durabilidad',
+            'Placa RenShape / Epóxica' => 'Tabla técnica de alta densidad para CNC y cajas de corazones',
+            'Poliestireno Expandido (Lost Foam)' => 'Espuma técnica para prototipos únicos o piezas de gran formato',
+        ];
+        foreach ($modelMaterials as $nombre => $descripcion) {
             Material::firstOrCreate(
                 ['nombre' => $nombre],
                 ['tipo' => 'modelo', 'descripcion' => $descripcion],
             );
         }
-        foreach (['A' => 1500, 'B' => 1800, 'C' => 2000] as $letter => $kg) {
+
+        $furnaces = [
+            'HORNO A' => ['kg' => 1500, 'estado' => 'disponible'],
+            'HORNO B' => ['kg' => 1800, 'estado' => 'disponible'],
+            'HORNO C' => ['kg' => 2000, 'estado' => 'mantenimiento'],
+            'HORNO D' => ['kg' => 1200, 'estado' => 'disponible'],
+        ];
+        foreach ($furnaces as $nombre => $meta) {
             Furnace::firstOrCreate(
-                ['nombre' => 'HORNO '.$letter],
+                ['nombre' => $nombre],
                 [
-                    'capacidad_kg' => $kg,
-                    'estado' => $letter === 'C' ? 'mantenimiento' : 'disponible',
+                    'capacidad_kg' => $meta['kg'],
+                    'estado' => $meta['estado'],
                     'observaciones' => 'Temperatura pendiente de captura manual. Sin conexión a sensores.',
                 ],
             );
+        }
+
+        if (! app()->runningUnitTests()) {
+            $this->call(DevWorkspaceSeeder::class);
         }
     }
 }
