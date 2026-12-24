@@ -88,11 +88,11 @@
                 <div class="overflow-x-auto rounded-xl border border-ember-500/25 bg-ink-950/75 shadow-lg shadow-black/20">
                     <table class="w-full text-sm border-collapse">
                         <thead>
-                            <tr class="border-b border-ember-500/30 bg-ember-500/10 text-xs uppercase tracking-wider">
-                                <th class="px-3 py-2.5 text-left font-bold text-ember-300 w-16 border-r border-ember-500/25">Cota</th>
-                                <th class="px-3 py-2.5 text-left font-bold text-slate-200 border-r border-white/10">Descripción</th>
-                                <th class="px-3 py-2.5 text-center font-bold text-info w-36 border-r border-white/10 bg-info/8">Macho</th>
-                                <th class="px-3 py-2.5 text-center font-bold text-warn w-36 bg-warn/8">Hembra</th>
+                            <tr class="border-b-2 border-ember-500/45 bg-ink-900 bg-linear-to-b from-ember-500/22 to-ember-600/12 text-xs uppercase tracking-wider">
+                                <th class="px-3 py-2.5 text-left font-bold text-ember-200 w-16 border-r border-white/10">Cota</th>
+                                <th class="px-3 py-2.5 text-left font-bold text-ember-200 border-r border-white/10">Descripción</th>
+                                <th class="px-3 py-2.5 text-center font-bold text-info w-36 border-r border-white/10 bg-info/10">Macho</th>
+                                <th class="px-3 py-2.5 text-center font-bold text-warn w-36 bg-warn/10">Hembra</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-white/8">

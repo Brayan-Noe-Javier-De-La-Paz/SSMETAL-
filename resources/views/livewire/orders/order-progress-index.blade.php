@@ -62,11 +62,11 @@
     </x-ui.card>
 
     <div class="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-3 pb-4">
-    {{-- Skeleton fiel al listado al filtrar --}}
-    <x-ui.skeleton variant="cards" :count="4" wire:loading.block wire:target="setStatusFilter,search,statusFilter,companyId,clearFilters" />
+    {{-- Skeleton fiel al listado al filtrar o paginar --}}
+    <x-ui.skeleton variant="cards" :count="4" wire:loading.block wire:target="setStatusFilter,search,statusFilter,companyId,clearFilters,gotoPage,nextPage,previousPage" />
 
     {{-- Listado de pedidos con barra de progreso en 6 bloques --}}
-    <div wire:loading.remove wire:target="setStatusFilter,search,statusFilter,companyId,clearFilters" class="space-y-3">
+    <div wire:loading.remove wire:target="setStatusFilter,search,statusFilter,companyId,clearFilters,gotoPage,nextPage,previousPage" class="space-y-3">
         @if ($orders->isEmpty())
             <x-ui.card variant="solid">
                 <x-ui.empty

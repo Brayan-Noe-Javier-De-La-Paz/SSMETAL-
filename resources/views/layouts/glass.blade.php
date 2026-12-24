@@ -32,7 +32,7 @@
             <div id="ssmf-page-content" class="space-y-5 lg:h-full">
             @if (session('success'))
                 <div class="mx-4 sm:mx-6 lg:mx-8">
-                    <x-ui.alert variant="ok" dismissible>{{ session('success') }}</x-ui.alert>
+                    <x-ui.alert variant="ok" dismissible :auto-dismiss="4500">{{ session('success') }}</x-ui.alert>
                 </div>
             @endif
 
@@ -44,7 +44,7 @@
 
             @if (session('info'))
                 <div class="mx-4 sm:mx-6 lg:mx-8">
-                    <x-ui.alert variant="info" dismissible>{{ session('info') }}</x-ui.alert>
+                    <x-ui.alert variant="info" dismissible :auto-dismiss="4500">{{ session('info') }}</x-ui.alert>
                 </div>
             @endif
 

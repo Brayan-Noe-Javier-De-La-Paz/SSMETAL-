@@ -92,7 +92,7 @@
         @if ($user)
             <div class="hidden @3xl/topbar:flex items-center gap-2 pl-2.5 border-l border-white/10 min-w-0">
                 <span class="text-sm font-medium text-slate-100 max-w-36 truncate">{{ $user->nombre }}</span>
-                <x-ui.badge class="hidden @4xl/topbar:inline-flex">{{ \App\Support\Labels::get('profile', $user->perfil) }}</x-ui.badge>
+                <x-ui.badge group="profile" :value="$user->perfil" class="hidden @4xl/topbar:inline-flex" />
             </div>
 
             <form method="post" action="{{ route('logout') }}" class="m-0">

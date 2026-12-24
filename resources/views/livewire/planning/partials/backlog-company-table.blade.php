@@ -48,15 +48,50 @@
             <table>
                 <thead>
                     <tr>
-                        <th class="sticky-col">Pedido / OC</th>
-                        <th>Cliente / Producto</th>
-                        <th>Flujo secuencial</th>
-                        <th>Programación</th>
+                        <th class="sticky-col">
+                            <span class="inline-flex items-center gap-1.5">
+                                <x-ui.icon name="nav.orders" size="sm" class="text-ember-400" />
+                                <span>Pedido</span>
+                            </span>
+                        </th>
+                        <th>
+                            <span class="inline-flex items-center gap-1.5">
+                                <x-ui.icon name="kpi.company" size="sm" class="text-ember-400" />
+                                <span>Cliente</span>
+                            </span>
+                        </th>
+                        <th>
+                            <span class="inline-flex items-center gap-1.5">
+                                <x-ui.icon name="nav.models_flow" size="sm" class="text-ember-400" />
+                                <span>Flujo secuencial</span>
+                            </span>
+                        </th>
+                        <th>
+                            <span class="inline-flex items-center gap-1.5">
+                                <x-ui.icon name="field.date" size="sm" class="text-ember-400" />
+                                <span>Programación</span>
+                            </span>
+                        </th>
                         @if ($showMelting)
-                            <th class="num hidden @[950px]/table:table-cell">Fusión</th>
+                            <th class="num hidden @[950px]/table:table-cell">
+                                <span class="inline-flex items-center justify-end gap-1.5">
+                                    <x-ui.icon name="nav.pouring" size="sm" class="text-ember-400" />
+                                    <span>Fusión</span>
+                                </span>
+                            </th>
                         @endif
-                        <th class="num">Pendiente</th>
-                        <th class="text-right">Archivos</th>
+                        <th class="num">
+                            <span class="inline-flex items-center justify-end gap-1.5">
+                                <x-ui.icon name="kpi.pending_kg" size="sm" class="text-ember-400" />
+                                <span>Pendiente</span>
+                            </span>
+                        </th>
+                        <th class="text-right">
+                            <span class="inline-flex items-center justify-end gap-1.5">
+                                <x-ui.icon name="field.attachment" size="sm" class="text-ember-400" />
+                                <span>Archivos</span>
+                            </span>
+                        </th>
                     </tr>
                 </thead>
                 <tbody>

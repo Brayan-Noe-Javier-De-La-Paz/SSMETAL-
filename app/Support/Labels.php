@@ -15,7 +15,7 @@ final class Labels
 {
     private const LABELS = [
         'profile' => [
-            'master' => 'Master (acceso total)',
+            'master' => 'Master',
             'administrador' => 'Administrador',
             'direccion' => 'Dirección',
             'ventas' => 'Ventas',
@@ -154,8 +154,12 @@ final class Labels
             'formato_car_firmado' => 'Formato CAR / SCAR firmado',
             'formato_car_apertura_generado' => 'Apertura CAR / SCAR generada',
             'formato_car_apertura_firmado' => 'Apertura CAR / SCAR firmada',
+            'formato_car_apertura_ing_generado' => 'Apertura CAR o SCAR de Ingeniería generada',
+            'formato_car_apertura_ing_firmado' => 'Apertura CAR o SCAR de Ingeniería firmada',
             'formato_liberacion_generado' => 'Acta de liberación generada',
             'formato_liberacion_firmado' => 'Acta de liberación firmada',
+            'formato_liberacion_ing_generado' => 'Acta de liberación Ingeniería generada',
+            'formato_liberacion_ing_firmado' => 'Acta de liberación Ingeniería firmada',
             'plano' => 'Plano de pieza',
             'programa' => 'Programa de manufactura',
             'simulacion' => 'Simulación',
@@ -198,8 +202,12 @@ final class Labels
             'formato_car_firmado' => 'CAR · Firmado',
             'formato_car_apertura_generado' => 'Rechazo · Generado',
             'formato_car_apertura_firmado' => 'Rechazo · Firmado',
+            'formato_car_apertura_ing_generado' => 'Ingeniería · Rechazo',
+            'formato_car_apertura_ing_firmado' => 'Ingeniería · Rechazo firmado',
             'formato_liberacion_generado' => 'Liberación · Generado',
             'formato_liberacion_firmado' => 'Liberación · Firmado',
+            'formato_liberacion_ing_generado' => 'Ingeniería · Liberación',
+            'formato_liberacion_ing_firmado' => 'Ingeniería · Liberación firmada',
             'certificado' => 'Calidad',
             'otro' => 'Documento',
         ],
@@ -207,6 +215,7 @@ final class Labels
             'borrador' => 'Borrador',
             'generado' => 'PDF listo · Falta firma',
             'firmado' => 'Firmado y cargado',
+            'revertido' => 'Revertido por edición',
         ],
         'validation_form_type' => [
             'F-ING-RDM' => 'F-ING-RDM · Dimensional Ingeniería',
@@ -278,6 +287,21 @@ final class Labels
 
     /** Variante de <x-ui.badge>: ok | warn | ember | bad | info | neutral. Lo no listado es neutral. */
     private const BADGES = [
+        'profile' => [
+            'master' => 'ember',
+            'administrador' => 'bad',
+            'direccion' => 'warn',
+            'ventas' => 'info',
+            'compras' => 'warn',
+            'almacen' => 'warn',
+            'ingenieria' => 'info',
+            'produccion' => 'ember',
+            'supervisor' => 'info',
+            'operador' => 'ok',
+            'calidad' => 'ok',
+            'maquinados' => 'info',
+            'consulta' => 'neutral',
+        ],
         'attachment_origin' => [
             'orden_compra_interna' => 'neutral',
             'constancia_situacion_fiscal' => 'neutral',
@@ -303,8 +327,12 @@ final class Labels
             'formato_car_firmado' => 'ok',
             'formato_car_apertura_generado' => 'bad',
             'formato_car_apertura_firmado' => 'ok',
+            'formato_car_apertura_ing_generado' => 'bad',
+            'formato_car_apertura_ing_firmado' => 'ok',
             'formato_liberacion_generado' => 'info',
             'formato_liberacion_firmado' => 'ok',
+            'formato_liberacion_ing_generado' => 'info',
+            'formato_liberacion_ing_firmado' => 'ok',
             'certificado' => 'ok',
             'otro' => 'neutral',
         ],
@@ -382,6 +410,7 @@ final class Labels
             'borrador' => 'neutral',
             'generado' => 'warn',
             'firmado' => 'ok',
+            'revertido' => 'warn',
         ],
     ];
 

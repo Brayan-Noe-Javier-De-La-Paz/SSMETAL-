@@ -431,8 +431,8 @@
                             <div wire:key="ccl-blk-{{ $bIdx }}" class="overflow-x-auto rounded-xl border border-ember-500/25 bg-ink-950/75 shadow-lg shadow-black/25">
                                 <table class="w-full text-sm border-collapse">
                                     <thead>
-                                        <tr class="border-b border-ember-500/30 bg-ember-500/10">
-                                            <th class="sticky left-0 z-10 bg-ink-900 px-3 py-2.5 text-left text-xs font-bold uppercase tracking-wider text-ember-300 w-36 shrink-0 border-r border-ember-500/30">
+                                        <tr class="border-b-2 border-ember-500/45 bg-ink-900 bg-linear-to-b from-ember-500/22 to-ember-600/12">
+                                            <th class="sticky left-0 z-10 bg-ink-900 bg-linear-to-b from-ember-500/22 to-ember-600/12 px-3 py-2.5 text-left text-xs font-bold uppercase tracking-wider text-ember-200 w-36 shrink-0 border-r border-white/10">
                                                 Cota
                                             </th>
                                             @foreach ($indices as $idx)

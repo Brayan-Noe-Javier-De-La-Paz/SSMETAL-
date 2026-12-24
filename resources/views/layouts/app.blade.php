@@ -31,10 +31,7 @@
             <x-ui.page-skeleton />
             <div id="ssmf-page-content" class="flex flex-col gap-4 lg:h-full">
             @if (session('success'))
-                <div class="glass-1 border-ok/35 px-4 py-3 text-sm text-ok flex items-center gap-2.5" role="status">
-                    <x-ui.icon name="state.success" size="md" />
-                    <span class="min-w-0">{{ session('success') }}</span>
-                </div>
+                <x-ui.alert variant="ok" dismissible :auto-dismiss="4500">{{ session('success') }}</x-ui.alert>
             @endif
 
             @if ($errors->any())

@@ -44,11 +44,11 @@
             @endif
         </x-ui.card>
 
-        {{-- Skeleton al filtrar reportes --}}
-        <x-ui.skeleton variant="table" :count="6" :columns="7" wire:loading.block wire:target="search,companyId,from,to,clearFilters" />
+        {{-- Skeleton al filtrar o paginar reportes --}}
+        <x-ui.skeleton variant="table" :count="6" :columns="7" wire:loading.block wire:target="search,companyId,from,to,clearFilters,gotoPage,nextPage,previousPage" />
 
         {{-- Tabla responsiva de OTs terminadas e inspecciones --}}
-        <div wire:loading.remove wire:target="search,companyId,from,to,clearFilters" class="space-y-4">
+        <div wire:loading.remove wire:target="search,companyId,from,to,clearFilters,gotoPage,nextPage,previousPage" class="space-y-4">
         @if ($workOrders->isEmpty())
             <x-ui.empty
                 icon="view.reports"
@@ -60,13 +60,48 @@
                 <table>
                     <thead>
                         <tr>
-                            <th class="sticky-col">OT / Pedido</th>
-                            <th>Cliente / Producto</th>
-                            <th class="text-right">Peso</th>
-                            <th>Finalización</th>
-                            <th>Química (C / Si / Mn)</th>
-                            <th>Dictamen</th>
-                            <th class="text-right">PDFs</th>
+                            <th class="sticky-col">
+                                <span class="inline-flex items-center gap-1.5">
+                                    <x-ui.icon name="nav.orders" size="sm" class="text-ember-400" />
+                                    <span>Orden de trabajo</span>
+                                </span>
+                            </th>
+                            <th>
+                                <span class="inline-flex items-center gap-1.5">
+                                    <x-ui.icon name="kpi.company" size="sm" class="text-ember-400" />
+                                    <span>Cliente</span>
+                                </span>
+                            </th>
+                            <th class="text-right">
+                                <span class="inline-flex items-center justify-end gap-1.5">
+                                    <x-ui.icon name="kpi.pending_kg" size="sm" class="text-ember-400" />
+                                    <span>Peso</span>
+                                </span>
+                            </th>
+                            <th>
+                                <span class="inline-flex items-center gap-1.5">
+                                    <x-ui.icon name="field.date" size="sm" class="text-ember-400" />
+                                    <span>Finalización</span>
+                                </span>
+                            </th>
+                            <th>
+                                <span class="inline-flex items-center gap-1.5">
+                                    <x-ui.icon name="nav.inspections" size="sm" class="text-ember-400" />
+                                    <span>Química</span>
+                                </span>
+                            </th>
+                            <th>
+                                <span class="inline-flex items-center gap-1.5">
+                                    <x-ui.icon name="nav.quality" size="sm" class="text-ember-400" />
+                                    <span>Dictamen</span>
+                                </span>
+                            </th>
+                            <th class="text-right">
+                                <span class="inline-flex items-center justify-end gap-1.5">
+                                    <x-ui.icon name="field.attachment" size="sm" class="text-ember-400" />
+                                    <span>Documentos</span>
+                                </span>
+                            </th>
                         </tr>
                     </thead>
                     <tbody>

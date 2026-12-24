@@ -84,17 +84,16 @@ final class Presets
         // El contenedor estiliza <thead>, <th>, <td> y filas: en las vistas se escribe HTML plano.
         // Marcadores: class="num" (cifra a la derecha) · class="sticky-col" (primera columna fija).
         'table' => [
-            'wrapper' => '@container/table w-full max-w-full min-w-0 overflow-x-auto rounded-glass border border-ember-500/20 bg-ink-800 shadow-lg shadow-black/20 '
+            'wrapper' => '@container/table w-full max-w-full min-w-0 overflow-x-auto rounded-2xl border border-ember-500/25 bg-ink-900/80 shadow-lg shadow-black/25 '
                 .'[&_table]:w-full [&_table]:border-collapse [&_table]:text-left [&_table]:text-sm [&_table]:leading-[1.5] [&_table]:text-slate-100 '
-                .'[&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:border-b [&_thead]:border-ember-500/25 [&_thead]:bg-ink-950/95 [&_thead]:text-xs [&_thead]:font-bold [&_thead]:leading-[1.2] [&_thead]:uppercase [&_thead]:tracking-[0.06em] [&_thead]:text-ember-300/90 '
-                .'[&_th]:whitespace-nowrap [&_th]:font-bold '
-                .'[&_td]:align-middle '
+                .'[&_th]:sticky [&_th]:top-0 [&_th]:z-20 [&_th]:whitespace-nowrap [&_th]:bg-ink-900 [&_th]:bg-linear-to-b [&_th]:from-ember-500/22 [&_th]:to-ember-600/12 [&_th]:text-xs [&_th]:font-bold [&_th]:leading-[1.2] [&_th]:uppercase [&_th]:tracking-wider [&_th]:text-ember-200 [&_th]:border-b-2 [&_th]:border-ember-500/45 [&_th]:border-r [&_th]:border-white/10 [&_th:last-child]:border-r-0 '
+                .'[&_td]:align-middle [&_td]:border-r [&_td]:border-white/6 [&_td:last-child]:border-r-0 '
                 .'[&_tbody]:divide-y [&_tbody]:divide-white/8 '
-                .'[&_tbody_tr:nth-child(even)]:bg-white/1.5 '
-                .'[&_tbody_tr]:transition-colors [&_tbody_tr]:duration-150 [&_tbody_tr]:hover:bg-ember-500/6 '
+                .'[&_tbody_tr:nth-child(even)]:bg-white/2.5 '
+                .'[&_tbody_tr]:transition-colors [&_tbody_tr]:duration-150 [&_tbody_tr]:hover:bg-ember-500/8 '
                 .'[&_.num]:whitespace-nowrap [&_.num]:text-right [&_.num]:tabular-nums '
-                .'[&_.sticky-col]:sticky [&_.sticky-col]:left-0 [&_thead_.sticky-col]:z-20 [&_thead_.sticky-col]:bg-ink-950 [&_thead_.sticky-col]:border-r [&_thead_.sticky-col]:border-white/10 [&_tbody_.sticky-col]:z-10 [&_tbody_.sticky-col]:bg-ink-800 [&_tbody_.sticky-col]:border-r [&_tbody_.sticky-col]:border-white/8 [&_tbody_tr:hover_.sticky-col]:bg-ink-700',
-            'padded' => '[&_th]:px-4 [&_th]:py-3 [&_td]:px-4 [&_td]:py-3',
+                .'[&_.sticky-col]:sticky [&_.sticky-col]:left-0 [&_thead_.sticky-col]:z-30 [&_tbody_.sticky-col]:z-10 [&_tbody_.sticky-col]:bg-ink-900 [&_tbody_tr:nth-child(even)_.sticky-col]:bg-ink-800 [&_tbody_.sticky-col]:border-r [&_tbody_.sticky-col]:border-white/10 [&_tbody_tr:hover_.sticky-col]:bg-ink-700',
+            'padded' => '[&_th]:px-3.5 [&_th]:py-3 [&_td]:px-3.5 [&_td]:py-3',
             'compact' => '[&_th]:px-2.5 [&_th]:py-2.5 [&_td]:px-2.5 [&_td]:py-2.5 @[1200px]/table:[&_th]:px-3.5 @[1200px]/table:[&_td]:px-3.5 @[1200px]/table:[&_td]:py-3',
             'cards' => 'grid gap-4',
         ],
@@ -152,13 +151,13 @@ final class Presets
             'item' => 'ssmf-toast pointer-events-auto flex items-start gap-3 p-4 text-body font-semibold text-slate-50',
         ],
         'pagination' => [
-            'nav' => 'glass-1 flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between',
-            'summary' => 'text-meta text-slate-300',
-            'list' => 'flex flex-wrap items-center gap-1.5',
-            'btn' => 'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 text-sm font-medium text-slate-200 transition hover:border-white/20 hover:bg-white/10 hover:text-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400 cursor-pointer num floor:min-h-12 floor:min-w-12',
-            'active' => 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-ember-400/50 bg-ember-500/20 px-3 text-sm font-semibold text-ember-400 num floor:min-h-12 floor:min-w-12',
-            'disabled' => 'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-white/5 bg-white/3 px-3 text-sm font-medium text-slate-500 cursor-not-allowed num floor:min-h-12 floor:min-w-12',
-            'dots' => 'inline-flex min-h-11 min-w-8 items-center justify-center px-1 text-sm text-slate-400 select-none',
+            'nav' => 'glass-1 flex flex-col gap-2 px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between',
+            'summary' => 'text-xs text-slate-300',
+            'list' => 'flex flex-wrap items-center gap-1',
+            'btn' => 'inline-flex min-h-9 min-w-9 items-center justify-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 text-xs font-medium text-slate-200 transition-colors duration-150 hover:border-white/20 hover:bg-white/10 hover:text-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400 cursor-pointer num floor:min-h-11 floor:min-w-11',
+            'active' => 'inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-ember-400/50 bg-ember-500/20 px-2.5 text-xs font-semibold text-ember-400 num floor:min-h-11 floor:min-w-11',
+            'disabled' => 'inline-flex min-h-9 min-w-9 items-center justify-center gap-1 rounded-lg border border-white/5 bg-white/3 px-2.5 text-xs font-medium text-slate-500 cursor-not-allowed num floor:min-h-11 floor:min-w-11',
+            'dots' => 'inline-flex min-h-9 min-w-6 items-center justify-center px-1 text-xs text-slate-400 select-none',
         ],
     ];
 

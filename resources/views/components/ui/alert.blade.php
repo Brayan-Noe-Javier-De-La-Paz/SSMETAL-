@@ -3,10 +3,11 @@
     'title' => null,
     'icon' => null,
     'dismissible' => false,
+    'autoDismiss' => null,
     'actionLabel' => null,
     'actionHref' => null,
 ])
-{{-- Alerta unificada con borde semántico, icono automático, cierre opcional y botón de acción directa. --}}
+{{-- Alerta unificada con borde semántico, icono automático, cierre opcional y auto-ocultado para notificaciones. --}}
 @php
     $iconName = $icon ?? match ($variant) {
         'ok' => 'state.success',
@@ -23,11 +24,32 @@
         default => 'text-info',
     };
     $role = in_array($variant, ['bad', 'warn'], true) ? 'alert' : 'status';
+    $autoMs = is_numeric($autoDismiss) ? max(1500, (int) $autoDismiss) : null;
+    $interactive = $dismissible || $autoMs !== null;
 @endphp
 <div
-    @if ($dismissible) x-data="{ shown: true }" x-show="shown" x-transition.opacity.duration.200ms @endif
+    @if ($interactive)
+        x-data="{
+            shown: true,
+            timer: null,
+            start() {
+                @if ($autoMs !== null)
+                    clearTimeout(this.timer);
+                    this.timer = setTimeout(() => { this.shown = false; }, {{ $autoMs }});
+                @endif
+            },
+            pause() { clearTimeout(this.timer); }
+        }"
+        x-init="start()"
+        x-on:mouseenter="pause()"
+        x-on:mouseleave="start()"
+        x-show="shown"
+        x-transition:leave="transition ease-in duration-200"
+        x-transition:leave-start="opacity-100 translate-y-0"
+        x-transition:leave-end="opacity-0 -translate-y-1"
+    @endif
     role="{{ $role }}"
-    {{ $attributes->twMerge(\App\Support\Ui\Presets::cls('alert.base', 'alert.' . $variant)) }}
+    {{ $attributes->twMerge(\App\Support\Ui\Presets::cls('alert.base', 'alert.' . $variant) . ($variant === 'bad' ? ' animate-shake-x' : '')) }}
 >
     <x-ui.icon :name="$iconName" size="md" class="{{ $iconColor }} mt-0.5 shrink-0" />
 
