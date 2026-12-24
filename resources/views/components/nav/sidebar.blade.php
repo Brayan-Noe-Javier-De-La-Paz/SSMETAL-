@@ -69,7 +69,7 @@
                     'active' => request()->routeIs('orders.editor'),
                     'icon' => 'nav.order_editor',
                     'count' => 0,
-                    'visible' => Modules::enabled('order_editor') && ($user?->canManage() ?? false),
+                    'visible' => Modules::enabled('order_editor') && ($user?->canEditOrders() ?? false),
                 ],
             ], fn (array $item): bool => $item['visible'])),
         ],

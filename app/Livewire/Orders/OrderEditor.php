@@ -89,38 +89,75 @@ class OrderEditor extends Component
 
     public string $deleteReason = '';
 
-    public function mount(): void
+    // Modal de alerta al abrir un pedido avanzado (Ingeniería/Calidad o Hoja de proceso)
+    public bool $stageAlertModalOpen = false;
+
+    // Modal de impacto para pedidos que ya pasaron por Ingeniería / Calidad
+    public bool $impactModalOpen = false;
+
+    public string $pendingAction = '';
+
+    public ?int $pendingAttachmentId = null;
+
+    public string $impactChoice = '';
+
+    public string $revertReason = '';
+
+    public function mount(OrderEditService $service): void
     {
         $user = $this->currentUser();
-        abort_unless($user && $user->activo && $user->canManage(), 403);
+        abort_unless($user && $user->activo && $user->canEditOrders(), 403);
 
         if ($this->selectedOrderId !== null) {
             $this->loadOrderIntoForm($this->selectedOrderId);
+            $this->openStageAlertIfNeeded($this->selectedOrderId, $service);
         }
     }
 
-    public function selectOrder(int $orderId): void
+    public function selectOrder(int $orderId, OrderEditService $service): void
     {
         $user = $this->currentUser();
-        abort_unless($user && $user->activo && $user->canManage(), 403);
+        abort_unless($user && $user->activo && $user->canEditOrders(), 403);
 
         $this->selectedOrderId = $orderId;
-        $this->reset(['ocFile', 'ocNotes', 'replaceDrawingId', 'drawingReplaceFile', 'drawingReplaceNotes', 'newPlanosFiles', 'newDibujosFiles', 'confirmDeleteOrder', 'deleteReason']);
+        $this->reset(['ocFile', 'ocNotes', 'replaceDrawingId', 'drawingReplaceFile', 'drawingReplaceNotes', 'newPlanosFiles', 'newDibujosFiles', 'confirmDeleteOrder', 'deleteReason', 'stageAlertModalOpen', 'impactModalOpen', 'pendingAction', 'pendingAttachmentId', 'impactChoice', 'revertReason']);
         $this->resetErrorBag();
         $this->loadOrderIntoForm($orderId);
+        $this->openStageAlertIfNeeded($orderId, $service);
+    }
+
+    public function acknowledgeStageAlert(): void
+    {
+        $this->stageAlertModalOpen = false;
+    }
+
+    private function openStageAlertIfNeeded(int $orderId, OrderEditService $service): void
+    {
+        $order = Order::query()->with('checklistSteps')->find($orderId);
+        if (! $order) {
+            return;
+        }
+
+        $this->stageAlertModalOpen = $service->editStageFor($order) !== OrderEditService::STAGE_INITIAL;
     }
 
     public function clearSelection(): void
     {
         $this->selectedOrderId = null;
-        $this->reset(['ocFile', 'ocNotes', 'replaceDrawingId', 'drawingReplaceFile', 'drawingReplaceNotes', 'newPlanosFiles', 'newDibujosFiles', 'confirmDeleteOrder', 'deleteReason']);
+        $this->reset(['ocFile', 'ocNotes', 'replaceDrawingId', 'drawingReplaceFile', 'drawingReplaceNotes', 'newPlanosFiles', 'newDibujosFiles', 'confirmDeleteOrder', 'deleteReason', 'stageAlertModalOpen', 'impactModalOpen', 'pendingAction', 'pendingAttachmentId', 'impactChoice', 'revertReason']);
         $this->resetErrorBag();
+    }
+
+    public function cancelImpactModal(): void
+    {
+        $this->reset(['impactModalOpen', 'pendingAction', 'pendingAttachmentId', 'impactChoice', 'revertReason']);
+        $this->resetErrorBag(['impactChoice', 'revertReason']);
     }
 
     public function saveOrder(OrderEditService $service, \App\Services\Engineering\AttachmentService $attachments): void
     {
         $user = $this->currentUser();
-        abort_unless($user && $user->activo && $user->canManage(), 403);
+        abort_unless($user && $user->activo && $user->canEditOrders(), 403);
 
         if ($this->selectedOrderId === null) {
             return;
@@ -128,8 +165,92 @@ class OrderEditor extends Component
 
         $this->resetErrorBag();
 
+        $order = Order::query()->with('checklistSteps')->findOrFail($this->selectedOrderId);
+        $stage = $service->editStageFor($order);
+
+        $hasNewDocs = ! empty(array_filter($this->newPlanosFiles, static fn ($f): bool => $f instanceof UploadedFile))
+            || ! empty(array_filter($this->newDibujosFiles, static fn ($f): bool => $f instanceof UploadedFile));
+
+        if ($stage === OrderEditService::STAGE_PROCESS_SHEET_LOCKED && $hasNewDocs) {
+            $this->addError('archivo', 'Este pedido ya avanzó hasta Hoja de proceso; no se pueden adjuntar ni modificar documentos.');
+
+            return;
+        }
+
+        if ($stage === OrderEditService::STAGE_VALIDATION_ADVANCED) {
+            $this->pendingAction = 'save_order';
+            $this->pendingAttachmentId = null;
+            $this->impactChoice = $hasNewDocs ? 'heavy' : '';
+            $this->revertReason = '';
+            $this->impactModalOpen = true;
+
+            return;
+        }
+
+        $this->executeSaveOrder($service, $attachments, $user, 'minor', null);
+    }
+
+    public function confirmImpactAction(OrderEditService $service, \App\Services\Engineering\AttachmentService $attachments): void
+    {
+        $user = $this->currentUser();
+        abort_unless($user && $user->activo && $user->canEditOrders(), 403);
+        $this->resetErrorBag(['impactChoice', 'revertReason']);
+
+        if ($this->selectedOrderId === null || $this->pendingAction === '') {
+            $this->cancelImpactModal();
+
+            return;
+        }
+
+        $hasNewDocs = ! empty(array_filter($this->newPlanosFiles, static fn ($f): bool => $f instanceof UploadedFile))
+            || ! empty(array_filter($this->newDibujosFiles, static fn ($f): bool => $f instanceof UploadedFile));
+        $isDocAction = $this->pendingAction !== 'save_order' || $hasNewDocs;
+
+        if (! in_array($this->impactChoice, ['minor', 'heavy'], true)) {
+            $this->addError('impactChoice', 'Selecciona si el cambio es menor o pesado antes de continuar.');
+
+            return;
+        }
+
+        if ($isDocAction && $this->impactChoice !== 'heavy') {
+            $this->addError('impactChoice', 'Modificar, reemplazar o eliminar documentos siempre se considera un cambio pesado y requiere revertir el proceso.');
+
+            return;
+        }
+
+        $reason = trim($this->revertReason);
+        if ($this->impactChoice === 'heavy' && mb_strlen($reason) < 5) {
+            $this->addError('revertReason', 'Indica el motivo del cambio pesado (mínimo 5 caracteres) para revertir el proceso.');
+
+            return;
+        }
+
+        $action = $this->pendingAction;
+        $choice = $this->impactChoice;
+        $attId = $this->pendingAttachmentId;
+
+        $ok = match ($action) {
+            'save_order' => $this->executeSaveOrder($service, $attachments, $user, $choice, $choice === 'heavy' ? $reason : null),
+            'replace_oc' => $this->executeReplaceOc($service, $user, true, $reason),
+            'replace_drawing' => $this->executeReplaceDrawing($service, $user, true, $reason),
+            'delete_drawing' => $attId !== null && $this->executeDeleteDrawing($attId, $service, $user, true, $reason),
+            default => false,
+        };
+
+        if ($ok) {
+            $this->cancelImpactModal();
+        }
+    }
+
+    private function executeSaveOrder(
+        OrderEditService $service,
+        \App\Services\Engineering\AttachmentService $attachments,
+        User $user,
+        string $impact,
+        ?string $revertReason,
+    ): bool {
         try {
-            $service->updateOrder($this->selectedOrderId, [
+            $updated = $service->updateOrder($this->selectedOrderId, [
                 'po_numero_interno' => $this->po_numero_interno,
                 'po_numero_cliente' => $this->po_numero_cliente,
                 'po_fecha_compra' => $this->po_fecha_compra !== '' ? $this->po_fecha_compra : null,
@@ -146,29 +267,38 @@ class OrderEditor extends Component
                 'monto_total' => $this->monto_total,
                 'monto_anticipo' => $this->monto_anticipo,
                 'fecha_proximo_pago' => $this->fecha_proximo_pago !== '' ? $this->fecha_proximo_pago : null,
-            ], $user);
+            ], $user, $impact, $revertReason);
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
 
-            return;
+            return false;
         }
 
-        foreach (array_filter($this->newPlanosFiles, static fn ($f): bool => $f instanceof UploadedFile) as $file) {
-            $attachments->store($file, Order::class, $this->selectedOrderId, 'plano', $user);
-        }
-        foreach (array_filter($this->newDibujosFiles, static fn ($f): bool => $f instanceof UploadedFile) as $file) {
-            $attachments->store($file, Order::class, $this->selectedOrderId, 'dibujo_modelo', $user);
+        if (! $service->hasReachedProcessSheet($updated)) {
+            foreach (array_filter($this->newPlanosFiles, static fn ($f): bool => $f instanceof UploadedFile) as $file) {
+                $attachments->store($file, Order::class, $this->selectedOrderId, 'plano', $user);
+            }
+            foreach (array_filter($this->newDibujosFiles, static fn ($f): bool => $f instanceof UploadedFile) as $file) {
+                $attachments->store($file, Order::class, $this->selectedOrderId, 'dibujo_modelo', $user);
+            }
         }
         $this->reset(['newPlanosFiles', 'newDibujosFiles']);
 
         $this->dispatch('order-360-updated');
-        $this->dispatch('toast', type: 'success', message: 'Pedido actualizado y PDF de Orden de compra interna regenerado.');
+        $message = match (true) {
+            $impact === 'heavy' => 'Cambio pesado aplicado. El proceso del modelo se revirtió para reiniciar validación desde el inicio.',
+            $service->hasReachedProcessSheet($updated) => 'Cambios administrativos menores guardados (documentos y proceso sin modificar).',
+            default => 'Pedido actualizado y PDF de Orden de compra interna regenerado.',
+        };
+        $this->dispatch('toast', type: $impact === 'heavy' ? 'warning' : 'success', message: $message);
+
+        return true;
     }
 
     public function replaceOcFile(OrderEditService $service): void
     {
         $user = $this->currentUser();
-        abort_unless($user && $user->activo && $user->canManage(), 403);
+        abort_unless($user && $user->activo && $user->canEditOrders(), 403);
         $this->resetErrorBag(['ocFile', 'archivo']);
 
         if ($this->selectedOrderId === null || ! $this->ocFile instanceof UploadedFile) {
@@ -177,28 +307,50 @@ class OrderEditor extends Component
             return;
         }
 
+        $order = Order::query()->with('checklistSteps')->findOrFail($this->selectedOrderId);
+        if ($service->editStageFor($order) === OrderEditService::STAGE_VALIDATION_ADVANCED) {
+            $this->pendingAction = 'replace_oc';
+            $this->pendingAttachmentId = null;
+            $this->impactChoice = 'heavy';
+            $this->revertReason = '';
+            $this->impactModalOpen = true;
+
+            return;
+        }
+
+        $this->executeReplaceOc($service, $user, false, null);
+    }
+
+    private function executeReplaceOc(OrderEditService $service, User $user, bool $revert, ?string $reason): bool
+    {
         try {
             $service->replaceInternalPurchaseOrder(
                 $this->selectedOrderId,
                 $this->ocFile,
                 $user,
                 $this->ocNotes !== '' ? $this->ocNotes : null,
+                $revert,
+                $reason,
             );
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
 
-            return;
+            return false;
         }
 
         $this->reset(['ocFile', 'ocNotes']);
         $this->dispatch('order-360-updated');
-        $this->dispatch('toast', type: 'success', message: 'Orden de compra interna actualizada.');
+        $this->dispatch('toast', type: $revert ? 'warning' : 'success', message: $revert
+            ? 'Orden de compra interna reemplazada y proceso revertido para reiniciar validación.'
+            : 'Orden de compra interna actualizada.');
+
+        return true;
     }
 
     public function selectDrawingForReplace(int $attachmentId): void
     {
         $user = $this->currentUser();
-        abort_unless($user && $user->activo && $user->canManage(), 403);
+        abort_unless($user && $user->activo && $user->canEditOrders(), 403);
         $this->replaceDrawingId = $attachmentId;
         $this->reset(['drawingReplaceFile', 'drawingReplaceNotes']);
         $this->resetErrorBag(['drawingReplaceFile', 'archivo']);
@@ -213,7 +365,7 @@ class OrderEditor extends Component
     public function replaceDrawingFile(OrderEditService $service): void
     {
         $user = $this->currentUser();
-        abort_unless($user && $user->activo && $user->canManage(), 403);
+        abort_unless($user && $user->activo && $user->canEditOrders(), 403);
         $this->resetErrorBag(['drawingReplaceFile', 'archivo']);
 
         if ($this->selectedOrderId === null || $this->replaceDrawingId === null || ! $this->drawingReplaceFile instanceof UploadedFile) {
@@ -222,6 +374,22 @@ class OrderEditor extends Component
             return;
         }
 
+        $order = Order::query()->with('checklistSteps')->findOrFail($this->selectedOrderId);
+        if ($service->editStageFor($order) === OrderEditService::STAGE_VALIDATION_ADVANCED) {
+            $this->pendingAction = 'replace_drawing';
+            $this->pendingAttachmentId = $this->replaceDrawingId;
+            $this->impactChoice = 'heavy';
+            $this->revertReason = '';
+            $this->impactModalOpen = true;
+
+            return;
+        }
+
+        $this->executeReplaceDrawing($service, $user, false, null);
+    }
+
+    private function executeReplaceDrawing(OrderEditService $service, User $user, bool $revert, ?string $reason): bool
+    {
         try {
             $service->replaceDrawingAttachment(
                 $this->selectedOrderId,
@@ -229,40 +397,66 @@ class OrderEditor extends Component
                 $this->drawingReplaceFile,
                 $user,
                 $this->drawingReplaceNotes !== '' ? $this->drawingReplaceNotes : null,
+                $revert,
+                $reason,
             );
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
 
-            return;
+            return false;
         }
 
         $this->reset(['replaceDrawingId', 'drawingReplaceFile', 'drawingReplaceNotes']);
         $this->dispatch('order-360-updated');
-        $this->dispatch('toast', type: 'success', message: 'Archivo de dibujo/modelo reemplazado.');
+        $this->dispatch('toast', type: $revert ? 'warning' : 'success', message: $revert
+            ? 'Documento reemplazado y proceso revertido para reiniciar validación desde el inicio.'
+            : 'Archivo de dibujo/modelo reemplazado.');
+
+        return true;
     }
 
     public function deleteDrawingFile(int $attachmentId, OrderEditService $service): void
     {
         $user = $this->currentUser();
-        abort_unless($user && $user->activo && $user->canManage(), 403);
+        abort_unless($user && $user->activo && $user->canEditOrders(), 403);
 
         if ($this->selectedOrderId === null) {
             return;
         }
 
+        $order = Order::query()->with('checklistSteps')->findOrFail($this->selectedOrderId);
+        if ($service->editStageFor($order) === OrderEditService::STAGE_VALIDATION_ADVANCED) {
+            $this->pendingAction = 'delete_drawing';
+            $this->pendingAttachmentId = $attachmentId;
+            $this->impactChoice = 'heavy';
+            $this->revertReason = '';
+            $this->impactModalOpen = true;
+
+            return;
+        }
+
+        $this->executeDeleteDrawing($attachmentId, $service, $user, false, null);
+    }
+
+    private function executeDeleteDrawing(int $attachmentId, OrderEditService $service, User $user, bool $revert, ?string $reason): bool
+    {
         try {
-            $service->deleteDrawingAttachment($this->selectedOrderId, $attachmentId, $user);
+            $service->deleteDrawingAttachment($this->selectedOrderId, $attachmentId, $user, $revert, $reason);
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
 
-            return;
+            return false;
         }
 
         if ($this->replaceDrawingId === $attachmentId) {
             $this->reset(['replaceDrawingId', 'drawingReplaceFile', 'drawingReplaceNotes']);
         }
         $this->dispatch('order-360-updated');
-        $this->dispatch('toast', type: 'info', message: 'Archivo eliminado del pedido.');
+        $this->dispatch('toast', type: $revert ? 'warning' : 'info', message: $revert
+            ? 'Documento eliminado y proceso revertido para reiniciar validación desde el inicio.'
+            : 'Archivo eliminado del pedido.');
+
+        return true;
     }
 
     public function deleteSelectedOrder(OrderEditService $service): void
@@ -291,10 +485,10 @@ class OrderEditor extends Component
         $this->dispatch('toast', type: 'info', message: 'Pedido y documentos eliminados permanentemente (registrado en bitácora).');
     }
 
-    public function render(): View
+    public function render(OrderEditService $editService): View
     {
         $user = $this->currentUser();
-        abort_unless($user && $user->activo && $user->canManage(), 403);
+        abort_unless($user && $user->activo && $user->canEditOrders(), 403);
 
         $term = trim($this->search);
 
@@ -305,17 +499,29 @@ class OrderEditor extends Component
                 'product:id,codigo_interno,nombre',
                 'material:id,nombre',
                 'processStatus:id,codigo,nombre',
+                'checklistSteps',
             ])
+            ->withCount('workOrders')
             ->whereNull('pedido_padre_id')
             ->when($term !== '', fn ($q) => DbSearch::applyOrderSearch($q, $term))
             ->orderByDesc('creado_en')
             ->limit(60)
             ->get();
 
+        $orderMetaById = $this->buildOrderListMeta($orders);
+
         $selectedOrder = $this->selectedOrderId !== null
             ? ($orders->firstWhere('id', $this->selectedOrderId)
-                ?? Order::query()->with(['purchaseOrder.company', 'purchaseOrder.client', 'product', 'material', 'processStatus', 'castingLevel'])->find($this->selectedOrderId))
+                ?? Order::query()->with(['purchaseOrder.company', 'purchaseOrder.client', 'product', 'material', 'processStatus', 'castingLevel', 'checklistSteps'])->find($this->selectedOrderId))
             : null;
+
+        $editStage = $selectedOrder ? $editService->editStageFor($selectedOrder) : OrderEditService::STAGE_INITIAL;
+        $editTimeline = $selectedOrder ? $editService->editTimelineFor($selectedOrder) : null;
+        $isProcessSheetLocked = $editStage === OrderEditService::STAGE_PROCESS_SHEET_LOCKED;
+        $isValidationAdvanced = $editStage === OrderEditService::STAGE_VALIDATION_ADVANCED;
+        $hasPendingDocChange = $this->pendingAction !== '' && $this->pendingAction !== 'save_order'
+            || ! empty(array_filter($this->newPlanosFiles, static fn ($f): bool => $f instanceof UploadedFile))
+            || ! empty(array_filter($this->newDibujosFiles, static fn ($f): bool => $f instanceof UploadedFile));
 
         $orderAttachments = $selectedOrder
             ? Attachment::query()
@@ -338,10 +544,33 @@ class OrderEditor extends Component
             static fn (mixed $l): int => $l instanceof \App\Models\CastingLevel ? count($l->caracteristicas ?? []) : 0
         ));
 
+        $editHistory = $selectedOrder
+            ? \App\Models\AuditLog::query()
+                ->with('user:id,nombre,perfil')
+                ->where('entidad', 'pedidos')
+                ->where('entidad_id', $selectedOrder->id)
+                ->whereIn('accion', [
+                    'pedido.editado_comercial',
+                    'pedido.editado_con_reversion',
+                    'pedido.documento_reemplazado',
+                    'pedido.documento_eliminado',
+                ])
+                ->orderByDesc('id')
+                ->limit(15)
+                ->get()
+            : collect();
+
         return view('livewire.orders.order-editor', [
             'orders' => $orders,
+            'orderMetaById' => $orderMetaById,
+            'editHistory' => $editHistory,
             'companyList' => \App\Models\Company::query()->orderBy('codigo')->get(['id', 'codigo', 'nombre']),
             'selectedOrder' => $selectedOrder,
+            'editStage' => $editStage,
+            'editTimeline' => $editTimeline,
+            'isProcessSheetLocked' => $isProcessSheetLocked,
+            'isValidationAdvanced' => $isValidationAdvanced,
+            'hasPendingDocChange' => $hasPendingDocChange,
             'hasWorkOrders' => $selectedOrder ? $selectedOrder->workOrders()->exists() : false,
             'canViewFinancials' => $user->canViewFinancials(),
             'isMaster' => $user->isMaster(),
@@ -355,6 +584,100 @@ class OrderEditor extends Component
         ]);
     }
 
+    /**
+     * Calcula sin N+1 el estatus real y nivel de edición de cada pedido en el listado.
+     *
+     * @param  \Illuminate\Database\Eloquent\Collection<int, Order>  $orders
+     * @return array<int, array{stage: string, edit_label: string, edit_variant: string, accent: string, status_text: string, hint: string}>
+     */
+    private function buildOrderListMeta(\Illuminate\Database\Eloquent\Collection $orders): array
+    {
+        $ids = $orders->pluck('id')->all();
+        if ($ids === []) {
+            return [];
+        }
+
+        $sheetAttIds = Attachment::query()
+            ->where('entidad_tipo', Order::class)
+            ->whereIn('entidad_id', $ids)
+            ->where('categoria', 'hoja_proceso')
+            ->pluck('entidad_id')
+            ->flip()
+            ->all();
+
+        $activeForms = \App\Models\ValidationForm::query()
+            ->whereIn('pedido_id', $ids)
+            ->whereIn('tipo_formato', \App\Services\Quality\ValidationFormService::CYCLE_SCOPED_TYPES)
+            ->where('estatus', '!=', 'revertido')
+            ->get(['pedido_id', 'tipo_formato'])
+            ->groupBy('pedido_id');
+
+        $meta = [];
+        foreach ($orders as $order) {
+            /** @var Order $order */
+            $steps = $order->checklistSteps;
+            $step4 = $steps->firstWhere('numero', 4)?->estado ?? 'pendiente';
+            $step5 = $steps->firstWhere('numero', 5)?->estado ?? 'pendiente';
+            $hasProd = ((int) ($order->work_orders_count ?? 0)) > 0
+                || $steps->contains(static fn ($s): bool => (int) $s->numero >= 6 && in_array($s->estado, ['en_curso', 'completado'], true));
+            $hasSheetData = is_array($order->hoja_proceso_datos)
+                && count(array_filter($order->hoja_proceso_datos, static fn ($v): bool => is_string($v) && trim($v) !== '')) > 0;
+            $hasSheet = $order->hoja_proceso_generada_en !== null
+                || $hasSheetData
+                || $hasProd
+                || isset($sheetAttIds[$order->id])
+                || $step5 === 'completado';
+
+            $qualityReleased = $step4 === 'completado' || $order->modelo_estado === 'liberado';
+            $engReleased = $order->hasEngineeringModelRelease() || $qualityReleased;
+            $formsForOrder = $activeForms[$order->id] ?? collect();
+            $hasCclForm = $formsForOrder->contains(static fn ($f): bool => $f->tipo_formato === \App\Models\ValidationForm::TYPE_CCL_RDM);
+            $hasIngForm = $formsForOrder->contains(static fn ($f): bool => $f->tipo_formato === \App\Models\ValidationForm::TYPE_ING_RDM);
+
+            if ($hasSheet) {
+                $statusText = $hasProd
+                    ? 'En Producción'
+                    : ($step5 === 'completado' || $order->hoja_proceso_generada_en !== null
+                        ? 'Hoja de proceso aprobada'
+                        : 'En Hoja de proceso');
+                $meta[$order->id] = [
+                    'stage' => OrderEditService::STAGE_PROCESS_SHEET_LOCKED,
+                    'edit_label' => 'Solo cambios menores',
+                    'edit_variant' => 'bad',
+                    'accent' => 'row-accent-bad',
+                    'status_text' => $statusText,
+                    'hint' => 'Documentos y datos técnicos bloqueados',
+                ];
+            } elseif ($engReleased || $hasIngForm || $hasCclForm) {
+                $statusText = match (true) {
+                    $qualityReleased => 'Modelo liberado por Calidad',
+                    $engReleased && $hasCclForm => 'En 2ª Validación Calidad',
+                    $engReleased => '1ª Val. Ingeniería lista · En Calidad',
+                    default => 'En 1ª Validación Ingeniería',
+                };
+                $meta[$order->id] = [
+                    'stage' => OrderEditService::STAGE_VALIDATION_ADVANCED,
+                    'edit_label' => 'Con validación · Precaución',
+                    'edit_variant' => 'warn',
+                    'accent' => 'row-accent-warn',
+                    'status_text' => $statusText,
+                    'hint' => 'Cambios de documentos revierten el proceso',
+                ];
+            } else {
+                $meta[$order->id] = [
+                    'stage' => OrderEditService::STAGE_INITIAL,
+                    'edit_label' => 'Edición libre',
+                    'edit_variant' => 'ok',
+                    'accent' => 'row-accent-ok',
+                    'status_text' => 'En Flujo de modelos',
+                    'hint' => 'Todos los campos y documentos editables',
+                ];
+            }
+        }
+
+        return $meta;
+    }
+
     private function loadOrderIntoForm(int $orderId): void
     {
         $order = Order::query()->with('purchaseOrder')->find($orderId);
@@ -364,7 +687,7 @@ class OrderEditor extends Component
 
         $po = $order->purchaseOrder;
         $this->po_numero_interno = (string) ($po?->numero_interno ?? '');
-        $this->po_numero_cliente = (string) ($po?->numero_cliente ?? '');
+        $this->po_numero_cliente = (string) ($po?->numero_externo ?? '');
         $this->po_fecha_compra = $po?->fecha_compra instanceof \DateTimeInterface
             ? $po->fecha_compra->format('Y-m-d')
             : (string) ($po?->fecha_compra ?? '');
